@@ -1,0 +1,459 @@
+import { ACCESSORY_REGISTRY, sanitizeHex } from '@/data/accessories';
+import { B8_GEOMETRY } from '@/lib/b8Geometry';
+import type {
+  AccessoryTypeId,
+  CardDesignState,
+  DecorItemInstance,
+  TemplateDefinition,
+  TemplateStyleId,
+} from '@/types/canvas';
+
+export const TEMPLATE_DEFINITIONS: Record<TemplateStyleId, TemplateDefinition> = {
+  ribbon_ita: {
+    id: 'ribbon_ita',
+    name: '絲帶痛卡套風',
+    shortName: '絲帶痛卡套',
+    badge: '風格 A',
+    description: '半透明緞帶包邊＋蕾絲滾邊＋上下蝴蝶結與四角珍珠鏈條，經典日系應援痛套。',
+    featuredAccessories: ['bow', 'pearl_corner'],
+  },
+  cream_glue: {
+    id: 'cream_glue',
+    name: '奶油膠浮雕風',
+    shortName: '奶油膠浮雕',
+    badge: '風格 B',
+    description: '四周蓬鬆貝殼擠花邊框（支援單色／雙色交錯）＋黃金三角立體重心配件。',
+    featuredAccessories: ['cream_crown', 'cream_heart', 'cream_star'],
+    supportsDualBorderToggle: true,
+  },
+  korean_guka: {
+    id: 'korean_guka',
+    name: '韓系貼紙咕卡風',
+    shortName: '韓系貼紙咕卡',
+    badge: '風格 C',
+    description: '俐落細鑽亮片邊框條＋對角線蝴蝶／星芒貼紙與底部字母貼留白構圖。',
+    featuredAccessories: ['sticker_butterfly', 'sticker_sparkle', 'sticker_letter_tag'],
+  },
+};
+
+export const TEMPLATE_LIST: TemplateDefinition[] = [
+  TEMPLATE_DEFINITIONS.ribbon_ita,
+  TEMPLATE_DEFINITIONS.cream_glue,
+  TEMPLATE_DEFINITIONS.korean_guka,
+];
+
+export interface PaletteSeedColors {
+  primary: string;
+  secondary: string;
+  accent: string;
+}
+
+const DEFAULT_SEED: PaletteSeedColors = {
+  primary: '#E87996',
+  secondary: '#FFF5F8',
+  accent: '#F3C969',
+};
+
+/** 將最多 3 個取出色票整理成套版預設種子色 */
+export function buildSeedColors(hexList: string[]): PaletteSeedColors {
+  const p = sanitizeHex(hexList[0] ?? DEFAULT_SEED.primary, DEFAULT_SEED.primary);
+  const s = sanitizeHex(hexList[1] ?? DEFAULT_SEED.secondary, DEFAULT_SEED.secondary);
+  const a = sanitizeHex(hexList[2] ?? DEFAULT_SEED.accent, DEFAULT_SEED.accent);
+  return { primary: p, secondary: s, accent: a };
+}
+
+/** 依套版 ID 與 3 主色建立初始卡套設計（所有裝飾均避開中央 65% 臉部安全區） */
+export function createTemplateDesign(
+  templateId: TemplateStyleId,
+  hexList: string[] = []
+): CardDesignState {
+  const { primary, secondary, accent } = buildSeedColors(hexList);
+
+  if (templateId === 'ribbon_ita') {
+    return {
+      templateId,
+      borderSegments: [
+        { id: 'ribbon_outer', label: '外層半透明緞帶', color: primary, opacity: 0.86 },
+        { id: 'ribbon_inner', label: '內層蕾絲滾邊', color: '#FFF8FA' },
+      ],
+      decorItems: [
+        {
+          instanceId: 'bow-1',
+          typeId: 'bow',
+          label: '蝴蝶結 #1',
+          x: 190,
+          y: 34,
+          scale: 1,
+          rotation: 0,
+          color: primary,
+          accentColor: '#FFF9F2',
+        },
+        {
+          instanceId: 'bow-2',
+          typeId: 'bow',
+          label: '蝴蝶結 #2',
+          x: 190,
+          y: 474,
+          scale: 0.65,
+          rotation: 0,
+          color: secondary,
+          accentColor: '#FFF9F2',
+        },
+        {
+          instanceId: 'pearl_corner-1',
+          typeId: 'pearl_corner',
+          label: '左上珍珠鏈',
+          x: 40,
+          y: 44,
+          scale: 1,
+          rotation: 0,
+          color: '#FFFDF9',
+        },
+        {
+          instanceId: 'pearl_corner-2',
+          typeId: 'pearl_corner',
+          label: '右上珍珠鏈',
+          x: 340,
+          y: 44,
+          scale: 1,
+          rotation: 90,
+          color: '#FFFDF9',
+        },
+        {
+          instanceId: 'pearl_corner-3',
+          typeId: 'pearl_corner',
+          label: '右下珍珠鏈',
+          x: 340,
+          y: 461,
+          scale: 1,
+          rotation: 180,
+          color: '#FFFDF9',
+        },
+        {
+          instanceId: 'pearl_corner-4',
+          typeId: 'pearl_corner',
+          label: '左下珍珠鏈',
+          x: 40,
+          y: 461,
+          scale: 1,
+          rotation: 270,
+          color: '#FFFDF9',
+        },
+      ],
+    };
+  }
+
+  if (templateId === 'cream_glue') {
+    return {
+      templateId,
+      borderSegments: [
+        { id: 'cream_odd', label: '奶油擠花 A 區', color: primary },
+        { id: 'cream_even', label: '奶油擠花 B 區', color: '#FFF5EB' },
+      ],
+      decorItems: [
+        {
+          instanceId: 'cream_crown-1',
+          typeId: 'cream_crown',
+          label: '閃亮皇冠',
+          x: 70,
+          y: 46,
+          scale: 1,
+          rotation: -16,
+          color: accent,
+          accentColor: primary,
+        },
+        {
+          instanceId: 'cream_heart-1',
+          typeId: 'cream_heart',
+          label: '立體愛心',
+          x: 320,
+          y: 112,
+          scale: 1,
+          rotation: 14,
+          color: primary,
+        },
+        {
+          instanceId: 'cream_star-1',
+          typeId: 'cream_star',
+          label: '澎澎星星',
+          x: 64,
+          y: 438,
+          scale: 1,
+          rotation: -12,
+          color: secondary,
+        },
+      ],
+    };
+  }
+
+  // korean_guka
+  return {
+    templateId: 'korean_guka',
+    borderSegments: [
+      { id: 'rhinestone_base', label: '細鑽飾條底框', color: primary },
+      { id: 'rhinestone_gems', label: '閃耀水鑽亮片', color: accent },
+    ],
+    decorItems: [
+      {
+        instanceId: 'sticker_butterfly-1',
+        typeId: 'sticker_butterfly',
+        label: '左上蝴蝶貼紙',
+        x: 58,
+        y: 74,
+        scale: 1,
+        rotation: -18,
+        color: primary,
+      },
+      {
+        instanceId: 'sticker_butterfly-2',
+        typeId: 'sticker_butterfly',
+        label: '右下蝴蝶貼紙',
+        x: 322,
+        y: 416,
+        scale: 0.95,
+        rotation: 16,
+        color: secondary,
+      },
+      {
+        instanceId: 'sticker_sparkle-1',
+        typeId: 'sticker_sparkle',
+        label: '右上星芒貼紙',
+        x: 326,
+        y: 66,
+        scale: 1,
+        rotation: 8,
+        color: accent,
+      },
+      {
+        instanceId: 'sticker_sparkle-2',
+        typeId: 'sticker_sparkle',
+        label: '左下星芒貼紙',
+        x: 54,
+        y: 424,
+        scale: 0.92,
+        rotation: -10,
+        color: accent,
+      },
+      {
+        instanceId: 'sticker_letter_tag-1',
+        typeId: 'sticker_letter_tag',
+        label: '字母貼留白標籤',
+        x: 190,
+        y: 466,
+        scale: 1,
+        rotation: 0,
+        color: primary,
+      },
+    ],
+  };
+}
+
+/**
+ * 依目前 3 主色票重新幫畫板上的邊框與配件配色，
+ * 嚴格保留使用者已調整好的配件位置、縮放、旋轉角度與增減數量（不重置排版）。
+ */
+export function recolorDesignPreservingLayout(
+  design: CardDesignState,
+  hexList: string[]
+): CardDesignState {
+  const { primary, secondary, accent } = buildSeedColors(hexList);
+  const rolePalette = [primary, secondary, accent];
+
+  const isCreamSingle =
+    design.templateId === 'cream_glue' &&
+    design.borderSegments.length >= 2 &&
+    design.borderSegments[0].color.toUpperCase() ===
+      design.borderSegments[1].color.toUpperCase();
+
+  const nextBorderSegments = design.borderSegments.map((seg, idx) => {
+    switch (seg.id) {
+      case 'ribbon_outer':
+        return { ...seg, color: primary };
+      case 'ribbon_inner':
+        return { ...seg, color: '#FFF8FA' };
+      case 'cream_odd':
+        return { ...seg, color: primary };
+      case 'cream_even':
+        return { ...seg, color: isCreamSingle ? primary : '#FFF5EB' };
+      case 'rhinestone_base':
+        return { ...seg, color: primary };
+      case 'rhinestone_gems':
+        return { ...seg, color: accent };
+      default:
+        return { ...seg, color: rolePalette[idx % rolePalette.length] };
+    }
+  });
+
+  const typeCounters = new Map<AccessoryTypeId, number>();
+  const nextDecorItems = design.decorItems.map((item) => {
+    const seq = typeCounters.get(item.typeId) ?? 0;
+    typeCounters.set(item.typeId, seq + 1);
+
+    switch (item.typeId) {
+      case 'bow':
+        return {
+          ...item,
+          color: seq % 2 === 0 ? primary : secondary,
+          accentColor: '#FFF9F2',
+        };
+      case 'pearl_corner':
+        return { ...item, color: '#FFFDF9' };
+      case 'cream_crown':
+        return { ...item, color: accent, accentColor: primary };
+      case 'cream_heart':
+        return { ...item, color: primary };
+      case 'cream_star':
+        return { ...item, color: secondary };
+      case 'sticker_butterfly':
+        return { ...item, color: seq % 2 === 0 ? primary : secondary };
+      case 'sticker_sparkle':
+        return { ...item, color: accent };
+      case 'sticker_letter_tag':
+        return { ...item, color: primary };
+      default:
+        return { ...item, color: rolePalette[seq % rolePalette.length] };
+    }
+  });
+
+  return {
+    ...design,
+    borderSegments: nextBorderSegments,
+    decorItems: nextDecorItems,
+  };
+}
+
+/** 限制配件中心點落在 B8 畫布周邊合理工作範圍內（允許表層配件自然超出卡框邊緣） */
+export function clampDecorPosition(x: number, y: number): { x: number; y: number } {
+  return {
+    x: Math.round(Math.max(-12, Math.min(B8_GEOMETRY.viewBoxWidth + 12, x))),
+    y: Math.round(Math.max(-16, Math.min(B8_GEOMETRY.viewBoxHeight + 16, y))),
+  };
+}
+
+/** 限制縮放倍率（0.50..3.00，最高可放大至 300%） */
+export function clampDecorScale(scale: number): number {
+  return Number(Math.max(0.5, Math.min(3, scale)).toFixed(2));
+}
+
+/**
+ * 點選右側配件種類時，依順序輪替高亮畫板上同款配件實例。
+ * 若目前未選中該種類則選第 1 個；若已選中第 i 個則輪替到第 (i + 1) % n 個。
+ */
+export function getNextCyclingInstanceId(
+  items: DecorItemInstance[],
+  typeId: AccessoryTypeId,
+  currentSelectedId: string | null
+): string | null {
+  const matches = items.filter((item) => item.typeId === typeId);
+  if (matches.length === 0) return null;
+  const currentIdx = matches.findIndex((item) => item.instanceId === currentSelectedId);
+  if (currentIdx === -1) return matches[0].instanceId;
+  return matches[(currentIdx + 1) % matches.length].instanceId;
+}
+
+/** 維護最近使用且確定套用到部件上的自訂色（去重、最新在前、最多保留 5 個） */
+export function pushRecentCustomColor(
+  recent: string[],
+  hex: string,
+  maxCount = 5
+): string[] {
+  const normalized = sanitizeHex(hex, '');
+  if (!normalized) return recent;
+  const filtered = recent.filter((c) => c.toUpperCase() !== normalized);
+  return [normalized, ...filtered].slice(0, maxCount);
+}
+
+/** 新增一個指定款式的裝飾配件（自動挑選尚未被佔用的安全邊緣落點並檢查上限） */
+export function addAccessoryInstance(
+  design: CardDesignState,
+  typeId: AccessoryTypeId,
+  color: string
+): { design: CardDesignState; addedItem: DecorItemInstance | null } {
+  const def = ACCESSORY_REGISTRY[typeId];
+  const sameTypeItems = design.decorItems.filter((item) => item.typeId === typeId);
+  if (sameTypeItems.length >= def.maxCount) {
+    return { design, addedItem: null };
+  }
+
+  // 找距離既有配件最遠的預設落點，避免新配件完全重疊
+  let chosenSlot = def.spawnSlots[sameTypeItems.length % def.spawnSlots.length];
+  let bestMinDistance = -1;
+  for (const slot of def.spawnSlots) {
+    let minDist = Number.POSITIVE_INFINITY;
+    for (const existing of design.decorItems) {
+      const dist = Math.hypot(existing.x - slot.x, existing.y - slot.y);
+      if (dist < minDist) minDist = dist;
+    }
+    if (minDist > bestMinDistance) {
+      bestMinDistance = minDist;
+      chosenSlot = slot;
+    }
+  }
+
+  // 若所有預設槽位都偏近，略做位移錯開
+  const jitter = bestMinDistance < 18 ? ((sameTypeItems.length + 1) * 14) % 42 : 0;
+  const clamped = clampDecorPosition(chosenSlot.x + jitter, chosenSlot.y + jitter * 0.5);
+
+  // 產生唯一不碰撞實例 ID
+  const existingIds = new Set(design.decorItems.map((i) => i.instanceId));
+  let seq = sameTypeItems.length + 1;
+  while (existingIds.has(`${typeId}-${seq}`)) {
+    seq += 1;
+  }
+
+  const addedItem: DecorItemInstance = {
+    instanceId: `${typeId}-${seq}`,
+    typeId,
+    label: `${def.name} #${seq}`,
+    x: clamped.x,
+    y: clamped.y,
+    scale: def.defaultScale,
+    rotation: chosenSlot.rotation,
+    color: sanitizeHex(color),
+  };
+
+  return {
+    design: {
+      ...design,
+      decorItems: [...design.decorItems, addedItem],
+    },
+    addedItem,
+  };
+}
+
+/** 依配件類型減少 1 個實例（優先移除目前選中同款，否則移除該款最後 1 個） */
+export function removeAccessoryByType(
+  design: CardDesignState,
+  typeId: AccessoryTypeId,
+  preferredInstanceId?: string
+): { design: CardDesignState; removedId: string | null } {
+  if (preferredInstanceId) {
+    const target = design.decorItems.find(
+      (i) => i.instanceId === preferredInstanceId && i.typeId === typeId
+    );
+    if (target) {
+      return {
+        design: {
+          ...design,
+          decorItems: design.decorItems.filter((i) => i.instanceId !== target.instanceId),
+        },
+        removedId: target.instanceId,
+      };
+    }
+  }
+
+  for (let i = design.decorItems.length - 1; i >= 0; i--) {
+    if (design.decorItems[i].typeId === typeId) {
+      const removedId = design.decorItems[i].instanceId;
+      return {
+        design: {
+          ...design,
+          decorItems: design.decorItems.filter((item) => item.instanceId !== removedId),
+        },
+        removedId,
+      };
+    }
+  }
+
+  return { design, removedId: null };
+}

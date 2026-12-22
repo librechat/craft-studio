@@ -1,0 +1,133 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 690 980" width="690" height="980">
+  <defs>
+    <!-- 舞台夢幻漸層背景 -->
+    <linearGradient id="stageBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2A1E4F" />
+      <stop offset="48%" stop-color="#5B3A82" />
+      <stop offset="100%" stop-color="#C96B9B" />
+    </linearGradient>
+
+    <!-- 頂部舞台聚光燈 -->
+    <radialGradient id="spotLight" cx="50%" cy="28%" r="58%">
+      <stop offset="0%" stop-color="#FFE6F2" stop-opacity="0.72" />
+      <stop offset="45%" stop-color="#F7A1C4" stop-opacity="0.28" />
+      <stop offset="100%" stop-color="#2A1E4F" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- 偶像粉金舞台服裝漸層 -->
+    <linearGradient id="outfitGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#F279A6" />
+      <stop offset="100%" stop-color="#D94E82" />
+    </linearGradient>
+
+    <!-- 髮絲漸層 -->
+    <linearGradient id="hairGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#3E2B5C" />
+      <stop offset="55%" stop-color="#26193B" />
+      <stop offset="100%" stop-color="#4A2F6E" />
+    </linearGradient>
+
+    <!-- 香檳金星光 -->
+    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFF2B8" />
+      <stop offset="100%" stop-color="#E5B552" />
+    </linearGradient>
+
+    <clipPath id="cardClip">
+      <rect x="0" y="0" width="690" height="980" rx="20" />
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#cardClip)">
+    <!-- 基底背景 -->
+    <rect width="690" height="980" fill="url(#stageBg)" />
+    <rect width="690" height="980" fill="url(#spotLight)" />
+
+    <!-- 背景散景光暈 -->
+    <circle cx="110" cy="180" r="88" fill="#F8B4D0" opacity="0.24" />
+    <circle cx="590" cy="240" r="110" fill="#FFD98A" opacity="0.22" />
+    <circle cx="135" cy="760" r="95" fill="#9D7CE8" opacity="0.26" />
+    <circle cx="585" cy="790" r="125" fill="#F279A6" opacity="0.24" />
+
+    <!-- 舞台光束 -->
+    <polygon points="345,0 60,980 230,980" fill="#FFFFFF" opacity="0.06" />
+    <polygon points="345,0 460,980 630,980" fill="#FFE6B3" opacity="0.07" />
+
+    <!-- 飄浮星星裝飾 -->
+    <g fill="url(#goldGrad)">
+      <path d="M126 140 L132 158 L150 164 L132 170 L126 188 L120 170 L102 164 L120 158 Z" />
+      <path d="M552 150 L557 165 L572 170 L557 175 L552 190 L547 175 L532 170 L547 165 Z" />
+      <path d="M578 480 L582 492 L594 496 L582 500 L578 512 L574 500 L562 496 L574 492 Z" opacity="0.9" />
+      <path d="M106 530 L110 541 L121 545 L110 549 L106 560 L102 549 L91 545 L102 541 Z" opacity="0.85" />
+    </g>
+    <circle cx="190" cy="112" r="5" fill="#FFF2B8" opacity="0.8" />
+    <circle cx="495" cy="108" r="4" fill="#FFD6E7" opacity="0.85" />
+    <circle cx="535" cy="340" r="5" fill="#FFF2B8" opacity="0.7" />
+    <circle cx="155" cy="390" r="4" fill="#FFE6F2" opacity="0.75" />
+
+    <!-- 精緻偶像插畫剪影（居中於 65% 安全臉部可視區，方便對齊測試） -->
+    <!-- 後髮 -->
+    <path d="M210 380 C198 510 185 650 225 780 L465 780 C505 650 492 510 480 380 C468 250 415 190 345 190 C275 190 222 250 210 380 Z" fill="url(#hairGrad)" />
+
+    <!-- 雙肩與粉金打歌服 -->
+    <path d="M140 980 C152 800 205 692 276 668 L414 668 C485 692 538 800 550 980 Z" fill="url(#outfitGrad)" />
+    <!-- 領口白色蕾絲荷葉邊 -->
+    <path d="M250 676 Q298 734 345 734 Q392 734 440 676 L418 656 Q345 704 272 656 Z" fill="#FFF7FA" />
+    <!-- 胸前香檳金蝴蝶結 -->
+    <path d="M345 724 L298 696 C290 714 294 736 308 746 L345 734 L382 746 C396 736 400 714 392 696 Z" fill="url(#goldGrad)" />
+    <circle cx="345" cy="728" r="13" fill="#FFF5D6" stroke="#D9A33A" stroke-width="3" />
+    <!-- 舞台服裝高光與肩帶 -->
+    <path d="M238 684 L212 980 M452 684 L478 980" stroke="#FFB8D4" stroke-width="4" opacity="0.55" />
+
+    <!-- 頸部 -->
+    <rect x="316" y="575" width="58" height="108" rx="28" fill="#FDE0D2" />
+    <path d="M316 608 Q345 634 374 608 L374 636 Q345 654 316 636 Z" fill="#F0BFA9" opacity="0.45" />
+
+    <!-- 頸鍊 -->
+    <path d="M312 634 Q345 648 378 634" fill="none" stroke="#36224F" stroke-width="9" stroke-linecap="round" />
+    <circle cx="345" cy="645" r="7" fill="url(#goldGrad)" />
+
+    <!-- 臉龐（位於中央 65% 安全區核心） -->
+    <ellipse cx="345" cy="442" rx="116" ry="142" fill="#FFE7DC" />
+    <!-- 雙頰淡粉紅暈 -->
+    <ellipse cx="272" cy="482" rx="24" ry="13" fill="#F696B2" opacity="0.45" />
+    <ellipse cx="418" cy="482" rx="24" ry="13" fill="#F696B2" opacity="0.45" />
+
+    <!-- 雙眼（溫柔偶像星星眼） -->
+    <g>
+      <!-- 左眼 -->
+      <ellipse cx="294" cy="450" rx="20" ry="24" fill="#2E1C47" />
+      <ellipse cx="294" cy="458" rx="14" ry="11" fill="#8B5EC4" />
+      <circle cx="287" cy="442" r="7" fill="#FFFFFF" />
+      <circle cx="302" cy="460" r="3.5" fill="#FFF2B8" />
+      <path d="M268 434 Q294 416 320 434" fill="none" stroke="#241438" stroke-width="5.5" stroke-linecap="round" />
+
+      <!-- 右眼 -->
+      <ellipse cx="396" cy="450" rx="20" ry="24" fill="#2E1C47" />
+      <ellipse cx="396" cy="458" rx="14" ry="11" fill="#8B5EC4" />
+      <circle cx="389" cy="442" r="7" fill="#FFFFFF" />
+      <circle cx="404" cy="460" r="3.5" fill="#FFF2B8" />
+      <path d="M370 434 Q396 416 422 434" fill="none" stroke="#241438" stroke-width="5.5" stroke-linecap="round" />
+    </g>
+
+    <!-- 眉毛與微笑 -->
+    <path d="M274 405 Q296 396 314 404" fill="none" stroke="#4D346E" stroke-width="4" stroke-linecap="round" />
+    <path d="M376 404 Q394 396 416 405" fill="none" stroke="#4D346E" stroke-width="4" stroke-linecap="round" />
+    <path d="M326 520 Q345 538 364 520" fill="none" stroke="#D46684" stroke-width="5" stroke-linecap="round" />
+
+    <!-- 空氣瀏海與兩側公主切髮絲 -->
+    <path d="M214 408 C222 276 276 218 345 218 C414 218 468 276 476 408 C456 360 436 334 408 324 C402 364 388 394 366 406 C366 368 358 342 345 322 C332 342 324 368 324 406 C302 394 288 364 282 324 C254 334 234 360 214 408 Z" fill="url(#hairGrad)" />
+    <!-- 髮絲光澤 -->
+    <path d="M276 280 Q345 258 414 280" fill="none" stroke="#A784DC" stroke-width="7" stroke-linecap="round" opacity="0.45" />
+
+    <!-- 髮飾小皇冠 -->
+    <path d="M294 236 L308 190 L330 216 L345 178 L360 216 L382 190 L396 236 Z" fill="url(#goldGrad)" stroke="#FFF5D6" stroke-width="3" stroke-linejoin="round" />
+    <circle cx="345" cy="176" r="6" fill="#FFE6F2" />
+
+    <!-- 底部極細示範角標（不干擾取色與視覺） -->
+    <rect x="218" y="882" width="254" height="44" rx="22" fill="#1F1436" fill-opacity="0.42" />
+    <text x="345" y="910" text-anchor="middle" fill="#FFF2F8" font-family="sans-serif" font-size="18" font-weight="600" letter-spacing="3">
+      DEMO PHOTOCARD
+    </text>
+  </g>
+</svg>

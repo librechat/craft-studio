@@ -1,0 +1,106 @@
+import { ACCESSORY_REGISTRY } from '@/data/accessories';
+import { B8_GEOMETRY, B8_VIEWBOX } from '@/lib/b8Geometry';
+import {
+  renderTemplateBorderSegments,
+  type RenderedBorderSegment,
+} from '@/lib/borderRenderers';
+import type { CardDesignState, DecorItemInstance } from '@/types/canvas';
+
+export interface RenderedDecorItem {
+  item: DecorItemInstance;
+  hitRadius: number;
+  transform: string;
+  decorMarkup: string;
+  shadowMarkup: string;
+}
+
+export interface TwoLayerRenderModel {
+  borders: RenderedBorderSegment[];
+  items: RenderedDecorItem[];
+}
+
+export interface TwoLayerSvgStrings {
+  /** 主體裝飾層 SVG（具體 Hex 色碼，無 foreignObject，含出血邊避免突出配件被裁切） */
+  decorSvg: string;
+  /** 光影立體層 SVG（搭配 mix-blend-mode: multiply / Canvas multiply 合成） */
+  shadowSvg: string;
+  /** 四周外擴出血量（B8 座標單位，供 M4 Canvas 精準對齊貼合用） */
+  bleed: number;
+  width: number;
+  height: number;
+}
+
+/** 預設出血邊（90px）：確保位於卡緣且放大至 300% 的表層配件於 PNG 匯出時不被裁切 */
+export const DEFAULT_EXPORT_BLEED = 90;
+
+/** 計算單一配件的標準 SVG transform 字串 */
+export function buildDecorTransform(item: DecorItemInstance): string {
+  return `translate(${item.x.toFixed(1)} ${item.y.toFixed(1)}) rotate(${item.rotation.toFixed(1)}) scale(${item.scale.toFixed(2)})`;
+}
+
+/**
+ * 產生兩層式向量渲染模型（供 React 互動預覽與純 SVG 字串輸出共用單一資料來源）
+ */
+export function buildTwoLayerRenderModel(design: CardDesignState): TwoLayerRenderModel {
+  const borders = renderTemplateBorderSegments(design.templateId, design.borderSegments);
+  const items: RenderedDecorItem[] = design.decorItems.map((item) => {
+    const def = ACCESSORY_REGISTRY[item.typeId];
+    return {
+      item,
+      hitRadius: def.hitRadius,
+      transform: buildDecorTransform(item),
+      decorMarkup: def.renderDecor(item),
+      shadowMarkup: def.renderShadow(item),
+    };
+  });
+
+  return { borders, items };
+}
+
+/**
+ * 序列化為兩張完整獨立的純淨 SVG 字串（decorSvg + shadowSvg），
+ * 預設四周各外擴出血邊（bleed），確保超出 B8 卡框外緣的立體配件匯出 PNG 時完整保留。
+ */
+export function buildTwoLayerSvgStrings(
+  design: CardDesignState,
+  bleed: number = DEFAULT_EXPORT_BLEED
+): TwoLayerSvgStrings {
+  const { borders, items } = buildTwoLayerRenderModel(design);
+  const safeBleed = Math.max(0, Math.round(bleed));
+  const width = B8_GEOMETRY.viewBoxWidth + safeBleed * 2;
+  const height = B8_GEOMETRY.viewBoxHeight + safeBleed * 2;
+  const viewBox =
+    safeBleed === 0
+      ? B8_VIEWBOX
+      : `${-safeBleed} ${-safeBleed} ${width} ${height}`;
+
+  const decorBody = [
+    ...borders.map(
+      (seg) => `<g data-border-segment="${seg.id}">${seg.decorMarkup}</g>`
+    ),
+    ...items.map(
+      (entry) =>
+        `<g data-decor-item="${entry.item.instanceId}" transform="${entry.transform}">${entry.decorMarkup}</g>`
+    ),
+  ].join('\n');
+
+  const shadowBody = [
+    ...borders.map(
+      (seg) => `<g data-border-shadow="${seg.id}">${seg.shadowMarkup}</g>`
+    ),
+    ...items.map(
+      (entry) =>
+        `<g data-decor-shadow="${entry.item.instanceId}" transform="${entry.transform}">${entry.shadowMarkup}</g>`
+    ),
+  ].join('\n');
+
+  const svgOpen = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}" width="${width}" height="${height}">`;
+
+  return {
+    decorSvg: `${svgOpen}\n${decorBody}\n</svg>`,
+    shadowSvg: `${svgOpen}\n${shadowBody}\n</svg>`,
+    bleed: safeBleed,
+    width,
+    height,
+  };
+}

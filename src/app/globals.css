@@ -1,0 +1,23 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-noto-sans-tc), "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+}
+
+:root {
+  --studio-surface: #fdf8f6;
+  --studio-card: #ffffff;
+  --studio-border: #f0e4e0;
+  --color-primary: #e87996;
+  --color-secondary: #fdf2f4;
+  --color-accent: #f3c969;
+}
+
+/* 細格紋手作工作台背景（供中央工作區使用） */
+.craft-mat-bg {
+  background-color: #faf5f3;
+  background-image:
+    linear-gradient(to right, rgba(180, 148, 142, 0.12) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(180, 148, 142, 0.12) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
