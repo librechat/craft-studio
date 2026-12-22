@@ -10,11 +10,13 @@ import {
   getNextCyclingInstanceId,
   pushRecentCustomColor,
   recolorDesignPreservingLayout,
+  recolorDesignWithPalette,
 } from '@/data/templates';
 import {
   computePhotoCoverLayout,
   DEFAULT_PHOTO_TRANSFORM,
 } from '@/lib/b8Geometry';
+import { generateSupportPaletteList } from '@/lib/colorEngine';
 import { defaultColorExtractor, extractSwatchesFromUrl } from '@/lib/colorExtractor';
 import type {
   AccessoryTypeId,
@@ -23,12 +25,16 @@ import type {
   SelectedTarget,
   TemplateStyleId,
 } from '@/types/canvas';
-import type { ColorExtractor, ExtractedSwatch } from '@/types/color';
+import type {
+  ColorExtractor,
+  ColorPalette,
+  ExtractedSwatch,
+  PaletteStyleId,
+} from '@/types/color';
 import { B8Stage } from './B8Stage';
 import { CardUploader } from './CardUploader';
 import { LayerInspector } from './LayerInspector';
-import { SwatchPanel } from './SwatchPanel';
-import { TemplateSwitcher } from './TemplateSwitcher';
+import { SwatchPanel, type ColorPanelTab } from './SwatchPanel';
 
 const DEMO_CARD_URL = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ''}/demo-card.svg`;
 
@@ -61,18 +67,43 @@ export function StudioWorkspace({
   const [isPhotoCropDirty, setIsPhotoCropDirty] = useState<boolean>(false);
 
   const [swatches, setSwatches] = useState<ExtractedSwatch[]>([]);
-  const [selectedSwatchId, setSelectedSwatchId] = useState<string | null>(null);
-  const [activeColorHex, setActiveColorHex] = useState<string>('#E87996');
   const [recentCustomColors, setRecentCustomColors] = useState<string[]>([]);
+
+  // 右側面板分頁（全域整卡配方 vs. 單件換色）
+  const [colorPanelTab, setColorPanelTab] =
+    useState<ColorPanelTab>('global_recipe');
+
+  // OKLCH 應援配色基準色與風格狀態
+  const [supportSeedHex, setSupportSeedHex] = useState<string>('#E87996');
+  const [supportSeedSource, setSupportSeedSource] = useState<
+    'extracted' | 'custom'
+  >('extracted');
+  const [activePaletteStyleId, setActivePaletteStyleId] =
+    useState<PaletteStyleId>('idol_stage');
+
   const [isExtracting, setIsExtracting] = useState<boolean>(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [showSafeZone, setShowSafeZone] = useState<boolean>(false);
 
-  // Milestone 2：B8 卡套設計狀態與選取目標
-  const [design, setDesign] = useState<CardDesignState>(() =>
-    createTemplateDesign('ribbon_ita', ['#E87996', '#5B3A82', '#F3C969'])
-  );
+  // B8 卡套設計狀態與選取目標
+  const [design, setDesign] = useState<CardDesignState>(() => {
+    const initialPalettes = generateSupportPaletteList('#E87996');
+    return recolorDesignWithPalette(
+      createTemplateDesign('ribbon_ita'),
+      initialPalettes[0]
+    );
+  });
   const [selectedTarget, setSelectedTarget] = useState<SelectedTarget>(null);
+
+  // 即時由 OKLCH 引擎計算 3 套 60:30:10 應援配色方案
+  const palettes = useMemo(
+    () => generateSupportPaletteList(supportSeedHex),
+    [supportSeedHex]
+  );
+  const activePalette = useMemo(
+    () => palettes.find((p) => p.styleId === activePaletteStyleId) ?? palettes[0],
+    [activePaletteStyleId, palettes]
+  );
 
   const objectUrlRef = useRef<string | null>(null);
   const pendingAppliedCustomHexRef = useRef<string | null>(null);
@@ -90,7 +121,6 @@ export function StudioWorkspace({
   }, []);
 
   // 當切換小卡圖片或使用者手動點擊「重新抓色」時，依目前可視 69:98 裁切範圍提取 3 主色票
-  // （全程保留畫板上的排版與配件狀態）
   useEffect(() => {
     let cancelled = false;
     setIsExtracting(true);
@@ -107,12 +137,12 @@ export function StudioWorkspace({
         setSwatches(extracted);
         setIsPhotoCropDirty(false);
         if (extracted.length > 0) {
-          setSelectedSwatchId(extracted[0].id);
-          setActiveColorHex(extracted[0].hex);
+          setSupportSeedHex(extracted[0].hex);
+          setSupportSeedSource('extracted');
           if (!hasSeededInitialDesignRef.current) {
             hasSeededInitialDesignRef.current = true;
-            const hexList = extracted.map((s) => s.hex);
-            setDesign((prev) => recolorDesignPreservingLayout(prev, hexList));
+            const seededPalettes = generateSupportPaletteList(extracted[0].hex);
+            setDesign((prev) => recolorDesignWithPalette(prev, seededPalettes[0]));
           }
         }
       })
@@ -133,18 +163,18 @@ export function StudioWorkspace({
     };
   }, [cardSource.url, colorExtractor, extractNonce]);
 
-  const selectedTargetLabel = useMemo(() => {
-    if (!selectedTarget) return null;
+  const selectedTargetInfo = useMemo(() => {
+    if (!selectedTarget) return { label: null, color: null };
     if (selectedTarget.kind === 'border_segment') {
-      return (
-        design.borderSegments.find((s) => s.id === selectedTarget.segmentId)?.label ??
-        null
+      const seg = design.borderSegments.find(
+        (s) => s.id === selectedTarget.segmentId
       );
+      return { label: seg?.label ?? null, color: seg?.color ?? null };
     }
-    return (
-      design.decorItems.find((i) => i.instanceId === selectedTarget.instanceId)?.label ??
-      null
+    const item = design.decorItems.find(
+      (i) => i.instanceId === selectedTarget.instanceId
     );
+    return { label: item?.label ?? null, color: item?.color ?? null };
   }, [design.borderSegments, design.decorItems, selectedTarget]);
 
   const flushPendingCustomColor = () => {
@@ -152,13 +182,6 @@ export function StudioWorkspace({
     if (!pending) return;
     pendingAppliedCustomHexRef.current = null;
     setRecentCustomColors((prev) => pushRecentCustomColor(prev, pending, 5));
-  };
-
-  const syncActiveColorToHex = (hex: string) => {
-    const upper = hex.toUpperCase();
-    setActiveColorHex(upper);
-    const matchingSwatch = swatches.find((s) => s.hex.toUpperCase() === upper);
-    setSelectedSwatchId(matchingSwatch?.id ?? null);
   };
 
   const applyColorToSelectedTarget = (hex: string): boolean => {
@@ -187,14 +210,20 @@ export function StudioWorkspace({
   const handleSelectTarget = (target: SelectedTarget) => {
     flushPendingCustomColor();
     setSelectedTarget(target);
-    if (!target) return;
-
-    if (target.kind === 'border_segment') {
-      const seg = design.borderSegments.find((s) => s.id === target.segmentId);
-      if (seg) syncActiveColorToHex(seg.color);
+    // 點擊畫布配件或邊框時自動切到「單件換色」分頁；取消選取時自動回到「整卡應援配方」
+    if (target) {
+      setColorPanelTab('part_color');
     } else {
-      const item = design.decorItems.find((i) => i.instanceId === target.instanceId);
-      if (item) syncActiveColorToHex(item.color);
+      setColorPanelTab('global_recipe');
+    }
+  };
+
+  const handleColorPanelTabChange = (tab: ColorPanelTab) => {
+    flushPendingCustomColor();
+    setColorPanelTab(tab);
+    // 手動切回「整卡應援配方」時清除畫布單件選取框，避免視覺殘留造成模式混淆
+    if (tab === 'global_recipe') {
+      setSelectedTarget(null);
     }
   };
 
@@ -272,33 +301,49 @@ export function StudioWorkspace({
     });
   };
 
-  const handleSelectSwatch = (swatch: ExtractedSwatch) => {
-    pendingAppliedCustomHexRef.current = null;
-    setSelectedSwatchId(swatch.id);
-    setActiveColorHex(swatch.hex);
-    applyColorToSelectedTarget(swatch.hex);
+  // --- Tab 1（全域）：選擇提取主色或自訂基準色 → 即時重算並套用目前 OKLCH 風格 ---
+  const applySeedHexToCurrentStyle = (
+    hex: string,
+    source: 'extracted' | 'custom'
+  ) => {
+    const upper = hex.toUpperCase();
+    setSupportSeedHex(upper);
+    setSupportSeedSource(source);
+    const nextPalettes = generateSupportPaletteList(upper);
+    const matched =
+      nextPalettes.find((p) => p.styleId === activePaletteStyleId) ??
+      nextPalettes[0];
+    setDesign((prev) => recolorDesignWithPalette(prev, matched));
   };
 
-  const handleSelectPresetNeutral = (hex: string) => {
-    const upper = hex.toUpperCase();
-    pendingAppliedCustomHexRef.current = null;
-    setSelectedSwatchId(null);
-    setActiveColorHex(upper);
-    applyColorToSelectedTarget(upper);
+  const handleSelectExtractedSeed = (swatch: ExtractedSwatch) => {
+    applySeedHexToCurrentStyle(swatch.hex, 'extracted');
   };
 
-  const handleCustomColorPreview = (hex: string) => {
+  const handleChangeCustomSeed = (hex: string) => {
+    applySeedHexToCurrentStyle(hex, 'custom');
+  };
+
+  const handleSelectPaletteStyle = (palette: ColorPalette) => {
+    flushPendingCustomColor();
+    setActivePaletteStyleId(palette.styleId);
+    setDesign((prev) => recolorDesignWithPalette(prev, palette));
+  };
+
+  // --- Tab 2（局部）：單純為選中部件換色，不動到全域 OKLCH 基準色 ---
+  const handlePaintTargetColor = (hex: string) => {
+    pendingAppliedCustomHexRef.current = null;
+    applyColorToSelectedTarget(hex);
+  };
+
+  const handlePreviewPartCustomColor = (hex: string) => {
     const upper = hex.toUpperCase();
-    setSelectedSwatchId(null);
-    setActiveColorHex(upper);
     const applied = applyColorToSelectedTarget(upper);
     pendingAppliedCustomHexRef.current = applied ? upper : null;
   };
 
-  const handleCommitCustomColor = (hex: string) => {
+  const handleCommitPartCustomColor = (hex: string) => {
     const upper = hex.toUpperCase();
-    setSelectedSwatchId(null);
-    setActiveColorHex(upper);
     const applied = applyColorToSelectedTarget(upper);
     pendingAppliedCustomHexRef.current = null;
     if (applied) {
@@ -309,8 +354,6 @@ export function StudioWorkspace({
   const handleSelectRecentCustomColor = (hex: string) => {
     const upper = hex.toUpperCase();
     pendingAppliedCustomHexRef.current = null;
-    setSelectedSwatchId(null);
-    setActiveColorHex(upper);
     const applied = applyColorToSelectedTarget(upper);
     if (applied) {
       setRecentCustomColors((prev) => pushRecentCustomColor(prev, upper, 5));
@@ -319,12 +362,20 @@ export function StudioWorkspace({
 
   const handleSelectTemplate = (templateId: TemplateStyleId) => {
     flushPendingCustomColor();
-    const hexList = swatches.map((s) => s.hex);
-    setDesign(createTemplateDesign(templateId, hexList));
+    const baseDesign = createTemplateDesign(templateId);
+    setDesign(
+      activePalette
+        ? recolorDesignWithPalette(baseDesign, activePalette)
+        : recolorDesignPreservingLayout(
+            baseDesign,
+            swatches.map((s) => s.hex)
+          )
+    );
     setSelectedTarget(null);
+    setColorPanelTab('global_recipe');
   };
 
-  /** 主色重配：先依目前小卡可視範圍重新抓色，再重新配色（保留配件位置、大小、角度與數量） */
+  /** 主色重配：先依目前小卡可視範圍重新抓色，再以當前 OKLCH 風格套色（保留排版位置與數量） */
   const handleAutoColorTemplate = async () => {
     flushPendingCustomColor();
     setIsExtracting(true);
@@ -340,10 +391,14 @@ export function StudioWorkspace({
       setSwatches(extracted);
       setIsPhotoCropDirty(false);
       if (extracted.length > 0) {
-        setSelectedSwatchId(extracted[0].id);
-        setActiveColorHex(extracted[0].hex);
-        const hexList = extracted.map((s) => s.hex);
-        setDesign((prev) => recolorDesignPreservingLayout(prev, hexList));
+        const nextSeed = extracted[0].hex;
+        setSupportSeedHex(nextSeed);
+        setSupportSeedSource('extracted');
+        const freshPalettes = generateSupportPaletteList(nextSeed);
+        const targetPalette =
+          freshPalettes.find((p) => p.styleId === activePaletteStyleId) ??
+          freshPalettes[0];
+        setDesign((prev) => recolorDesignWithPalette(prev, targetPalette));
       }
     } catch (err: unknown) {
       setErrorMessage(
@@ -354,22 +409,31 @@ export function StudioWorkspace({
     }
   };
 
-  /** 重置排版：將目前風格恢復為預設位置、大小、角度與預設配件數量 */
+  /** 重置排版：將目前風格恢復為預設位置、大小、角度與預設配件數量，套用目前 OKLCH 配色 */
   const handleResetLayout = () => {
     flushPendingCustomColor();
-    const hexList = swatches.map((s) => s.hex);
-    setDesign(createTemplateDesign(design.templateId, hexList));
+    const baseDesign = createTemplateDesign(design.templateId);
+    setDesign(
+      activePalette
+        ? recolorDesignWithPalette(baseDesign, activePalette)
+        : recolorDesignPreservingLayout(
+            baseDesign,
+            swatches.map((s) => s.hex)
+          )
+    );
     setSelectedTarget(null);
+    setColorPanelTab('global_recipe');
   };
 
   const handleToggleCreamGlueMode = (mode: 'single' | 'dual') => {
     setDesign((prev) => {
       if (prev.templateId !== 'cream_glue' || prev.borderSegments.length < 2) return prev;
       const oddColor = prev.borderSegments[0].color;
+      const paletteSecondary = activePalette?.swatches.secondary.hex ?? '#FFF5EB';
       const dualAltColor =
-        oddColor.toUpperCase() === '#FFF5EB'
-          ? swatches[1]?.hex ?? '#E87996'
-          : '#FFF5EB';
+        oddColor.toUpperCase() === paletteSecondary.toUpperCase()
+          ? '#FFF5EB'
+          : paletteSecondary;
 
       return {
         ...prev,
@@ -426,14 +490,16 @@ export function StudioWorkspace({
 
   const handleAddAccessory = (typeId: AccessoryTypeId) => {
     flushPendingCustomColor();
-    const result = addAccessoryInstance(design, typeId, activeColorHex);
+    const defaultNewColor =
+      activePalette?.swatches.primary.hex ?? supportSeedHex;
+    const result = addAccessoryInstance(design, typeId, defaultNewColor);
     if (!result.addedItem) return;
     setDesign(result.design);
     setSelectedTarget({
       kind: 'decor_item',
       instanceId: result.addedItem.instanceId,
     });
-    syncActiveColorToHex(result.addedItem.color);
+    setColorPanelTab('part_color');
   };
 
   const handleCycleSelectAccessoryType = (typeId: AccessoryTypeId) => {
@@ -477,8 +543,13 @@ export function StudioWorkspace({
       kind: 'decor_item',
       instanceId: result.addedItem.instanceId,
     });
-    syncActiveColorToHex(sourceItem.color);
+    setColorPanelTab('part_color');
   };
+
+  const ambientGlowHex =
+    selectedTargetInfo.color ??
+    activePalette?.swatches.primary.hex ??
+    supportSeedHex;
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-6xl flex-col px-4 py-4 sm:px-6 sm:py-6">
@@ -493,7 +564,7 @@ export function StudioWorkspace({
               推活 B8 硬卡套試妝工作室
             </h1>
             <p className="text-xs text-zinc-500">
-              上傳小卡 → 調整構圖與取色 → 兩層 SVG 即時試妝
+              上傳小卡 → 應援配色配方 → 兩層 SVG 自由試妝
             </p>
           </div>
         </div>
@@ -505,23 +576,23 @@ export function StudioWorkspace({
       </header>
 
       {/* 主工作區 */}
-      <main className="grid flex-1 grid-cols-1 items-start gap-4 lg:grid-cols-[276px_minmax(0,1fr)_308px] lg:gap-5">
-        {/* 左欄：套版風格＋底層邊框分區 ＋ 小卡上傳與照片構圖 */}
+      <main className="grid flex-1 grid-cols-1 items-start gap-4 lg:grid-cols-[292px_minmax(0,1fr)_316px] lg:gap-5">
+        {/* 左欄：卡套風格＋畫板小配件 ＋ 小卡上傳與縮放 */}
         <div className="order-3 flex flex-col gap-4 lg:order-1">
-          <TemplateSwitcher
-            activeTemplateId={design.templateId}
+          <LayerInspector
+            templateId={design.templateId}
             borderSegments={design.borderSegments}
+            decorItems={design.decorItems}
             selectedTarget={selectedTarget}
+            isReExtracting={isExtracting}
             onSelectTemplate={handleSelectTemplate}
-            onSelectBorderSegment={(segmentId) =>
-              handleSelectTarget({ kind: 'border_segment', segmentId })
-            }
-            onToggleCreamGlueMode={handleToggleCreamGlueMode}
             onAutoColorTemplate={() => {
               void handleAutoColorTemplate();
             }}
             onResetLayout={handleResetLayout}
-            isReExtracting={isExtracting}
+            onCycleSelectAccessoryType={handleCycleSelectAccessoryType}
+            onAddAccessory={handleAddAccessory}
+            onNudgeDecorItem={handleNudgeDecorItem}
           />
           <CardUploader
             source={cardSource.source}
@@ -535,7 +606,7 @@ export function StudioWorkspace({
           />
         </div>
 
-        {/* 中欄：B8 硬卡套雙層 SVG 互動畫布 */}
+        {/* 中欄：純粹置中 B8 硬卡套雙層 SVG 互動畫布 */}
         <div className="order-1 lg:sticky lg:top-6 lg:order-2">
           <B8Stage
             imageUrl={cardSource.url}
@@ -545,12 +616,12 @@ export function StudioWorkspace({
                 : `本機小卡：${cardSource.fileName ?? '未命名圖片'}`
             }
             isDemo={cardSource.source === 'demo'}
-            activeColorHex={activeColorHex}
+            activeColorHex={ambientGlowHex}
             design={design}
             photoTransform={photoTransform}
             photoNaturalSize={photoNaturalSize}
             selectedTarget={selectedTarget}
-            selectedTargetLabel={selectedTargetLabel}
+            selectedTargetLabel={selectedTargetInfo.label}
             showSafeZone={showSafeZone}
             onToggleSafeZone={() => setShowSafeZone((prev) => !prev)}
             onPhotoTransformChange={handlePhotoTransformChange}
@@ -565,32 +636,37 @@ export function StudioWorkspace({
           />
         </div>
 
-        {/* 右欄：本機提取主色票 ＋ 畫板裝飾配件列表 */}
+        {/* 右欄：雙分頁配色工作室（「整卡應援配方」vs.「單件換色」） */}
         <div className="order-2 flex flex-col gap-4 lg:order-3">
           <SwatchPanel
+            activeTab={colorPanelTab}
             swatches={swatches}
-            selectedSwatchId={selectedSwatchId}
-            activeColorHex={activeColorHex}
-            selectedTargetLabel={selectedTargetLabel}
-            recentCustomColors={recentCustomColors}
             extractorName={colorExtractor.name}
             isExtracting={isExtracting}
             isPhotoCropDirty={isPhotoCropDirty}
+            palettes={palettes}
+            activeStyleId={activePaletteStyleId}
+            supportSeedHex={supportSeedHex}
+            supportSeedSource={supportSeedSource}
+            onTabChange={handleColorPanelTabChange}
             onReExtractColors={handleReExtractColors}
-            onSelectSwatch={handleSelectSwatch}
-            onSelectPresetNeutral={handleSelectPresetNeutral}
-            onCustomColorPreview={handleCustomColorPreview}
-            onCommitCustomColor={handleCommitCustomColor}
-            onSelectRecentCustomColor={handleSelectRecentCustomColor}
-          />
-          <LayerInspector
-            templateId={design.templateId}
+            onSelectExtractedSeed={handleSelectExtractedSeed}
+            onChangeCustomSeed={handleChangeCustomSeed}
+            onSelectPaletteStyle={handleSelectPaletteStyle}
+            activeTemplateId={design.templateId}
             borderSegments={design.borderSegments}
-            decorItems={design.decorItems}
             selectedTarget={selectedTarget}
-            onCycleSelectAccessoryType={handleCycleSelectAccessoryType}
-            onAddAccessory={handleAddAccessory}
-            onNudgeDecorItem={handleNudgeDecorItem}
+            selectedTargetLabel={selectedTargetInfo.label}
+            selectedTargetColor={selectedTargetInfo.color}
+            recentCustomColors={recentCustomColors}
+            onSelectBorderSegment={(segmentId) =>
+              handleSelectTarget({ kind: 'border_segment', segmentId })
+            }
+            onToggleCreamGlueMode={handleToggleCreamGlueMode}
+            onPaintTargetColor={handlePaintTargetColor}
+            onPreviewPartCustomColor={handlePreviewPartCustomColor}
+            onCommitPartCustomColor={handleCommitPartCustomColor}
+            onSelectRecentCustomColor={handleSelectRecentCustomColor}
           />
         </div>
       </main>

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   extractSwatchesFromRgba,
+  extractSwatchesFromRgbaOklab,
   getContrastingTextHex,
   hexToRgb,
   rgbToHex,
@@ -72,6 +73,23 @@ describe('colorExtractor (M1 decoupled module)', () => {
     ]);
     const fallbackSwatches = extractSwatchesFromRgba(transparentOnly, 3);
     expect(fallbackSwatches).toHaveLength(3);
+  });
+
+  it('extracts deterministic perceptual clusters in OKLab space (M3 upgraded extractor)', () => {
+    const rgba = createSolidBlocksRgba([
+      { r: 230, g: 80, b: 130, pixels: 480 },
+      { r: 52, g: 38, b: 110, pixels: 300 },
+      { r: 240, g: 200, b: 90, pixels: 140 },
+    ]);
+
+    const run1 = extractSwatchesFromRgbaOklab(rgba, 3);
+    const run2 = extractSwatchesFromRgbaOklab(rgba, 3);
+    expect(run1).toHaveLength(3);
+    expect(run1).toEqual(run2);
+    expect(run1[0].weight).toBeGreaterThan(run1[1].weight);
+    for (const s of run1) {
+      expect(s.hex).toMatch(/^#[0-9A-F]{6}$/);
+    }
   });
 
   it('parses hex and computes high-contrast text colors accurately', () => {

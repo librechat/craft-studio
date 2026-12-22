@@ -1,3 +1,4 @@
+import { clampChroma, clampRgb, converter, formatHex } from 'culori';
 import {
   B8_INNER_ASPECT,
   computePhotoCoverLayout,
@@ -5,6 +6,8 @@ import {
 } from '@/lib/b8Geometry';
 import type { PhotoTransform } from '@/types/canvas';
 import type { ColorExtractor, ExtractedSwatch } from '@/types/color';
+
+const toOklab = converter('oklab');
 
 interface WeightedRgb {
   r: number;
@@ -310,7 +313,7 @@ function sampleImageToRgba(
   return ctx.getImageData(0, 0, width, height).data;
 }
 
-/** Milestone 1 預設本機取色器（實作 ColorExtractor 介面，未來可抽換） */
+/** Milestone 1 基礎 RGB 取色器（保留匯出以便對照與抽換） */
 export class CanvasKMeansColorExtractor implements ColorExtractor {
   readonly name = 'canvas-kmeans-v1';
 
@@ -324,7 +327,213 @@ export class CanvasKMeansColorExtractor implements ColorExtractor {
   }
 }
 
-export const defaultColorExtractor: ColorExtractor = new CanvasKMeansColorExtractor();
+/**
+ * Milestone 3 升級版純函式：在感知均勻的 OKLab 色彩空間執行決定性 K-Means++ 聚類，
+ * 避免 RGB 空間平均互補色產生灰濁色偏，並讓高辨識度應援色更準確浮現。
+ */
+export function extractSwatchesFromRgbaOklab(
+  pixels: Uint8ClampedArray,
+  count: number = DEFAULT_SWATCH_COUNT
+): ExtractedSwatch[] {
+  const targetCount = Math.max(1, Math.min(6, Math.floor(count)));
+
+  // 1. 5-bit RGB 量化分桶（將近萬顆像素壓成約 100~300 個代表色桶再轉 OKLab，速度 < 2ms）
+  const buckets = new Map<
+    number,
+    { rSum: number; gSum: number; bSum: number; pixelCount: number }
+  >();
+
+  for (let i = 0; i < pixels.length; i += 4) {
+    if (pixels[i + 3] < 128) continue;
+    const r = pixels[i];
+    const g = pixels[i + 1];
+    const b = pixels[i + 2];
+    const key = ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3);
+    const existing = buckets.get(key);
+    if (existing) {
+      existing.rSum += r;
+      existing.gSum += g;
+      existing.bSum += b;
+      existing.pixelCount += 1;
+    } else {
+      buckets.set(key, { rSum: r, gSum: g, bSum: b, pixelCount: 1 });
+    }
+  }
+
+  if (buckets.size === 0) {
+    return extractSwatchesFromRgba(pixels, targetCount);
+  }
+
+  const samples = Array.from(buckets.values()).map((bucket) => {
+    const r = bucket.rSum / bucket.pixelCount / 255;
+    const g = bucket.gSum / bucket.pixelCount / 255;
+    const b = bucket.bSum / bucket.pixelCount / 255;
+    const lab = toOklab({ mode: 'rgb', r, g, b });
+    const l = lab?.l ?? 0.5;
+    const a = lab?.a ?? 0;
+    const bCh = lab?.b ?? 0;
+    const chroma = Math.hypot(a, bCh);
+    // 壓低純白／純黑棚拍背景牆干擾，同時以 OKLCH 彩度適度加權應援主色
+    const isExtremeNeutral = chroma < 0.025 && (l > 0.93 || l < 0.08);
+    const factor = isExtremeNeutral ? 0.35 : 1 + Math.min(chroma * 4.5, 1.15);
+    return {
+      l,
+      a,
+      b: bCh,
+      weight: bucket.pixelCount * factor,
+    };
+  });
+
+  samples.sort((x, y) => y.weight - x.weight);
+  const k = Math.min(targetCount, samples.length);
+  const centroids = [{ l: samples[0].l, a: samples[0].a, b: samples[0].b }];
+
+  const labDistSq = (
+    p: { l: number; a: number; b: number },
+    q: { l: number; a: number; b: number }
+  ) => {
+    const dl = p.l - q.l;
+    const da = p.a - q.a;
+    const db = p.b - q.b;
+    return dl * dl + da * da + db * db;
+  };
+
+  while (centroids.length < k) {
+    let bestSample: (typeof samples)[number] | null = null;
+    let bestScore = -1;
+    for (const s of samples) {
+      let minDist = Number.POSITIVE_INFINITY;
+      for (const c of centroids) {
+        const d = labDistSq(s, c);
+        if (d < minDist) minDist = d;
+      }
+      const score = minDist * Math.sqrt(s.weight);
+      if (score > bestScore) {
+        bestScore = score;
+        bestSample = s;
+      }
+    }
+    if (!bestSample || bestScore <= 0) break;
+    centroids.push({ l: bestSample.l, a: bestSample.a, b: bestSample.b });
+  }
+
+  const assignments = new Int32Array(samples.length);
+  for (let iter = 0; iter < MAX_KMEANS_ITERATIONS; iter++) {
+    let changed = false;
+    for (let i = 0; i < samples.length; i++) {
+      let nearestIdx = 0;
+      let nearestDist = Number.POSITIVE_INFINITY;
+      for (let cIdx = 0; cIdx < centroids.length; cIdx++) {
+        const d = labDistSq(samples[i], centroids[cIdx]);
+        if (d < nearestDist) {
+          nearestDist = d;
+          nearestIdx = cIdx;
+        }
+      }
+      if (assignments[i] !== nearestIdx) {
+        assignments[i] = nearestIdx;
+        changed = true;
+      }
+    }
+
+    const lSums = new Float64Array(centroids.length);
+    const aSums = new Float64Array(centroids.length);
+    const bSums = new Float64Array(centroids.length);
+    const wSums = new Float64Array(centroids.length);
+
+    for (let i = 0; i < samples.length; i++) {
+      const cIdx = assignments[i];
+      const s = samples[i];
+      lSums[cIdx] += s.l * s.weight;
+      aSums[cIdx] += s.a * s.weight;
+      bSums[cIdx] += s.b * s.weight;
+      wSums[cIdx] += s.weight;
+    }
+
+    for (let cIdx = 0; cIdx < centroids.length; cIdx++) {
+      if (wSums[cIdx] > 0) {
+        centroids[cIdx] = {
+          l: lSums[cIdx] / wSums[cIdx],
+          a: aSums[cIdx] / wSums[cIdx],
+          b: bSums[cIdx] / wSums[cIdx],
+        };
+      }
+    }
+    if (!changed) break;
+  }
+
+  const clusterWeights = new Float64Array(centroids.length);
+  let grandWeight = 0;
+  for (let i = 0; i < samples.length; i++) {
+    clusterWeights[assignments[i]] += samples[i].weight;
+    grandWeight += samples[i].weight;
+  }
+
+  const ranked = centroids
+    .map((c, idx) => {
+      const safe = clampChroma(
+        { mode: 'oklab', l: c.l, a: c.a, b: c.b },
+        'oklch',
+        'rgb'
+      );
+      const hex = (formatHex(clampRgb(safe)) ?? '#808080').toUpperCase();
+      return {
+        hex,
+        weight: grandWeight > 0 ? clusterWeights[idx] / grandWeight : 0,
+      };
+    })
+    .filter((item) => item.weight > 0)
+    .sort((x, y) => y.weight - x.weight);
+
+  const unique: Array<{ hex: string; weight: number }> = [];
+  for (const item of ranked) {
+    const existing = unique.find((u) => u.hex === item.hex);
+    if (existing) {
+      existing.weight += item.weight;
+    } else {
+      unique.push({ ...item });
+    }
+  }
+
+  while (unique.length < targetCount && unique.length > 0) {
+    const baseRgb = hexToRgb(unique[0].hex)!;
+    const step = unique.length === 1 ? 42 : -42;
+    const derivedHex = rgbToHex(baseRgb.r + step, baseRgb.g + step, baseRgb.b + step);
+    if (unique.some((u) => u.hex === derivedHex)) {
+      const altStep = unique.length === 1 ? -64 : 64;
+      unique.push({
+        hex: rgbToHex(baseRgb.r + altStep, baseRgb.g + altStep, baseRgb.b + altStep),
+        weight: 0.05,
+      });
+    } else {
+      unique.push({ hex: derivedHex, weight: 0.05 });
+    }
+  }
+
+  const weightSum = unique.reduce((acc, item) => acc + item.weight, 0) || 1;
+  return unique.slice(0, targetCount).map((item, idx) => ({
+    id: `swatch-${idx + 1}`,
+    hex: item.hex,
+    weight: Number((item.weight / weightSum).toFixed(4)),
+    label: `主色 ${idx + 1}`,
+  }));
+}
+
+/** Milestone 3 預設取色器：以 OKLab 感知色彩空間提取應援主色（無痛替換 M1 取色介面） */
+export class OklchKMeansColorExtractor implements ColorExtractor {
+  readonly name = 'oklch-kmeans-v2';
+
+  async extract(
+    image: HTMLImageElement | ImageBitmap,
+    count: number = DEFAULT_SWATCH_COUNT,
+    photoTransform: PhotoTransform = DEFAULT_PHOTO_TRANSFORM
+  ): Promise<ExtractedSwatch[]> {
+    const rgba = sampleImageToRgba(image, SAMPLE_MAX_DIMENSION, photoTransform);
+    return extractSwatchesFromRgbaOklab(rgba, count);
+  }
+}
+
+export const defaultColorExtractor: ColorExtractor = new OklchKMeansColorExtractor();
 
 /** 從本機 ObjectURL 或靜態路徑載入圖片並透過指定取色模組提取色票 */
 export async function extractSwatchesFromUrl(

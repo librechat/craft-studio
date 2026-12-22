@@ -11,10 +11,12 @@ import {
   Lock,
   Move,
   Plus,
+  RotateCcw,
   Shapes,
+  Wand2,
 } from 'lucide-react';
 import { ACCESSORY_LIST, ACCESSORY_REGISTRY } from '@/data/accessories';
-import { TEMPLATE_DEFINITIONS } from '@/data/templates';
+import { TEMPLATE_DEFINITIONS, TEMPLATE_LIST } from '@/data/templates';
 import type {
   AccessoryDefinition,
   AccessoryTypeId,
@@ -29,6 +31,10 @@ interface LayerInspectorProps {
   borderSegments: BorderSegmentState[];
   decorItems: DecorItemInstance[];
   selectedTarget: SelectedTarget;
+  isReExtracting?: boolean;
+  onSelectTemplate: (templateId: TemplateStyleId) => void;
+  onAutoColorTemplate: () => void;
+  onResetLayout: () => void;
   onCycleSelectAccessoryType: (typeId: AccessoryTypeId) => void;
   onAddAccessory: (typeId: AccessoryTypeId) => void;
   onNudgeDecorItem: (instanceId: string, dx: number, dy: number) => void;
@@ -39,6 +45,10 @@ export function LayerInspector({
   borderSegments,
   decorItems,
   selectedTarget,
+  isReExtracting = false,
+  onSelectTemplate,
+  onAutoColorTemplate,
+  onResetLayout,
   onCycleSelectAccessoryType,
   onAddAccessory,
   onNudgeDecorItem,
@@ -144,23 +154,79 @@ export function LayerInspector({
 
   return (
     <div className="flex flex-col gap-3 rounded-2xl border border-[#f0e4e0] bg-white p-4 shadow-2xs">
-      <div className="flex items-center justify-between gap-2">
+      {/* 標題列＋主色重配／重置排版 */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
           <Shapes className="h-4 w-4 text-rose-500" />
-          <h2 className="text-sm font-bold text-zinc-900">畫板裝飾配件</h2>
+          <h2 className="text-sm font-bold text-zinc-900">卡套風格與配件</h2>
         </div>
-        <span className="rounded-full bg-zinc-100 px-2.5 py-0.5 text-[11px] font-semibold text-zinc-600">
-          畫板上共 {decorItems.length} 件
-        </span>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            disabled={isReExtracting}
+            onClick={onAutoColorTemplate}
+            title="先依目前小卡可視範圍重新抓色，再套用到目前排版（保留位置與數量）"
+            className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-zinc-200 bg-zinc-50 px-2 py-1 text-[11px] font-semibold text-zinc-700 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <Wand2 className="h-3 w-3" />
+            主色重配
+          </button>
+          <button
+            type="button"
+            onClick={onResetLayout}
+            title="將目前風格的配件位置、大小、角度與數量恢復為初始預設"
+            className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2 py-1 text-[11px] font-semibold text-zinc-600 transition hover:border-zinc-300 hover:bg-zinc-100 hover:text-zinc-900"
+          >
+            <RotateCcw className="h-3 w-3" />
+            重置排版
+          </button>
+        </div>
       </div>
 
-      {/* 目前選取部件狀態與精細微調 */}
+      {/* 3 套主流構圖風格切換（置於小配件上方） */}
+      <div className="grid grid-cols-3 gap-1.5">
+        {TEMPLATE_LIST.map((tpl) => {
+          const isActive = tpl.id === templateId;
+          return (
+            <button
+              key={tpl.id}
+              type="button"
+              onClick={() => onSelectTemplate(tpl.id)}
+              aria-pressed={isActive}
+              title={tpl.description}
+              className={`flex cursor-pointer flex-col rounded-xl border px-2 py-2 text-left transition ${
+                isActive
+                  ? 'border-rose-500 bg-rose-50/70 ring-1 ring-rose-300'
+                  : 'border-zinc-200 bg-zinc-50/40 hover:border-zinc-300 hover:bg-white'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-1">
+                <span
+                  className={`text-[10px] font-bold ${
+                    isActive ? 'text-rose-600' : 'text-zinc-400'
+                  }`}
+                >
+                  {tpl.badge}
+                </span>
+                {isActive && (
+                  <span className="h-1.5 w-1.5 rounded-full bg-rose-500" />
+                )}
+              </div>
+              <span className="mt-0.5 truncate text-[11px] font-bold text-zinc-900">
+                {tpl.shortName}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* 目前選取部件狀態與輕量微調 */}
       {selectedBorder ? (
-        <div className="rounded-xl border border-rose-200 bg-rose-50/60 p-3">
+        <div className="rounded-xl border border-rose-200 bg-rose-50/60 p-2.5">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <span
-                className="h-5 w-5 rounded-full border border-black/15"
+                className="h-4.5 w-4.5 rounded-full border border-black/15"
                 style={{ backgroundColor: selectedBorder.color }}
               />
               <span className="text-xs font-bold text-zinc-900">
@@ -172,16 +238,16 @@ export function LayerInspector({
               固定邊框
             </span>
           </div>
-          <p className="mt-2 text-[11px] leading-relaxed text-zinc-600">
-            此為固定底層邊框（不支援移動），點擊上方色票或自訂色盤即可獨立換色。
+          <p className="mt-1.5 text-[11px] leading-snug text-zinc-600">
+            此為底層固定邊框，請於右側「應援配色與色票」點選任一色塊即可換色。
           </p>
         </div>
       ) : selectedItem ? (
-        <div className="rounded-xl border border-rose-200 bg-rose-50/50 p-3">
+        <div className="rounded-xl border border-rose-200 bg-rose-50/50 p-2.5">
           <div className="flex items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2">
               <span
-                className="h-5 w-5 shrink-0 rounded-full border border-black/15"
+                className="h-4.5 w-4.5 shrink-0 rounded-full border border-black/15"
                 style={{ backgroundColor: selectedItem.color }}
               />
               <span className="truncate text-xs font-bold text-zinc-900">
@@ -193,13 +259,12 @@ export function LayerInspector({
             </span>
           </div>
 
-          <p className="mt-1.5 flex items-center gap-1 text-[11px] leading-snug text-rose-700">
+          <p className="mt-1 flex items-center gap-1 text-[10px] leading-snug text-rose-700">
             <Move className="h-3 w-3 shrink-0" />
-            可於高亮邊框直接拖拉縮放／旋轉、左上複製、右上刪除
+            高亮框上可直接縮放／旋轉、左上複製、右上刪除
           </p>
 
-          {/* 保留輕量方向鍵供手機精細微調位置 */}
-          <div className="mt-2 flex items-center justify-between rounded-lg border border-zinc-200/80 bg-white px-2.5 py-1.5 text-[11px]">
+          <div className="mt-2 flex items-center justify-between rounded-lg border border-zinc-200/80 bg-white px-2 py-1 text-[11px]">
             <span className="font-medium text-zinc-500">位置微調</span>
             <div className="flex items-center gap-1">
               <button
@@ -237,17 +302,19 @@ export function LayerInspector({
             </div>
           </div>
         </div>
-      ) : (
-        <div className="rounded-xl bg-zinc-50 px-3 py-2 text-[11px] leading-relaxed text-zinc-500">
-          點下方配件名稱可輪替高亮畫板上的對應物件；高亮後即可在框上直接複製、刪除、縮放或旋轉。
-        </div>
-      )}
+      ) : null}
 
       {/* 本風格主打配件列表 */}
-      <div className="border-t border-zinc-100 pt-3">
-        <p className="mb-2 text-xs font-semibold text-zinc-700">
-          本風格主打（點名稱輪替高亮）
-        </p>
+      <div className="border-t border-zinc-100 pt-2.5">
+        <div className="mb-2 flex items-center justify-between text-xs">
+          <span className="font-semibold text-zinc-700">
+            畫板小配件（點選輪替高亮）
+          </span>
+          <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[10px] font-semibold text-zinc-600">
+            共 {decorItems.length} 件
+          </span>
+        </div>
+
         <div className="flex flex-col gap-1.5">
           {featuredDefs.map(renderAccessoryRow)}
         </div>
@@ -256,7 +323,7 @@ export function LayerInspector({
         <button
           type="button"
           onClick={() => setShowAllAccessories((prev) => !prev)}
-          className="mt-2.5 flex w-full cursor-pointer items-center justify-between rounded-lg px-2 py-1.5 text-[11px] font-semibold text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-800"
+          className="mt-2 flex w-full cursor-pointer items-center justify-between rounded-lg px-2 py-1.5 text-[11px] font-semibold text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-800"
         >
           <span>混搭其他風格配件（共 {otherDefs.length} 款）</span>
           {showAllAccessories ? (

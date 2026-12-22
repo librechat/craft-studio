@@ -5,13 +5,29 @@ import {
   Check,
   Copy,
   History,
+  Lock,
+  MousePointerClick,
   Paintbrush,
-  Palette,
   Pipette,
   RefreshCw,
+  Sparkles,
+  Tag,
 } from 'lucide-react';
+import { TEMPLATE_DEFINITIONS } from '@/data/templates';
 import { getContrastingTextHex, hexToRgb } from '@/lib/colorExtractor';
-import type { ExtractedSwatch } from '@/types/color';
+import type {
+  BorderSegmentState,
+  SelectedTarget,
+  TemplateStyleId,
+} from '@/types/canvas';
+import type {
+  ColorPalette,
+  ExtractedSwatch,
+  PaletteStyleId,
+  PaletteSwatch,
+} from '@/types/color';
+
+export type ColorPanelTab = 'global_recipe' | 'part_color';
 
 const CRAFT_NEUTRAL_SWATCHES = [
   { name: '純白', hex: '#FFFFFF' },
@@ -21,374 +37,808 @@ const CRAFT_NEUTRAL_SWATCHES = [
   { name: '炭黑', hex: '#26232B' },
 ] as const;
 
+const SHORT_STYLE_NAMES: Record<PaletteStyleId, string> = {
+  idol_stage: '王道舞台',
+  morandi_soft: '日系莫蘭迪',
+  dark_academy: '暗黑學院',
+};
+
 interface SwatchPanelProps {
+  activeTab: ColorPanelTab;
   swatches: ExtractedSwatch[];
-  selectedSwatchId: string | null;
-  activeColorHex: string;
-  selectedTargetLabel: string | null;
-  recentCustomColors: string[];
   extractorName: string;
   isExtracting: boolean;
   isPhotoCropDirty: boolean;
+  // --- Tab 1：整卡應援配方（全域 OKLCH） ---
+  palettes: ColorPalette[];
+  activeStyleId: PaletteStyleId;
+  supportSeedHex: string;
+  supportSeedSource: 'extracted' | 'custom';
+  onTabChange: (tab: ColorPanelTab) => void;
   onReExtractColors: () => void;
-  onSelectSwatch: (swatch: ExtractedSwatch) => void;
-  onSelectPresetNeutral: (hex: string) => void;
-  onCustomColorPreview: (hex: string) => void;
-  onCommitCustomColor: (hex: string) => void;
+  onSelectExtractedSeed: (swatch: ExtractedSwatch) => void;
+  onChangeCustomSeed: (hex: string) => void;
+  onSelectPaletteStyle: (palette: ColorPalette) => void;
+  // --- Tab 2：單件換色（局部上色，色塊不做高亮） ---
+  activeTemplateId: TemplateStyleId;
+  borderSegments: BorderSegmentState[];
+  selectedTarget: SelectedTarget;
+  selectedTargetLabel: string | null;
+  selectedTargetColor: string | null;
+  recentCustomColors: string[];
+  onSelectBorderSegment: (segmentId: string) => void;
+  onToggleCreamGlueMode: (mode: 'single' | 'dual') => void;
+  onPaintTargetColor: (hex: string) => void;
+  onPreviewPartCustomColor: (hex: string) => void;
+  onCommitPartCustomColor: (hex: string) => void;
   onSelectRecentCustomColor: (hex: string) => void;
 }
 
 export function SwatchPanel({
+  activeTab,
   swatches,
-  selectedSwatchId,
-  activeColorHex,
-  selectedTargetLabel,
-  recentCustomColors,
   extractorName,
   isExtracting,
   isPhotoCropDirty,
+  palettes,
+  activeStyleId,
+  supportSeedHex,
+  supportSeedSource,
+  onTabChange,
   onReExtractColors,
-  onSelectSwatch,
-  onSelectPresetNeutral,
-  onCustomColorPreview,
-  onCommitCustomColor,
+  onSelectExtractedSeed,
+  onChangeCustomSeed,
+  onSelectPaletteStyle,
+  activeTemplateId,
+  borderSegments,
+  selectedTarget,
+  selectedTargetLabel,
+  selectedTargetColor,
+  recentCustomColors,
+  onSelectBorderSegment,
+  onToggleCreamGlueMode,
+  onPaintTargetColor,
+  onPreviewPartCustomColor,
+  onCommitPartCustomColor,
   onSelectRecentCustomColor,
 }: SwatchPanelProps) {
-  const [copiedId, setCopiedId] = useState<string | null>(null);
-  const [hexDraft, setHexDraft] = useState<string>(activeColorHex);
-  const [prevActiveHex, setPrevActiveHex] = useState<string>(activeColorHex);
-  const customDirtyRef = useRef<boolean>(false);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [showCustomSeedEditor, setShowCustomSeedEditor] = useState<boolean>(false);
 
-  if (activeColorHex !== prevActiveHex) {
-    setPrevActiveHex(activeColorHex);
-    setHexDraft(activeColorHex);
+  // 全域自訂主色輸入框草稿
+  const [seedHexDraft, setSeedHexDraft] = useState<string>(supportSeedHex);
+  const [prevSeedHex, setPrevSeedHex] = useState<string>(supportSeedHex);
+  if (supportSeedHex !== prevSeedHex) {
+    setPrevSeedHex(supportSeedHex);
+    setSeedHexDraft(supportSeedHex);
   }
 
-  const handleCopyHex = async (id: string, hex: string) => {
+  // 單件自訂色盤輸入框草稿
+  const effectivePartHex = selectedTargetColor ?? '#E87996';
+  const [partHexDraft, setPartHexDraft] = useState<string>(effectivePartHex);
+  const [prevPartHex, setPrevPartHex] = useState<string>(effectivePartHex);
+  const partCustomDirtyRef = useRef<boolean>(false);
+  if (effectivePartHex !== prevPartHex) {
+    setPrevPartHex(effectivePartHex);
+    setPartHexDraft(effectivePartHex);
+  }
+
+  const activePalette =
+    palettes.find((p) => p.styleId === activeStyleId) ?? palettes[0];
+  const activeRoles: PaletteSwatch[] = activePalette
+    ? [
+        activePalette.swatches.primary,
+        activePalette.swatches.secondary,
+        activePalette.swatches.accent,
+      ]
+    : [];
+
+  const activeTemplateDef = TEMPLATE_DEFINITIONS[activeTemplateId];
+  const isCreamDual =
+    activeTemplateId === 'cream_glue' &&
+    borderSegments.length >= 2 &&
+    borderSegments[0].color.toUpperCase() !== borderSegments[1].color.toUpperCase();
+
+  const hasTarget = Boolean(selectedTarget && selectedTargetLabel);
+  const isCustomSeedOpen = showCustomSeedEditor || supportSeedSource === 'custom';
+
+  const handleCopyHex = async (key: string, hex: string) => {
     try {
       await navigator.clipboard.writeText(hex);
-      setCopiedId(id);
+      setCopiedKey(key);
       window.setTimeout(() => {
-        setCopiedId((current) => (current === id ? null : current));
-      }, 1400);
+        setCopiedKey((current) => (current === key ? null : current));
+      }, 1200);
     } catch {
-      // 部分受限環境不允許 clipboard API，略過不報錯
+      // ignore clipboard restriction
     }
   };
 
-  const handleColorPickerChange = (event: ChangeEvent<HTMLInputElement>) => {
-    const nextHex = event.target.value.toUpperCase();
-    customDirtyRef.current = true;
-    setHexDraft(nextHex);
-    onCustomColorPreview(nextHex);
-  };
-
-  const handleColorPickerBlur = () => {
-    if (customDirtyRef.current && hexToRgb(hexDraft)) {
-      customDirtyRef.current = false;
-      onCommitCustomColor(hexDraft.toUpperCase());
-    }
-  };
-
-  const handleHexInput = (event: ChangeEvent<HTMLInputElement>) => {
+  // --- Tab 1：全域 OKLCH 自訂基準色處理 ---
+  const handleGlobalSeedHexInput = (event: ChangeEvent<HTMLInputElement>) => {
     const raw = event.target.value.toUpperCase();
     const prefixed = raw.startsWith('#') ? raw : `#${raw}`;
-    setHexDraft(prefixed);
+    setSeedHexDraft(prefixed);
     if (hexToRgb(prefixed)) {
-      customDirtyRef.current = true;
-      onCustomColorPreview(prefixed);
+      onChangeCustomSeed(prefixed);
     }
   };
 
-  const handleHexKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === 'Enter' && hexToRgb(hexDraft)) {
-      customDirtyRef.current = false;
-      onCommitCustomColor(hexDraft.toUpperCase());
+  const handleGlobalSeedHexBlur = () => {
+    if (!hexToRgb(seedHexDraft)) {
+      setSeedHexDraft(supportSeedHex);
     }
   };
 
-  const handleHexBlur = () => {
-    if (hexToRgb(hexDraft)) {
-      if (customDirtyRef.current) {
-        customDirtyRef.current = false;
-        onCommitCustomColor(hexDraft.toUpperCase());
+  // --- Tab 2：單件自訂色盤處理 ---
+  const handlePartColorPickerChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const nextHex = event.target.value.toUpperCase();
+    partCustomDirtyRef.current = true;
+    setPartHexDraft(nextHex);
+    onPreviewPartCustomColor(nextHex);
+  };
+
+  const handlePartColorPickerBlur = () => {
+    if (partCustomDirtyRef.current && hexToRgb(partHexDraft)) {
+      partCustomDirtyRef.current = false;
+      onCommitPartCustomColor(partHexDraft.toUpperCase());
+    }
+  };
+
+  const handlePartHexInput = (event: ChangeEvent<HTMLInputElement>) => {
+    const raw = event.target.value.toUpperCase();
+    const prefixed = raw.startsWith('#') ? raw : `#${raw}`;
+    setPartHexDraft(prefixed);
+    if (hexToRgb(prefixed)) {
+      partCustomDirtyRef.current = true;
+      onPreviewPartCustomColor(prefixed);
+    }
+  };
+
+  const handlePartHexKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'Enter' && hexToRgb(partHexDraft)) {
+      partCustomDirtyRef.current = false;
+      onCommitPartCustomColor(partHexDraft.toUpperCase());
+    }
+  };
+
+  const handlePartHexBlur = () => {
+    if (hexToRgb(partHexDraft)) {
+      if (partCustomDirtyRef.current) {
+        partCustomDirtyRef.current = false;
+        onCommitPartCustomColor(partHexDraft.toUpperCase());
       }
     } else {
-      setHexDraft(activeColorHex);
+      setPartHexDraft(effectivePartHex);
     }
   };
 
-  const handleApplyCustomClick = () => {
-    const targetHex = hexToRgb(hexDraft) ? hexDraft.toUpperCase() : activeColorHex;
-    customDirtyRef.current = false;
-    onCommitCustomColor(targetHex);
+  const handleApplyPartCustomClick = () => {
+    const targetHex = hexToRgb(partHexDraft)
+      ? partHexDraft.toUpperCase()
+      : effectivePartHex;
+    partCustomDirtyRef.current = false;
+    onCommitPartCustomColor(targetHex);
   };
 
   return (
     <div className="flex flex-col gap-3 rounded-2xl border border-[#f0e4e0] bg-white p-4 shadow-2xs">
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5">
-          <Palette className="h-4 w-4 text-rose-500" />
-          <h2
-            className="text-sm font-bold text-zinc-900"
-            title={`取色引擎：${extractorName}`}
-          >
-            本機提取主色票
-          </h2>
-        </div>
+      {/* 頂部雙分頁切換：明確區隔「整卡應援配方（全域）」與「單件換色（局部）」 */}
+      <div
+        role="tablist"
+        aria-label="配色模式切換"
+        className="grid grid-cols-2 gap-1 rounded-xl bg-zinc-100 p-1"
+      >
         <button
           type="button"
-          disabled={isExtracting}
-          onClick={onReExtractColors}
-          title="依目前小卡的可視範圍重新提取 3 個主要色票"
-          className={`inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${
-            isPhotoCropDirty
-              ? 'border-rose-300 bg-rose-50 text-rose-700 hover:bg-rose-100'
-              : 'border-zinc-200 bg-zinc-50 text-zinc-700 hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700'
+          role="tab"
+          aria-selected={activeTab === 'global_recipe'}
+          onClick={() => onTabChange('global_recipe')}
+          className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-bold transition ${
+            activeTab === 'global_recipe'
+              ? 'bg-white text-rose-600 shadow-2xs'
+              : 'text-zinc-500 hover:text-zinc-800'
           }`}
         >
-          <RefreshCw className={`h-3 w-3 ${isExtracting ? 'animate-spin' : ''}`} />
-          重新抓色
+          <Sparkles className="h-3.5 w-3.5" />
+          整卡應援配方
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'part_color'}
+          onClick={() => onTabChange('part_color')}
+          className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-bold transition ${
+            activeTab === 'part_color'
+              ? 'bg-white text-rose-600 shadow-2xs'
+              : 'text-zinc-500 hover:text-zinc-800'
+          }`}
+        >
+          <Paintbrush className="h-3.5 w-3.5" />
+          <span>單件換色</span>
+          {hasTarget && (
+            <span
+              className="h-2 w-2 rounded-full bg-rose-500"
+              aria-hidden="true"
+            />
+          )}
         </button>
       </div>
 
-      {/* 點擊部件換色的即時提示條 */}
-      {selectedTargetLabel ? (
-        <div className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-800">
-          <Paintbrush className="h-3.5 w-3.5 shrink-0 text-rose-500" />
-          <span>
-            點下方任一色票，立即為「<strong>{selectedTargetLabel}</strong>」換色
-          </span>
-        </div>
-      ) : (
-        <p className="text-xs leading-relaxed text-zinc-500">
-          先點擊畫布上的邊框或配件高亮選取，再點下方色票即可即時換色。
-        </p>
-      )}
-
-      {/* 3 個主要色票卡片 */}
-      {isExtracting ? (
-        <div className="grid grid-cols-3 gap-2 lg:grid-cols-1">
-          {[1, 2, 3].map((idx) => (
-            <div
-              key={idx}
-              className="h-20 animate-pulse rounded-xl bg-zinc-100 lg:h-[62px]"
-            />
-          ))}
-        </div>
-      ) : (
-        <div className="grid grid-cols-3 gap-2 lg:grid-cols-1">
-          {swatches.map((swatch, index) => {
-            const isSelected = selectedSwatchId === swatch.id;
-            const contrastText = getContrastingTextHex(swatch.hex);
-            const pct = Math.max(1, Math.round(swatch.weight * 100));
-
-            return (
-              <div
-                key={swatch.id}
-                onClick={() => onSelectSwatch(swatch)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    onSelectSwatch(swatch);
-                  }
-                }}
-                role="button"
-                tabIndex={0}
-                aria-pressed={isSelected}
-                className={`group relative flex cursor-pointer flex-col overflow-hidden rounded-xl border text-left transition lg:flex-row lg:items-center ${
-                  isSelected
-                    ? 'border-rose-500 bg-rose-50/40 ring-2 ring-rose-300/80'
-                    : 'border-zinc-200/90 bg-white hover:border-zinc-300 hover:bg-zinc-50/60'
+      {/* =====================================================================
+          分頁 1：整卡應援配方（全域模式：選基準主色 → OKLCH 60:30:10 整卡套色）
+         ===================================================================== */}
+      {activeTab === 'global_recipe' ? (
+        <div className="flex flex-col gap-3">
+          {/* 步驟 1：選擇應援基準色（本機提取 3 主色 + 第 4 格「自訂主色」明確並列） */}
+          <div>
+            <div className="mb-1.5 flex items-center justify-between gap-2">
+              <span
+                className="text-xs font-bold text-zinc-800"
+                title={`取色引擎：${extractorName}`}
+              >
+                1. 選擇應援基準色
+              </span>
+              <button
+                type="button"
+                disabled={isExtracting}
+                onClick={onReExtractColors}
+                title="依目前小卡的可視範圍重新提取 3 個主要色票"
+                className={`inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2 py-0.5 text-[11px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${
+                  isPhotoCropDirty
+                    ? 'border-rose-300 bg-rose-50 text-rose-700 hover:bg-rose-100'
+                    : 'border-zinc-200 bg-zinc-50 text-zinc-700 hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700'
                 }`}
               >
-                {/* 色塊區域 */}
-                <div
-                  className="flex h-12 w-full shrink-0 items-center justify-between px-2.5 py-1.5 lg:h-[60px] lg:w-20 lg:flex-col lg:items-start lg:justify-between"
-                  style={{ backgroundColor: swatch.hex, color: contrastText }}
-                >
-                  <span className="text-[11px] font-bold tracking-wide opacity-90">
-                    {swatch.label ?? `主色 ${index + 1}`}
-                  </span>
-                  {isSelected && (
-                    <span
-                      className="inline-flex h-5 w-5 items-center justify-center rounded-full"
-                      style={{
-                        backgroundColor:
-                          contrastText === '#FAFAFA'
-                            ? 'rgba(255,255,255,0.24)'
-                            : 'rgba(24,24,27,0.14)',
+                <RefreshCw
+                  className={`h-3 w-3 ${isExtracting ? 'animate-spin' : ''}`}
+                />
+                重新抓色
+              </button>
+            </div>
+
+            {isExtracting ? (
+              <div className="grid grid-cols-4 gap-1.5">
+                {[1, 2, 3, 4].map((idx) => (
+                  <div
+                    key={idx}
+                    className="h-14 animate-pulse rounded-xl bg-zinc-100"
+                  />
+                ))}
+              </div>
+            ) : (
+              <div className="grid grid-cols-4 gap-1.5">
+                {swatches.map((swatch, index) => {
+                  const isActiveSeed =
+                    supportSeedSource === 'extracted' &&
+                    swatch.hex.toUpperCase() === supportSeedHex.toUpperCase();
+                  const contrastText = getContrastingTextHex(swatch.hex);
+                  const pct = Math.max(1, Math.round(swatch.weight * 100));
+
+                  return (
+                    <button
+                      key={swatch.id}
+                      type="button"
+                      onClick={() => {
+                        setShowCustomSeedEditor(false);
+                        onSelectExtractedSeed(swatch);
                       }}
+                      aria-pressed={isActiveSeed}
+                      title={`以主色 ${index + 1} (${swatch.hex}，佔比約 ${pct}%) 計算 OKLCH 配方`}
+                      className={`flex cursor-pointer flex-col overflow-hidden rounded-xl border text-left transition ${
+                        isActiveSeed
+                          ? 'border-rose-500 bg-rose-50/40 ring-2 ring-rose-300/80'
+                          : 'border-zinc-200 bg-white hover:border-zinc-300'
+                      }`}
                     >
-                      <Check className="h-3.5 w-3.5" />
+                      <div
+                        className="flex h-7 w-full items-center justify-between px-1.5"
+                        style={{
+                          backgroundColor: swatch.hex,
+                          color: contrastText,
+                        }}
+                      >
+                        <span className="text-[9px] font-bold opacity-90">
+                          {pct}%
+                        </span>
+                        {isActiveSeed && <Check className="h-3 w-3" />}
+                      </div>
+                      <div className="flex items-center justify-center py-1">
+                        <span className="font-mono text-[9px] font-bold text-zinc-700">
+                          {swatch.hex.slice(1)}
+                        </span>
+                      </div>
+                    </button>
+                  );
+                })}
+
+                {/* 第 4 格：明確並列「自訂主色」入口 */}
+                <button
+                  type="button"
+                  onClick={() => setShowCustomSeedEditor((prev) => !prev)}
+                  aria-pressed={supportSeedSource === 'custom'}
+                  title="用色盤或手動 Hex 指定官方應援色來計算 OKLCH 配方"
+                  className={`flex cursor-pointer flex-col overflow-hidden rounded-xl border text-left transition ${
+                    supportSeedSource === 'custom'
+                      ? 'border-rose-500 bg-rose-50/40 ring-2 ring-rose-300/80'
+                      : isCustomSeedOpen
+                        ? 'border-zinc-400 bg-zinc-50'
+                        : 'border-dashed border-zinc-300 bg-zinc-50/60 hover:border-rose-300 hover:bg-rose-50/30'
+                  }`}
+                >
+                  <div
+                    className="flex h-7 w-full items-center justify-center"
+                    style={
+                      supportSeedSource === 'custom'
+                        ? {
+                            backgroundColor: supportSeedHex,
+                            color: getContrastingTextHex(supportSeedHex),
+                          }
+                        : undefined
+                    }
+                  >
+                    <Pipette
+                      className={`h-3.5 w-3.5 ${
+                        supportSeedSource === 'custom' ? '' : 'text-rose-500'
+                      }`}
+                    />
+                  </div>
+                  <div className="flex items-center justify-center py-1">
+                    <span className="text-[10px] font-bold text-zinc-700">
+                      自訂主色
+                    </span>
+                  </div>
+                </button>
+              </div>
+            )}
+
+            {/* 展開的全域應援基準色自訂色盤（明確標示會重算 OKLCH 配方並套用整卡） */}
+            {isCustomSeedOpen && (
+              <div className="mt-2 rounded-xl border border-rose-200/80 bg-rose-50/40 p-2.5">
+                <p className="mb-1.5 text-[11px] font-semibold text-rose-900">
+                  自訂應援基準色（即時重算 3 套 OKLCH 配方並套用整卡）
+                </p>
+                <div className="flex items-center gap-2">
+                  <label className="relative h-8 w-10 shrink-0 cursor-pointer overflow-hidden rounded-lg border border-zinc-300 shadow-2xs">
+                    <input
+                      type="color"
+                      value={supportSeedHex}
+                      onChange={(e) => {
+                        const next = e.target.value.toUpperCase();
+                        setSeedHexDraft(next);
+                        onChangeCustomSeed(next);
+                      }}
+                      aria-label="選擇自訂應援基準色"
+                      className="absolute -inset-2 h-14 w-16 cursor-pointer border-0 bg-transparent p-0"
+                    />
+                  </label>
+                  <input
+                    type="text"
+                    value={seedHexDraft}
+                    onChange={handleGlobalSeedHexInput}
+                    onBlur={handleGlobalSeedHexBlur}
+                    maxLength={7}
+                    spellCheck={false}
+                    aria-label="輸入自訂應援基準色 Hex"
+                    placeholder="#E87996"
+                    className="h-8 min-w-0 flex-1 rounded-lg border border-zinc-200 bg-white px-2.5 font-mono text-xs font-semibold tracking-wider text-zinc-900 uppercase focus:border-rose-400 focus:outline-none"
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* 步驟 2：OKLCH 60:30:10 三套風格方案 */}
+          {activePalette && (
+            <div className="border-t border-zinc-100 pt-2.5">
+              <div className="mb-1.5 flex items-center justify-between gap-2">
+                <span className="text-xs font-bold text-zinc-800">
+                  2. 套用 OKLCH 風格配方
+                </span>
+                <span className="text-[10px] text-zinc-400">點選即套用整卡</span>
+              </div>
+
+              {/* 3 套風格卡片 */}
+              <div className="grid grid-cols-3 gap-1.5">
+                {palettes.map((palette) => {
+                  const isActive = palette.styleId === activeStyleId;
+                  const { primary, secondary, accent } = palette.swatches;
+
+                  return (
+                    <button
+                      key={palette.styleId}
+                      type="button"
+                      onClick={() => onSelectPaletteStyle(palette)}
+                      aria-pressed={isActive}
+                      title={`${palette.name}：${palette.tagline}`}
+                      className={`flex cursor-pointer flex-col gap-1.5 rounded-xl border px-2 py-2 text-left transition ${
+                        isActive
+                          ? 'border-rose-500 bg-rose-50/70 ring-2 ring-rose-200/80'
+                          : 'border-zinc-200 bg-zinc-50/50 hover:border-zinc-300 hover:bg-white'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-1">
+                        <span
+                          className={`truncate text-[11px] font-bold ${
+                            isActive ? 'text-rose-700' : 'text-zinc-800'
+                          }`}
+                        >
+                          {SHORT_STYLE_NAMES[palette.styleId]}
+                        </span>
+                        {isActive && (
+                          <Check className="h-3 w-3 shrink-0 text-rose-600" />
+                        )}
+                      </div>
+                      <div className="flex h-2.5 w-full overflow-hidden rounded-full ring-1 ring-black/10">
+                        <span
+                          className="h-full w-[60%]"
+                          style={{ backgroundColor: primary.hex }}
+                        />
+                        <span
+                          className="h-full w-[30%]"
+                          style={{ backgroundColor: secondary.hex }}
+                        />
+                        <span
+                          className="h-full w-[10%]"
+                          style={{ backgroundColor: accent.hex }}
+                        />
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* 目前風格的 60 / 30 / 10 配方色票與材料建議色名（點色塊可複製色碼） */}
+              <div className="mt-2.5 rounded-xl border border-zinc-200/80 bg-zinc-50/60 p-2.5">
+                <div className="mb-2 flex items-center justify-between gap-2 text-[10px]">
+                  <span className="truncate font-medium text-zinc-600">
+                    {activePalette.tagline}
+                  </span>
+                  {activePalette.isAchromaticInput && (
+                    <span className="shrink-0 rounded bg-zinc-200/90 px-1.5 py-0.5 font-semibold text-zinc-700">
+                      無彩色降級
                     </span>
                   )}
                 </div>
 
-                {/* 色碼與佔比資訊 */}
-                <div className="flex flex-1 items-center justify-between gap-1 px-2.5 py-1.5 lg:px-3">
-                  <div className="min-w-0">
-                    <p className="font-mono text-xs font-bold tracking-tight text-zinc-900">
-                      {swatch.hex}
-                    </p>
-                    <p className="text-[10px] text-zinc-500">佔比約 {pct}%</p>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      void handleCopyHex(swatch.id, swatch.hex);
-                    }}
-                    title={`複製色碼 ${swatch.hex}`}
-                    className="hidden cursor-pointer items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2 py-1 text-[11px] font-medium text-zinc-600 transition hover:border-zinc-300 hover:text-zinc-900 sm:inline-flex"
-                  >
-                    {copiedId === swatch.id ? (
-                      <>
-                        <Check className="h-3 w-3 text-emerald-600" />
-                        已複製
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="h-3 w-3" />
-                        複製
-                      </>
-                    )}
-                  </button>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {activeRoles.map((swatch) => {
+                    const copyKey = `recipe-${swatch.role}`;
+                    return (
+                      <button
+                        key={swatch.role}
+                        type="button"
+                        onClick={() => void handleCopyHex(copyKey, swatch.hex)}
+                        title={`點此複製色碼 ${swatch.hex}（${swatch.materialColorName}）`}
+                        className="flex cursor-pointer flex-col overflow-hidden rounded-xl border border-zinc-200 bg-white text-left transition hover:border-zinc-300"
+                      >
+                        <div
+                          className="flex h-9 w-full items-center justify-between px-1.5"
+                          style={{
+                            backgroundColor: swatch.hex,
+                            color: swatch.recommendedTextHex,
+                          }}
+                        >
+                          <span className="font-mono text-[10px] font-bold">
+                            {swatch.ratio}%
+                          </span>
+                          {copiedKey === copyKey ? (
+                            <Check className="h-3 w-3" />
+                          ) : (
+                            <Copy className="h-2.5 w-2.5 opacity-80" />
+                          )}
+                        </div>
+                        <div className="flex flex-col gap-0.5 px-1.5 py-1.5">
+                          <span className="font-mono text-[10px] font-bold text-zinc-800">
+                            {swatch.hex}
+                          </span>
+                          <span className="inline-flex items-center gap-0.5 truncate text-[10px] text-zinc-500">
+                            <Tag className="h-2.5 w-2.5 shrink-0 text-rose-400" />
+                            {swatch.materialColorName}
+                          </span>
+                        </div>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
-            );
-          })}
-        </div>
-      )}
-
-      {/* 常用手作輔料中性色快捷點 */}
-      <div className="border-t border-zinc-100 pt-2.5">
-        <p className="mb-1.5 text-[11px] font-semibold text-zinc-500">
-          常用手作輔料色（點選套用）
-        </p>
-        <div className="flex items-center gap-2">
-          {CRAFT_NEUTRAL_SWATCHES.map((neutral) => {
-            const isActive = activeColorHex.toUpperCase() === neutral.hex;
-            return (
-              <button
-                key={neutral.hex}
-                type="button"
-                title={`${neutral.name} (${neutral.hex})`}
-                aria-label={`套用${neutral.name} ${neutral.hex}`}
-                onClick={() => onSelectPresetNeutral(neutral.hex)}
-                className={`h-7 w-7 cursor-pointer rounded-full border transition hover:scale-105 ${
-                  isActive
-                    ? 'border-rose-500 ring-2 ring-rose-300'
-                    : 'border-zinc-300'
-                }`}
-                style={{ backgroundColor: neutral.hex }}
-              />
-            );
-          })}
-        </div>
-      </div>
-
-      {/* 自訂色盤／Hex 微調區 */}
-      <div className="border-t border-zinc-100 pt-2.5">
-        <div className="mb-1.5 flex items-center justify-between text-xs">
-          <span className="inline-flex items-center gap-1 font-semibold text-zinc-700">
-            <Pipette className="h-3.5 w-3.5 text-zinc-500" />
-            自訂色盤／Hex 微調
-          </span>
-          {selectedSwatchId === null && (
-            <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium text-zinc-600">
-              自訂色
-            </span>
+            </div>
           )}
-        </div>
-        <div className="flex items-center gap-2">
-          <label className="relative h-9 w-10 shrink-0 cursor-pointer overflow-hidden rounded-lg border border-zinc-300 shadow-2xs">
-            <input
-              type="color"
-              value={activeColorHex}
-              onChange={handleColorPickerChange}
-              onBlur={handleColorPickerBlur}
-              aria-label="選擇自訂應援色"
-              className="absolute -inset-2 h-14 w-16 cursor-pointer border-0 bg-transparent p-0"
-            />
-          </label>
-          <input
-            type="text"
-            value={hexDraft}
-            onChange={handleHexInput}
-            onKeyDown={handleHexKeyDown}
-            onBlur={handleHexBlur}
-            maxLength={7}
-            spellCheck={false}
-            aria-label="手動輸入 Hex 色碼"
-            placeholder="#E87996"
-            className="h-9 min-w-0 flex-1 rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 font-mono text-xs font-semibold tracking-wider text-zinc-900 uppercase transition focus:border-rose-400 focus:bg-white focus:outline-none"
-          />
+
+          {/* 引導進入局部換色模式 */}
           <button
             type="button"
-            disabled={!selectedTargetLabel}
-            onClick={handleApplyCustomClick}
-            title={
-              selectedTargetLabel
-                ? `確定套用至「${selectedTargetLabel}」並記錄`
-                : '請先點選畫布上的部件'
-            }
-            className="h-9 shrink-0 cursor-pointer rounded-lg bg-zinc-900 px-2.5 text-xs font-semibold text-white transition hover:bg-zinc-700 disabled:cursor-not-allowed disabled:bg-zinc-200 disabled:text-zinc-400"
+            onClick={() => onTabChange('part_color')}
+            className="flex w-full cursor-pointer items-center justify-between rounded-xl border border-dashed border-zinc-200 bg-zinc-50/50 px-3 py-2 text-[11px] font-medium text-zinc-600 transition hover:border-rose-300 hover:bg-rose-50/40 hover:text-rose-700"
           >
-            套用
+            <span className="inline-flex items-center gap-1.5">
+              <Paintbrush className="h-3.5 w-3.5 text-rose-500" />
+              想單獨改底層邊框或單顆配件顏色？
+            </span>
+            <span className="font-bold text-rose-600">前往單件換色 →</span>
           </button>
         </div>
-
-        {/* 最近 5 個確定套用到部件上的自訂色 */}
-        <div className="mt-2.5">
-          <div className="mb-1.5 flex items-center justify-between">
-            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-zinc-500">
-              <History className="h-3 w-3" />
-              最近套用的自訂色（最多 5 個）
-            </span>
-            {recentCustomColors.length > 0 && (
-              <span className="font-mono text-[10px] text-zinc-400">
-                {recentCustomColors.length}/5
+      ) : (
+        /* ===================================================================
+           分頁 2：單件換色（局部模式：只改目前目標部件；所有色塊皆為純顏料按鈕，不做高亮）
+           =================================================================== */
+        <div className="flex flex-col gap-3">
+          {/* 目前上色對象標頭 */}
+          {hasTarget ? (
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50/70 px-3 py-2">
+              <div className="flex min-w-0 items-center gap-2">
+                <span
+                  className="h-6 w-6 shrink-0 rounded-full border border-black/15 shadow-2xs"
+                  style={{ backgroundColor: selectedTargetColor ?? '#E87996' }}
+                />
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-bold text-zinc-900">
+                    正在上色：{selectedTargetLabel}
+                  </p>
+                  <p className="font-mono text-[10px] text-zinc-600">
+                    目前顏色 {selectedTargetColor} · 點下方色塊立即替換
+                  </p>
+                </div>
+              </div>
+              <span className="shrink-0 rounded-md bg-white px-1.5 py-0.5 text-[10px] font-semibold text-rose-600 ring-1 ring-rose-200">
+                {selectedTarget?.kind === 'border_segment' ? '底層邊框' : '小配件'}
               </span>
-            )}
-          </div>
+            </div>
+          ) : (
+            <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2.5 text-[11px] leading-relaxed text-amber-900">
+              <MousePointerClick className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+              <span>
+                請先點選下方「<strong>底層邊框分區</strong>」，或直接點擊畫布上的蝴蝶結／貼紙，再點色塊完成換色。
+              </span>
+            </div>
+          )}
 
-          {recentCustomColors.length > 0 ? (
-            <div className="flex flex-wrap items-center gap-2">
-              {recentCustomColors.map((hex) => {
-                const isActive = activeColorHex.toUpperCase() === hex.toUpperCase();
+          {/* 底層邊框快速點選（固定不移動 · 分區換色） */}
+          <div>
+            <div className="mb-1.5 flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-zinc-700">
+                <Lock className="h-3 w-3 text-zinc-400" />
+                底層邊框分區（點選目標）
+              </span>
+              <span className="text-[10px] text-zinc-400">不可移動</span>
+            </div>
+
+            <div className="grid grid-cols-2 gap-1.5">
+              {borderSegments.map((seg) => {
+                const isSelected =
+                  selectedTarget?.kind === 'border_segment' &&
+                  selectedTarget.segmentId === seg.id;
                 return (
                   <button
-                    key={hex}
+                    key={seg.id}
                     type="button"
-                    title={`套用最近自訂色 ${hex}`}
-                    aria-label={`套用最近自訂色 ${hex}`}
-                    onClick={() => onSelectRecentCustomColor(hex)}
-                    className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border py-0.5 pr-2 pl-1 transition ${
-                      isActive
-                        ? 'border-rose-500 bg-rose-50 ring-1 ring-rose-300'
-                        : 'border-zinc-200 bg-zinc-50/70 hover:border-zinc-300 hover:bg-white'
+                    onClick={() => onSelectBorderSegment(seg.id)}
+                    aria-pressed={isSelected}
+                    className={`flex cursor-pointer items-center gap-2 rounded-xl border px-2 py-1.5 text-left transition ${
+                      isSelected
+                        ? 'border-rose-500 bg-rose-50/80 ring-2 ring-rose-300/70'
+                        : 'border-zinc-200 bg-zinc-50/60 hover:border-zinc-300 hover:bg-white'
                     }`}
                   >
                     <span
-                      className="h-4 w-4 rounded-full border border-black/15"
-                      style={{ backgroundColor: hex }}
+                      className="h-4.5 w-4.5 shrink-0 rounded-full border border-black/15"
+                      style={{ backgroundColor: seg.color }}
                     />
-                    <span className="font-mono text-[10px] font-semibold text-zinc-700">
-                      {hex}
-                    </span>
+                    <div className="min-w-0">
+                      <p className="truncate text-[11px] font-semibold text-zinc-800">
+                        {seg.label}
+                      </p>
+                      <p className="font-mono text-[10px] text-zinc-500">
+                        {seg.color}
+                      </p>
+                    </div>
                   </button>
                 );
               })}
             </div>
-          ) : (
-            <p className="text-[11px] text-zinc-400">
-              選取部件後透過自訂色盤套色，系統會自動記錄於此方便重複使用。
-            </p>
-          )}
+
+            {activeTemplateDef.supportsDualBorderToggle && (
+              <div className="mt-2 flex items-center gap-1 rounded-xl bg-zinc-100/80 p-1 text-[11px]">
+                <button
+                  type="button"
+                  onClick={() => onToggleCreamGlueMode('single')}
+                  className={`flex-1 cursor-pointer rounded-lg py-1 font-semibold transition ${
+                    !isCreamDual
+                      ? 'bg-white text-zinc-900 shadow-2xs'
+                      : 'text-zinc-500 hover:text-zinc-800'
+                  }`}
+                >
+                  單色擠花
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onToggleCreamGlueMode('dual')}
+                  className={`flex-1 cursor-pointer rounded-lg py-1 font-semibold transition ${
+                    isCreamDual
+                      ? 'bg-white text-rose-600 shadow-2xs'
+                      : 'text-zinc-500 hover:text-zinc-800'
+                  }`}
+                >
+                  雙色交錯
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* 純顏料盤區塊：點選直接塗色，所有色塊皆不做選中態高亮（避免與全域配方搞混） */}
+          <div
+            className={`flex flex-col gap-2.5 border-t border-zinc-100 pt-2.5 transition-opacity ${
+              hasTarget ? 'opacity-100' : 'pointer-events-none opacity-45'
+            }`}
+          >
+            {/* 顏料 1：目前 OKLCH 應援配方 3 色 */}
+            {activePalette && (
+              <div>
+                <p className="mb-1.5 text-[11px] font-semibold text-zinc-600">
+                  目前配方色（{SHORT_STYLE_NAMES[activePalette.styleId]}）
+                </p>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {activeRoles.map((swatch) => (
+                    <button
+                      key={`paint-oklch-${swatch.role}`}
+                      type="button"
+                      disabled={!hasTarget}
+                      onClick={() => onPaintTargetColor(swatch.hex)}
+                      title={`套用 ${swatch.materialColorName} (${swatch.hex})`}
+                      className="flex cursor-pointer flex-col overflow-hidden rounded-xl border border-zinc-200 bg-white text-left transition hover:-translate-y-0.5 hover:border-zinc-400 hover:shadow-2xs active:translate-y-0"
+                    >
+                      <div
+                        className="flex h-7 w-full items-center justify-between px-1.5"
+                        style={{
+                          backgroundColor: swatch.hex,
+                          color: swatch.recommendedTextHex,
+                        }}
+                      >
+                        <span className="font-mono text-[10px] font-bold">
+                          {swatch.ratio}%
+                        </span>
+                        <span className="font-mono text-[9px] opacity-90">
+                          {swatch.hex.slice(1)}
+                        </span>
+                      </div>
+                      <span className="truncate px-1.5 py-1 text-[10px] font-medium text-zinc-600">
+                        {swatch.materialColorName}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* 顏料 2：本機提取 3 主色 */}
+            <div>
+              <p className="mb-1.5 text-[11px] font-semibold text-zinc-600">
+                小卡提取 3 主色
+              </p>
+              <div className="grid grid-cols-3 gap-1.5">
+                {swatches.map((swatch, idx) => (
+                  <button
+                    key={`paint-ext-${swatch.id}`}
+                    type="button"
+                    disabled={!hasTarget}
+                    onClick={() => onPaintTargetColor(swatch.hex)}
+                    title={`套用小卡主色 ${idx + 1} (${swatch.hex})`}
+                    className="flex cursor-pointer items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-2 py-1.5 transition hover:-translate-y-0.5 hover:border-zinc-400 hover:shadow-2xs active:translate-y-0"
+                  >
+                    <span
+                      className="h-4 w-4 shrink-0 rounded-full border border-black/15"
+                      style={{ backgroundColor: swatch.hex }}
+                    />
+                    <span className="truncate font-mono text-[10px] font-semibold text-zinc-700">
+                      {swatch.hex.slice(1)}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* 顏料 3：常用輔料中性色 */}
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-semibold text-zinc-600">
+                常用輔料色
+              </span>
+              <div className="flex items-center gap-1.5">
+                {CRAFT_NEUTRAL_SWATCHES.map((neutral) => (
+                  <button
+                    key={`paint-neutral-${neutral.hex}`}
+                    type="button"
+                    disabled={!hasTarget}
+                    title={`套用${neutral.name} (${neutral.hex})`}
+                    aria-label={`套用${neutral.name} ${neutral.hex}`}
+                    onClick={() => onPaintTargetColor(neutral.hex)}
+                    className="h-6 w-6 cursor-pointer rounded-full border border-zinc-300 transition hover:scale-110 hover:border-zinc-500 active:scale-95"
+                    style={{ backgroundColor: neutral.hex }}
+                  />
+                ))}
+              </div>
+            </div>
+
+            {/* 顏料 4：自訂色盤／Hex + 最近 5 個確定套用之自訂色 */}
+            <div className="border-t border-zinc-100 pt-2.5">
+              <p className="mb-1.5 inline-flex items-center gap-1 text-[11px] font-semibold text-zinc-700">
+                <Pipette className="h-3.5 w-3.5 text-zinc-500" />
+                自訂色盤／Hex（僅改此部件）
+              </p>
+
+              <div className="flex items-center gap-1.5">
+                <label className="relative h-8 w-9 shrink-0 cursor-pointer overflow-hidden rounded-lg border border-zinc-300 shadow-2xs">
+                  <input
+                    type="color"
+                    disabled={!hasTarget}
+                    value={effectivePartHex}
+                    onChange={handlePartColorPickerChange}
+                    onBlur={handlePartColorPickerBlur}
+                    aria-label="選擇此部件自訂顏色"
+                    className="absolute -inset-2 h-14 w-16 cursor-pointer border-0 bg-transparent p-0"
+                  />
+                </label>
+                <input
+                  type="text"
+                  disabled={!hasTarget}
+                  value={partHexDraft}
+                  onChange={handlePartHexInput}
+                  onKeyDown={handlePartHexKeyDown}
+                  onBlur={handlePartHexBlur}
+                  maxLength={7}
+                  spellCheck={false}
+                  aria-label="手動輸入此部件 Hex 色碼"
+                  placeholder="#E87996"
+                  className="h-8 min-w-0 flex-1 rounded-lg border border-zinc-200 bg-zinc-50 px-2 font-mono text-xs font-semibold tracking-wider text-zinc-900 uppercase transition focus:border-rose-400 focus:bg-white focus:outline-none"
+                />
+                <button
+                  type="button"
+                  disabled={!hasTarget}
+                  onClick={handleApplyPartCustomClick}
+                  className="h-8 shrink-0 cursor-pointer rounded-lg bg-zinc-900 px-2.5 text-xs font-semibold text-white transition hover:bg-zinc-700 disabled:cursor-not-allowed disabled:bg-zinc-200 disabled:text-zinc-400"
+                >
+                  套用
+                </button>
+              </div>
+
+              {recentCustomColors.length > 0 && (
+                <div className="mt-2">
+                  <div className="mb-1 flex items-center justify-between text-[10px] text-zinc-500">
+                    <span className="inline-flex items-center gap-1 font-semibold">
+                      <History className="h-3 w-3" />
+                      最近套用自訂色
+                    </span>
+                    <span className="font-mono text-zinc-400">
+                      {recentCustomColors.length}/5
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {recentCustomColors.map((hex) => (
+                      <button
+                        key={`paint-recent-${hex}`}
+                        type="button"
+                        disabled={!hasTarget}
+                        title={`套用最近自訂色 ${hex}`}
+                        aria-label={`套用最近自訂色 ${hex}`}
+                        onClick={() => onSelectRecentCustomColor(hex)}
+                        className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-zinc-200 bg-zinc-50/70 py-0.5 pr-1.5 pl-0.5 transition hover:border-zinc-400 hover:bg-white"
+                      >
+                        <span
+                          className="h-3.5 w-3.5 rounded-full border border-black/15"
+                          style={{ backgroundColor: hex }}
+                        />
+                        <span className="font-mono text-[10px] font-semibold text-zinc-700">
+                          {hex}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

@@ -8,10 +8,12 @@ import {
   getNextCyclingInstanceId,
   pushRecentCustomColor,
   recolorDesignPreservingLayout,
+  recolorDesignWithPalette,
   removeAccessoryByType,
   TEMPLATE_LIST,
 } from '@/data/templates';
 import { B8_GEOMETRY } from '@/lib/b8Geometry';
+import { generateSupportPalettes } from '@/lib/colorEngine';
 import { buildTwoLayerSvgStrings, DEFAULT_EXPORT_BLEED } from './svgRenderer';
 
 describe('M2 two-layer SVG templates and modular accessories', () => {
@@ -180,5 +182,26 @@ describe('M2 two-layer SVG templates and modular accessories', () => {
 
     const outerBorder = recolored.borderSegments.find((b) => b.id === 'ribbon_outer')!;
     expect(outerBorder.color).toBe('#1188CC');
+  });
+
+  it('applies OKLCH 60:30:10 palette across templates while preserving layout', () => {
+    const darkPalette = generateSupportPalettes('#E87996').dark_academy;
+    let design = createTemplateDesign('ribbon_ita');
+    design.decorItems = design.decorItems.map((i) =>
+      i.instanceId === 'bow-1' ? { ...i, x: 95, y: 20, scale: 1.8 } : i
+    );
+
+    const styled = recolorDesignWithPalette(design, darkPalette);
+    const outer = styled.borderSegments.find((b) => b.id === 'ribbon_outer')!;
+    const inner = styled.borderSegments.find((b) => b.id === 'ribbon_inner')!;
+    const bow1 = styled.decorItems.find((i) => i.instanceId === 'bow-1')!;
+
+    expect(outer.color).toBe(darkPalette.swatches.primary.hex);
+    expect(inner.color).toBe(darkPalette.swatches.secondary.hex);
+    // 暗黑學院風主蝴蝶結使用 30% 高對比應援色，並完整保留移動與縮放狀態
+    expect(bow1.color).toBe(darkPalette.swatches.secondary.hex);
+    expect(bow1.x).toBe(95);
+    expect(bow1.y).toBe(20);
+    expect(bow1.scale).toBe(1.8);
   });
 });

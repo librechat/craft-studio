@@ -7,6 +7,7 @@ import type {
   TemplateDefinition,
   TemplateStyleId,
 } from '@/types/canvas';
+import type { ColorPalette } from '@/types/color';
 
 export const TEMPLATE_DEFINITIONS: Record<TemplateStyleId, TemplateDefinition> = {
   ribbon_ita: {
@@ -310,6 +311,103 @@ export function recolorDesignPreservingLayout(
         return { ...item, color: accent };
       case 'sticker_letter_tag':
         return { ...item, color: primary };
+      default:
+        return { ...item, color: rolePalette[seq % rolePalette.length] };
+    }
+  });
+
+  return {
+    ...design,
+    borderSegments: nextBorderSegments,
+    decorItems: nextDecorItems,
+  };
+}
+
+/**
+ * 依 Milestone 3 OKLCH 60:30:10 應援配色方案套色至目前畫板，
+ * 嚴格遵守 60% 主色 : 30% 配色 : 10% 點綴比例，並保留使用者調整好的排版與配件數量。
+ */
+export function recolorDesignWithPalette(
+  design: CardDesignState,
+  palette: ColorPalette
+): CardDesignState {
+  const primary = sanitizeHex(palette.swatches.primary.hex);
+  const secondary = sanitizeHex(palette.swatches.secondary.hex);
+  const accent = sanitizeHex(palette.swatches.accent.hex);
+  const isDark = palette.styleId === 'dark_academy';
+  const isMorandi = palette.styleId === 'morandi_soft';
+  const rolePalette = [primary, secondary, accent];
+
+  const isCreamSingle =
+    design.templateId === 'cream_glue' &&
+    design.borderSegments.length >= 2 &&
+    design.borderSegments[0].color.toUpperCase() ===
+      design.borderSegments[1].color.toUpperCase();
+
+  const nextBorderSegments = design.borderSegments.map((seg, idx) => {
+    switch (seg.id) {
+      case 'ribbon_outer':
+        return { ...seg, color: primary };
+      case 'ribbon_inner':
+        return { ...seg, color: secondary };
+      case 'cream_odd':
+        return { ...seg, color: primary };
+      case 'cream_even':
+        return { ...seg, color: isCreamSingle ? primary : secondary };
+      case 'rhinestone_base':
+        return { ...seg, color: primary };
+      case 'rhinestone_gems':
+        return { ...seg, color: accent };
+      default:
+        return { ...seg, color: rolePalette[idx % rolePalette.length] };
+    }
+  });
+
+  const typeCounters = new Map<AccessoryTypeId, number>();
+  const nextDecorItems = design.decorItems.map((item) => {
+    const seq = typeCounters.get(item.typeId) ?? 0;
+    typeCounters.set(item.typeId, seq + 1);
+
+    switch (item.typeId) {
+      case 'bow': {
+        // 暗黑學院風：主蝴蝶結用 30% 高對比應援色跳出，副蝴蝶結用 60% 炭黑；
+        // 日系莫蘭迪風：副蝴蝶結用 10% 深一階同色系緞帶點綴；王道舞台風：主色＋配色平衡。
+        const bowColor = isDark
+          ? seq % 2 === 0
+            ? secondary
+            : primary
+          : isMorandi
+            ? seq % 2 === 0
+              ? primary
+              : accent
+            : seq % 2 === 0
+              ? primary
+              : secondary;
+        return { ...item, color: bowColor, accentColor: accent };
+      }
+      case 'pearl_corner':
+        return { ...item, color: isMorandi ? secondary : accent };
+      case 'cream_crown':
+        return { ...item, color: accent, accentColor: isDark ? secondary : primary };
+      case 'cream_heart':
+        return { ...item, color: isDark ? secondary : primary };
+      case 'cream_star':
+        return { ...item, color: isDark ? accent : secondary };
+      case 'sticker_butterfly':
+        return {
+          ...item,
+          color: isDark
+            ? seq % 2 === 0
+              ? secondary
+              : accent
+            : seq % 2 === 0
+              ? primary
+              : secondary,
+        };
+      case 'sticker_sparkle':
+        return { ...item, color: accent };
+      case 'sticker_letter_tag':
+        return { ...item, color: isDark ? secondary : primary };
       default:
         return { ...item, color: rolePalette[seq % rolePalette.length] };
     }
