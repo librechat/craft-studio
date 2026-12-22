@@ -1,0 +1,180 @@
+import { ACCESSORY_REGISTRY } from '@/data/accessories';
+import { classifyMaterialColor } from '@/lib/colorEngine';
+import type { ResolvedMaterialItem } from '@/types/affiliate';
+import type { AccessoryTypeId, CardDesignState } from '@/types/canvas';
+
+/** 收集一組色碼對應之去重手作材料中文色名 */
+function summarizeColorNames(hexList: string[]): {
+  primaryHex: string | undefined;
+  colorText: string;
+} {
+  const uniqueHexes: string[] = [];
+  const uniqueNames: string[] = [];
+
+  for (const hex of hexList) {
+    const upper = hex.toUpperCase();
+    if (!uniqueHexes.includes(upper)) {
+      uniqueHexes.push(upper);
+      const classified = classifyMaterialColor(upper);
+      if (!uniqueNames.includes(classified.name)) {
+        uniqueNames.push(classified.name);
+      }
+    }
+  }
+
+  return {
+    primaryHex: uniqueHexes[0],
+    colorText: uniqueNames.slice(0, 2).join('／') + (uniqueNames.length > 2 ? '等' : ''),
+  };
+}
+
+/**
+ * 依目前畫板實際的套版、邊框分區顏色與表層配件數量／顏色，
+ * 動態產出精簡手作材料清單（供 M4 施工圖顯示，並直接銜接 M5 蝦皮分潤賣場對應）。
+ */
+export function resolveMaterialSummary(
+  design: CardDesignState
+): ResolvedMaterialItem[] {
+  const items: ResolvedMaterialItem[] = [
+    {
+      id: 'mat-b8-toploader',
+      category: 'b8_toploader',
+      itemName: 'B8 雙面覆膜硬卡套',
+      quantityHint: '1 個（外框 76×101mm）',
+      suggestedHex: '#E4E4E7',
+      suggestedColorName: '高透明',
+    },
+  ];
+
+  // 1. 解析固定底層邊框材料（依實際畫板配色與奶油膠單／雙色狀態）
+  if (design.templateId === 'ribbon_ita') {
+    const outer = design.borderSegments.find((s) => s.id === 'ribbon_outer');
+    const inner = design.borderSegments.find((s) => s.id === 'ribbon_inner');
+
+    if (outer) {
+      const info = classifyMaterialColor(outer.color);
+      items.push({
+        id: 'mat-border-ribbon-outer',
+        category: 'ribbon_lace',
+        itemName: `1.5cm 半透明緞帶（${info.name}）`,
+        quantityHint: '約 50cm（四周包邊用）',
+        suggestedHex: outer.color,
+        suggestedColorName: info.name,
+      });
+    }
+    if (inner) {
+      const info = classifyMaterialColor(inner.color);
+      items.push({
+        id: 'mat-border-ribbon-inner',
+        category: 'ribbon_lace',
+        itemName: `細版蕾絲滾邊條（${info.name}）`,
+        quantityHint: '約 45cm（內框滾邊）',
+        suggestedHex: inner.color,
+        suggestedColorName: info.name,
+      });
+    }
+  } else if (design.templateId === 'cream_glue') {
+    const segA = design.borderSegments.find((s) => s.id === 'cream_odd');
+    const segB = design.borderSegments.find((s) => s.id === 'cream_even');
+    if (segA && segB) {
+      const isSingle = segA.color.toUpperCase() === segB.color.toUpperCase();
+      const infoA = classifyMaterialColor(segA.color);
+      const infoB = classifyMaterialColor(segB.color);
+
+      if (isSingle) {
+        items.push({
+          id: 'mat-border-cream-single',
+          category: 'cream_glue',
+          itemName: `仿真奶油膠＋擠花嘴（${infoA.name}）`,
+          quantityHint: '單色擠花 1 支（50ml）',
+          suggestedHex: segA.color,
+          suggestedColorName: infoA.name,
+        });
+      } else {
+        items.push({
+          id: 'mat-border-cream-dual-a',
+          category: 'cream_glue',
+          itemName: `奶油膠 A 色（${infoA.name}）`,
+          quantityHint: '雙色交錯擠花 1 支',
+          suggestedHex: segA.color,
+          suggestedColorName: infoA.name,
+        });
+        items.push({
+          id: 'mat-border-cream-dual-b',
+          category: 'cream_glue',
+          itemName: `奶油膠 B 色（${infoB.name}）`,
+          quantityHint: '雙色交錯擠花 1 支＋花嘴',
+          suggestedHex: segB.color,
+          suggestedColorName: infoB.name,
+        });
+      }
+    }
+  } else if (design.templateId === 'korean_guka') {
+    const base = design.borderSegments.find((s) => s.id === 'rhinestone_base');
+    const gems = design.borderSegments.find((s) => s.id === 'rhinestone_gems');
+    const baseInfo = base ? classifyMaterialColor(base.color) : null;
+    const gemInfo = gems ? classifyMaterialColor(gems.color) : null;
+    const colorPair = [baseInfo?.name, gemInfo?.name]
+      .filter((n): n is string => Boolean(n))
+      .filter((v, idx, arr) => arr.indexOf(v) === idx)
+      .join('／');
+
+    items.push({
+      id: 'mat-border-rhinestone',
+      category: 'rhinestone_strip',
+      itemName: `細鑽／亮片邊框貼條（${colorPair || '銀鑽'}）`,
+      quantityHint: '1 條（四周細框飾邊）',
+      suggestedHex: base?.color ?? gems?.color ?? '#E5E7EB',
+      suggestedColorName: colorPair || '銀鑽',
+    });
+  }
+
+  // 2. 彙總畫板上實際擺放的所有表層裝飾配件（含混搭配件）
+  const grouped = new Map<AccessoryTypeId, { count: number; hexes: string[] }>();
+  for (const decor of design.decorItems) {
+    const entry = grouped.get(decor.typeId);
+    if (entry) {
+      entry.count += 1;
+      entry.hexes.push(decor.color);
+    } else {
+      grouped.set(decor.typeId, { count: 1, hexes: [decor.color] });
+    }
+  }
+
+  for (const [typeId, group] of grouped.entries()) {
+    const def = ACCESSORY_REGISTRY[typeId];
+    const { primaryHex, colorText } = summarizeColorNames(group.hexes);
+    items.push({
+      id: `mat-decor-${typeId}`,
+      category: def.materialCategory,
+      itemName: `${def.name}（${colorText}）`,
+      quantityHint: `共 ${group.count} 件`,
+      suggestedHex: primaryHex,
+      suggestedColorName: colorText,
+    });
+  }
+
+  return items;
+}
+
+/** 收集畫板上除了主要 OKLCH 3 色外，使用者實際有用到的額外自訂色碼（去重，最多 4 色） */
+export function collectExtraBoardHexes(
+  design: CardDesignState,
+  paletteHexes: string[],
+  maxCount = 4
+): string[] {
+  const paletteSet = new Set(paletteHexes.map((h) => h.toUpperCase()));
+  const extras: string[] = [];
+
+  const maybeAdd = (hex: string) => {
+    const upper = hex.toUpperCase();
+    if (!paletteSet.has(upper) && !extras.includes(upper)) {
+      extras.push(upper);
+    }
+  };
+
+  for (const seg of design.borderSegments) maybeAdd(seg.color);
+  for (const item of design.decorItems) maybeAdd(item.color);
+
+  return extras.slice(0, maxCount);
+}

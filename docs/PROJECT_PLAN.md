@@ -2,7 +2,7 @@
 
 > **建立日期：** 2026-12-22  
 > **專案目錄：** `e:\CraftStudio`  
-> **狀態：** Milestone 3 已完成，準備進入 Milestone 4
+> **狀態：** Milestone 4 已完成，準備進入 Milestone 5
 
 ---
 
@@ -247,8 +247,8 @@ export type SocialPlatform = 'x' | 'threads' | 'instagram' | 'line';
 - [x] 以 CIEDE2000 將色票歸類至對應手作材料色系名稱，並整合進色票面板（支援一鍵套用整套配色，亦保留單獨點部件換色彈性）
 
 ### Milestone 4：PNG 施工圖匯出（僅施工圖與分享）
-- [ ] **Checkpoint 1：** 以純 Native Canvas 2D（不用 `html-to-image`）合成 `1080×1350` PNG 施工圖，包含 B8 試妝成品（兩層 SVG 含 `multiply` 陰影）、色票 Hex、精簡材料清單與角落低調浮水印；支援桌面下載與 iOS Safari / LINE 長按存圖防呆
-- [ ] **Checkpoint 2：** 實作社群分享功能（X、Threads、IG、LINE）：點擊後跳轉至對應分享流程／分享頁，提供 PNG 施工圖並自動帶入一句簡短推活分享內文
+- [x] **Checkpoint 1：** 以純 Native Canvas 2D（不用 `html-to-image`）合成 `1080×1350` PNG 施工圖，包含 B8 試妝成品（兩層 SVG 含 `multiply` 陰影）、色票 Hex、精簡材料清單與角落低調浮水印；支援桌面下載與 iOS Safari / LINE 長按存圖防呆
+- [x] **Checkpoint 2：** 實作社群分享功能（X、Threads、IG、LINE）：點擊後跳轉至對應分享流程／分享頁，提供 PNG 施工圖並自動帶入一句簡短推活分享內文
   > **實作備註：** X、Threads、LINE 支援帶入預填文字的分享連結（Web Intent），手機端同時整合原生 `navigator.share({ files, text })` 帶圖分享；針對 Instagram 網頁版不支援外部帶圖跳轉的平台限制，提供一鍵複製內文＋存圖／開啟 IG 引導，確保 4 大平台體驗流暢。
 
 ### Milestone 5：採購清單與分潤串接
@@ -281,3 +281,4 @@ export type SocialPlatform = 'x' | 'threads' | 'instagram' | 'line';
 * **2026-12-22：** 支援上傳小卡照片於 B8 內框內直接拖移平移與 100%～300% 縮放（絕不露白邊，移除多餘對齊模式切換），於「本機提取主色票」旁新增「重新抓色」按鈕以依目前可視裁切區重新採樣，並讓「主色重配」自動先重新抓色再套用；合併大小蝴蝶結為單一模組化配件 `bow`（蝴蝶結）。
 * **2026-12-22：** 完成 Milestone 3（`culori` OKLCH 60:30:10 應援配色引擎：王道舞台風／日系溫柔莫蘭迪風／暗黑學院風、無彩色降級與 `clampChroma` 色域裁切、CIEDE2000 手作材料色名歸類、OKLab 感知取色器升級）；並依 UX 檢討採行方案 A 消除選色模式混淆：右側拆為頂部雙分頁「整卡應援配方（本機 3 主色並列第 4 格自訂主色→OKLCH 套用）」與「單件換色（點畫布自動切入、含底層邊框快選，顏料色塊一律不高亮外框）」。
 * **2026-12-22：** 新增 Milestone 7（取色與配色演算法深化調研、導入範例圖擴充配件種類）並推送 Milestone 3 至 GitHub。
+* **2026-12-22：** 完成 Milestone 4（純 Native Canvas 2D 合成 `1080×1350` PNG 施工圖，含小卡平移縮放對齊、兩層 SVG `multiply` 陰影＋出血邊、60:30:10 色票、精簡材料清單與角落浮水印；建立 `ExportShareModal` 支援下載、系統帶圖分享、LINE/iOS 長按存圖防呆與 X / Threads / IG / LINE 帶文跳轉分享）。

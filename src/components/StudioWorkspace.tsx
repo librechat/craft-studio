@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ShieldCheck, Sparkles } from 'lucide-react';
+import { Download, Share2, ShieldCheck, Sparkles } from 'lucide-react';
 import {
   addAccessoryInstance,
   clampDecorPosition,
@@ -12,12 +12,17 @@ import {
   recolorDesignPreservingLayout,
   recolorDesignWithPalette,
 } from '@/data/templates';
+import { trackEvent } from '@/lib/analytics';
 import {
   computePhotoCoverLayout,
   DEFAULT_PHOTO_TRANSFORM,
 } from '@/lib/b8Geometry';
 import { generateSupportPaletteList } from '@/lib/colorEngine';
 import { defaultColorExtractor, extractSwatchesFromUrl } from '@/lib/colorExtractor';
+import {
+  renderBlueprintPng,
+  type ExportBlueprintResult,
+} from '@/lib/exportCard';
 import type {
   AccessoryTypeId,
   CardDesignState,
@@ -33,6 +38,7 @@ import type {
 } from '@/types/color';
 import { B8Stage } from './B8Stage';
 import { CardUploader } from './CardUploader';
+import { ExportShareModal } from './ExportShareModal';
 import { LayerInspector } from './LayerInspector';
 import { SwatchPanel, type ColorPanelTab } from './SwatchPanel';
 
@@ -84,6 +90,13 @@ export function StudioWorkspace({
   const [isExtracting, setIsExtracting] = useState<boolean>(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [showSafeZone, setShowSafeZone] = useState<boolean>(false);
+
+  // Milestone 4：PNG 施工圖匯出與社群分享彈窗狀態
+  const [exportModalOpen, setExportModalOpen] = useState<boolean>(false);
+  const [exportModalFocus, setExportModalFocus] = useState<'export' | 'share'>('export');
+  const [isRenderingPng, setIsRenderingPng] = useState<boolean>(false);
+  const [exportError, setExportError] = useState<string | null>(null);
+  const [exportResult, setExportResult] = useState<ExportBlueprintResult | null>(null);
 
   // B8 卡套設計狀態與選取目標
   const [design, setDesign] = useState<CardDesignState>(() => {
@@ -284,6 +297,10 @@ export function StudioWorkspace({
       source: 'file',
       fileName: file.name,
     });
+    trackEvent({
+      name: 'upload_image',
+      params: { source: 'file', extractedCount: 3 },
+    });
   };
 
   const handleResetToDemo = () => {
@@ -328,6 +345,14 @@ export function StudioWorkspace({
     flushPendingCustomColor();
     setActivePaletteStyleId(palette.styleId);
     setDesign((prev) => recolorDesignWithPalette(prev, palette));
+    trackEvent({
+      name: 'select_style',
+      params: {
+        paletteStyle: palette.styleId,
+        templateStyle: design.templateId,
+        primaryHex: palette.swatches.primary.hex,
+      },
+    });
   };
 
   // --- Tab 2（局部）：單純為選中部件換色，不動到全域 OKLCH 基準色 ---
@@ -373,6 +398,14 @@ export function StudioWorkspace({
     );
     setSelectedTarget(null);
     setColorPanelTab('global_recipe');
+    trackEvent({
+      name: 'select_style',
+      params: {
+        paletteStyle: activePaletteStyleId,
+        templateStyle: templateId,
+        primaryHex: activePalette?.swatches.primary.hex ?? supportSeedHex,
+      },
+    });
   };
 
   /** 主色重配：先依目前小卡可視範圍重新抓色，再以當前 OKLCH 風格套色（保留排版位置與數量） */
@@ -551,6 +584,39 @@ export function StudioWorkspace({
     activePalette?.swatches.primary.hex ??
     supportSeedHex;
 
+  const handleOpenExportModal = async (focus: 'export' | 'share') => {
+    flushPendingCustomColor();
+    setExportModalFocus(focus);
+    setExportModalOpen(true);
+    setIsRenderingPng(true);
+    setExportError(null);
+    setExportResult(null);
+
+    try {
+      const generated = await renderBlueprintPng({
+        imageUrl: cardSource.url,
+        photoTransform: photoTransformRef.current,
+        design,
+        activePalette,
+      });
+      setExportResult(generated);
+      trackEvent({
+        name: 'export_png',
+        params: {
+          paletteStyle: activePalette.styleId,
+          templateStyle: design.templateId,
+          method: 'modal_preview',
+        },
+      });
+    } catch (err: unknown) {
+      setExportError(
+        err instanceof Error ? err.message : '施工圖合成失敗，請再試一次'
+      );
+    } finally {
+      setIsRenderingPng(false);
+    }
+  };
+
   return (
     <div className="mx-auto flex min-h-dvh max-w-6xl flex-col px-4 py-4 sm:px-6 sm:py-6">
       {/* 頁首導覽列 */}
@@ -575,10 +641,24 @@ export function StudioWorkspace({
         </div>
       </header>
 
-      {/* 主工作區 */}
-      <main className="grid flex-1 grid-cols-1 items-start gap-4 lg:grid-cols-[292px_minmax(0,1fr)_316px] lg:gap-5">
-        {/* 左欄：卡套風格＋畫板小配件 ＋ 小卡上傳與縮放 */}
-        <div className="order-3 flex flex-col gap-4 lg:order-1">
+      {/* 主工作區：手機依序「上傳小卡 → 畫布 → 配色 → 風格配件」；桌機左欄「上傳＋風格配件」、中欄「畫布」、右欄「配色」 */}
+      <main className="grid flex-1 grid-cols-1 items-start gap-4 lg:grid-cols-[292px_minmax(0,1fr)_316px] lg:grid-rows-[auto_1fr] lg:gap-5">
+        {/* 第一步：精簡版上傳偶像小卡（手機最頂端、桌機左欄最上方） */}
+        <div className="order-1 lg:col-start-1 lg:row-start-1">
+          <CardUploader
+            source={cardSource.source}
+            fileName={cardSource.fileName}
+            errorMessage={errorMessage}
+            photoTransform={photoTransform}
+            onSelectFile={handleSelectFile}
+            onResetToDemo={handleResetToDemo}
+            onPhotoZoomChange={handlePhotoZoomChange}
+            onResetPhotoTransform={handleResetPhotoTransform}
+          />
+        </div>
+
+        {/* 左欄下方（手機第四位）：卡套風格與畫板小配件 */}
+        <div className="order-4 lg:col-start-1 lg:row-start-2">
           <LayerInspector
             templateId={design.templateId}
             borderSegments={design.borderSegments}
@@ -594,20 +674,10 @@ export function StudioWorkspace({
             onAddAccessory={handleAddAccessory}
             onNudgeDecorItem={handleNudgeDecorItem}
           />
-          <CardUploader
-            source={cardSource.source}
-            fileName={cardSource.fileName}
-            errorMessage={errorMessage}
-            photoTransform={photoTransform}
-            onSelectFile={handleSelectFile}
-            onResetToDemo={handleResetToDemo}
-            onPhotoZoomChange={handlePhotoZoomChange}
-            onResetPhotoTransform={handleResetPhotoTransform}
-          />
         </div>
 
         {/* 中欄：純粹置中 B8 硬卡套雙層 SVG 互動畫布 */}
-        <div className="order-1 lg:sticky lg:top-6 lg:order-2">
+        <div className="order-2 lg:sticky lg:top-6 lg:col-start-2 lg:row-span-2 lg:row-start-1">
           <B8Stage
             imageUrl={cardSource.url}
             imageLabel={
@@ -637,7 +707,7 @@ export function StudioWorkspace({
         </div>
 
         {/* 右欄：雙分頁配色工作室（「整卡應援配方」vs.「單件換色」） */}
-        <div className="order-2 flex flex-col gap-4 lg:order-3">
+        <div className="order-3 lg:col-start-3 lg:row-span-2 lg:row-start-1">
           <SwatchPanel
             activeTab={colorPanelTab}
             swatches={swatches}
@@ -670,6 +740,51 @@ export function StudioWorkspace({
           />
         </div>
       </main>
+
+      {/* 頁面最底部收尾行動列：完成試妝後匯出 PNG 施工圖與分享到社群 */}
+      <footer className="mt-6 flex flex-col items-center justify-between gap-3 rounded-2xl border border-[#f0e4e0] bg-white px-5 py-4 shadow-2xs sm:flex-row">
+        <div className="text-center sm:text-left">
+          <p className="text-sm font-bold text-zinc-900">
+            完成你的 B8 硬卡套試妝設計了嗎？
+          </p>
+          <p className="text-xs text-zinc-500">
+            一鍵本機合成 1080×1350 高畫質施工圖（含色票與材料清單），或直接分享到 X / Threads / IG / LINE。
+          </p>
+        </div>
+
+        <div className="flex w-full shrink-0 items-center gap-2.5 sm:w-auto">
+          <button
+            type="button"
+            onClick={() => void handleOpenExportModal('export')}
+            className="flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl bg-rose-500 px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-rose-600 active:scale-[0.99] sm:flex-initial"
+          >
+            <Download className="h-4 w-4" />
+            匯出施工圖 (PNG)
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleOpenExportModal('share')}
+            className="flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl bg-zinc-900 px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-zinc-700 active:scale-[0.99] sm:flex-initial"
+          >
+            <Share2 className="h-4 w-4" />
+            分享到社群
+          </button>
+        </div>
+      </footer>
+
+      {/* Milestone 4：PNG 施工圖匯出與社群分享彈窗 */}
+      <ExportShareModal
+        isOpen={exportModalOpen}
+        initialFocus={exportModalFocus}
+        isRendering={isRenderingPng}
+        renderError={exportError}
+        result={exportResult}
+        templateId={design.templateId}
+        activePalette={activePalette}
+        decorCount={design.decorItems.length}
+        onClose={() => setExportModalOpen(false)}
+        onRetryRender={() => void handleOpenExportModal(exportModalFocus)}
+      />
     </div>
   );
 }
