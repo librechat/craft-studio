@@ -36,6 +36,15 @@ export type AnalyticsEvent =
       params: {
         platform: SocialPlatform;
         templateStyle: TemplateStyleId;
+        includeRecipeUrl?: boolean;
+      };
+    }
+  | {
+      name: 'share_recipe_link';
+      params: {
+        templateStyle: TemplateStyleId;
+        decorCount: number;
+        source: 'footer' | 'share_modal';
       };
     }
   | {

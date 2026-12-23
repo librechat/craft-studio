@@ -10,7 +10,10 @@ export interface ShareTextOptions {
   palette: ColorPalette;
   decorCount: number;
   siteUrl?: string;
-  /** Milestone 5 預留：於分享內文中自動附帶對應採購網址 */
+  /** Milestone 7：若啟用「分享內文帶入配方網址」，於貼文中附帶可一鍵還原同款排版的專屬網址 */
+  recipeUrl?: string;
+  includeRecipeUrl?: boolean;
+  /** Milestone 11 預留：於分享內文中自動附帶對應採購網址 */
   affiliateLinksText?: string;
 }
 
@@ -53,13 +56,15 @@ export const SOCIAL_PLATFORMS: SocialPlatformMeta[] = [
   },
 ];
 
-/** 自動產生一句自然道地的台灣推活分享短文（預留 M5 採購網址插槽） */
+/** 自動產生一句自然道地的台灣推活分享短文（支援切換帶入專屬配方網址，並預留 M11 採購網址插槽） */
 export function buildSocialShareText(options: ShareTextOptions): string {
   const {
     templateId,
     palette,
     decorCount,
     siteUrl = DEFAULT_PUBLIC_SITE_URL,
+    recipeUrl,
+    includeRecipeUrl = false,
     affiliateLinksText,
   } = options;
 
@@ -75,7 +80,11 @@ export function buildSocialShareText(options: ShareTextOptions): string {
     lines.push(affiliateLinksText.trim());
   }
 
-  lines.push(`免費本機試妝做自己的咕卡配方 👉 ${siteUrl}`);
+  if (includeRecipeUrl && recipeUrl?.trim()) {
+    lines.push(`點連結直接套用我的同款配方試妝 👉 ${recipeUrl.trim()}`);
+  } else {
+    lines.push(`免費本機試妝做自己的咕卡配方 👉 ${siteUrl}`);
+  }
   lines.push('#推活 #咕卡 #B8硬卡套 #痛卡套');
 
   return lines.join('\n');

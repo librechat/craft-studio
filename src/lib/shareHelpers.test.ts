@@ -24,7 +24,32 @@ describe('shareHelpers (M4 social share)', () => {
     expect(text).toContain('#咕卡');
   });
 
-  it('supports appending affiliate links for Milestone 5 without breaking formatting', () => {
+  it('switches between homepage URL and recipe share URL cleanly via includeRecipeUrl', () => {
+    const palette = generateSupportPalettes('#3B82F6').morandi_soft;
+    const recipeUrl = 'https://librechat.github.io/craft-studio/?r=v1_test123';
+
+    const withRecipe = buildSocialShareText({
+      templateId: 'cream_glue',
+      palette,
+      decorCount: 3,
+      recipeUrl,
+      includeRecipeUrl: true,
+    });
+    expect(withRecipe).toContain(recipeUrl);
+    expect(withRecipe).toContain('套用我的同款配方');
+
+    const withoutRecipe = buildSocialShareText({
+      templateId: 'cream_glue',
+      palette,
+      decorCount: 3,
+      recipeUrl,
+      includeRecipeUrl: false,
+    });
+    expect(withoutRecipe).not.toContain('?r=v1_test123');
+    expect(withoutRecipe).toContain(DEFAULT_PUBLIC_SITE_URL);
+  });
+
+  it('supports appending affiliate links for Milestone 11 without breaking formatting', () => {
     const palette = generateSupportPalettes('#3B82F6').morandi_soft;
     const text = buildSocialShareText({
       templateId: 'cream_glue',

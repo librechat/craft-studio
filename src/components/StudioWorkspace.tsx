@@ -1,7 +1,19 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Download, Ruler, Share2, ShieldCheck, Sparkles } from 'lucide-react';
+import {
+  AlertTriangle,
+  Check,
+  Download,
+  History,
+  Link2,
+  RotateCcw,
+  Ruler,
+  Share2,
+  ShieldCheck,
+  Sparkles,
+  X,
+} from 'lucide-react';
 import {
   addAccessoryInstance,
   addCustomAccessoryInstance,
@@ -32,6 +44,28 @@ import {
   loadLocalImageElement,
   purgeTintCacheForUrl,
 } from '@/lib/imageTint';
+import {
+  buildCustomAssetMediaKey,
+  clearAllLocalCacheIdb,
+  computeNextCustomAssetSeq,
+  deleteCachedMediaBlob,
+  loadWorkspaceFromIdb,
+  MEDIA_KEY_OVERLAY,
+  MEDIA_KEY_PHOTOCARD,
+  saveCachedMediaBlob,
+  saveWorkspaceSnapshotToIdb,
+} from '@/lib/localMediaCache';
+import {
+  buildRecipeShareUrl,
+  clearSavedRecipeFromStorage,
+  countNonShareableCustomLayers,
+  decodeRecipeFromParam,
+  extractRecipeParamFromSearch,
+  loadRecipeFromStorage,
+  RECIPE_QUERY_PARAM,
+  saveRecipeToStorage,
+} from '@/lib/recipeShare';
+import { DEFAULT_PUBLIC_SITE_URL } from '@/lib/shareHelpers';
 import {
   renderB8StencilSheet,
   type StencilColorMode,
@@ -146,6 +180,16 @@ export function StudioWorkspace({
   const customAssetUrlsRef = useRef<Set<string>>(new Set());
   const customOverlayUrlRef = useRef<string | null>(null);
 
+  // Milestone 7：URL 配方分享與本機 localStorage 自動暫存狀態
+  const [shareBaseUrl, setShareBaseUrl] = useState<string>(DEFAULT_PUBLIC_SITE_URL);
+  const [isRecipeHydrated, setIsRecipeHydrated] = useState<boolean>(false);
+  const [copiedFooterLink, setCopiedFooterLink] = useState<boolean>(false);
+  const [footerLinkNote, setFooterLinkNote] = useState<string | null>(null);
+  const [recipeBanner, setRecipeBanner] = useState<{
+    kind: 'shared' | 'autosaved' | 'invalid_url';
+    message: string;
+  } | null>(null);
+
   // 即時由 OKLCH 引擎計算 3 套 60:30:10 應援配色方案
   const palettes = useMemo(
     () => generateSupportPaletteList(supportSeedHex),
@@ -159,10 +203,223 @@ export function StudioWorkspace({
   const objectUrlRef = useRef<string | null>(null);
   const pendingAppliedCustomHexRef = useRef<string | null>(null);
   const hasSeededInitialDesignRef = useRef<boolean>(false);
+  const restoredInitialRecipeRef = useRef<boolean>(false);
+  const restoredPhotoUrlRef = useRef<string | null>(null);
   const photoTransformRef = useRef<PhotoTransform>(DEFAULT_PHOTO_TRANSFORM);
   photoTransformRef.current = photoTransform;
   const designRef = useRef<CardDesignState>(design);
   designRef.current = design;
+
+  // Milestone 7：首次於瀏覽器掛載時，依優先序還原「1. 網址分享配方 (?r=...)」→「2. 本機 IndexedDB 完整快取（含上傳圖片／素材檔）」→「3. localStorage 輕量備援」
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    let cancelled = false;
+
+    const cleanOriginPath = `${window.location.origin}${window.location.pathname}`;
+    setShareBaseUrl(cleanOriginPath);
+
+    const rawParam = extractRecipeParamFromSearch(window.location.search);
+    if (rawParam) {
+      const decoded = decodeRecipeFromParam(rawParam);
+      if (decoded.ok) {
+        restoredInitialRecipeRef.current = true;
+        hasSeededInitialDesignRef.current = true;
+        setDesign(decoded.recipe.design);
+        setSupportSeedHex(decoded.recipe.supportSeedHex);
+        setSupportSeedSource(decoded.recipe.supportSeedSource);
+        setActivePaletteStyleId(decoded.recipe.activePaletteStyleId);
+        setRecipeBanner({
+          kind: 'shared',
+          message:
+            '已套用分享連結中的 B8 硬卡套配方！直接上傳你的偶像小卡即可試妝。',
+        });
+      } else {
+        setRecipeBanner({
+          kind: 'invalid_url',
+          message: `分享配方連結不完整（${decoded.error}），已為你載入預設工作區。`,
+        });
+        try {
+          const url = new URL(window.location.href);
+          url.searchParams.delete(RECIPE_QUERY_PARAM);
+          window.history.replaceState({}, '', url.toString());
+        } catch {
+          // ignore history API restriction
+        }
+      }
+      setIsRecipeHydrated(true);
+      return;
+    }
+
+    const hydrateLocalCache = async () => {
+      const restored = await loadWorkspaceFromIdb();
+      if (cancelled) return;
+
+      if (restored) {
+        restoredInitialRecipeRef.current = true;
+        hasSeededInitialDesignRef.current = true;
+
+        if (restored.photo) {
+          const photoUrl = URL.createObjectURL(restored.photo.blob);
+          if (objectUrlRef.current) {
+            URL.revokeObjectURL(objectUrlRef.current);
+          }
+          objectUrlRef.current = photoUrl;
+          restoredPhotoUrlRef.current = photoUrl;
+          photoTransformRef.current = restored.photo.transform;
+          setPhotoTransform(restored.photo.transform);
+          setCardSource({
+            url: photoUrl,
+            source: 'file',
+            fileName: restored.photo.fileName,
+          });
+        } else {
+          photoTransformRef.current = restored.photoTransform;
+          setPhotoTransform(restored.photoTransform);
+        }
+
+        if (restored.customAssets.length > 0) {
+          const restoredMap: Record<string, CustomAccessoryAsset> = {};
+          for (const asset of restored.customAssets) {
+            const url = URL.createObjectURL(asset.blob);
+            customAssetUrlsRef.current.add(url);
+            restoredMap[asset.assetId] = {
+              assetId: asset.assetId,
+              name: asset.name,
+              objectUrl: url,
+              naturalWidth: asset.naturalWidth,
+              naturalHeight: asset.naturalHeight,
+              aspectRatio: asset.aspectRatio,
+            };
+          }
+          customAssetSeqRef.current = Math.max(
+            customAssetSeqRef.current,
+            computeNextCustomAssetSeq(Object.keys(restoredMap))
+          );
+          setCustomAssets(restoredMap);
+        }
+
+        if (restored.customOverlay) {
+          const overlayUrl = URL.createObjectURL(restored.customOverlay.blob);
+          if (customOverlayUrlRef.current) {
+            purgeTintCacheForUrl(customOverlayUrlRef.current);
+            URL.revokeObjectURL(customOverlayUrlRef.current);
+          }
+          customOverlayUrlRef.current = overlayUrl;
+          setCustomOverlay({
+            objectUrl: overlayUrl,
+            fileName: restored.customOverlay.fileName,
+            naturalWidth: restored.customOverlay.naturalWidth,
+            naturalHeight: restored.customOverlay.naturalHeight,
+            opacity: restored.customOverlay.opacity,
+            tintColor: restored.customOverlay.tintColor,
+            tintStrength: restored.customOverlay.tintStrength,
+            transform: restored.customOverlay.transform,
+          });
+        }
+
+        setDesign(restored.design);
+        setSupportSeedHex(restored.supportSeedHex);
+        setSupportSeedSource(restored.supportSeedSource);
+        setActivePaletteStyleId(restored.activePaletteStyleId);
+        if (restored.recentCustomColors.length > 0) {
+          setRecentCustomColors(restored.recentCustomColors);
+        }
+        setRecipeBanner({
+          kind: 'autosaved',
+          message: restored.hasAnyRestoredMedia
+            ? '已自動還原你上次編輯的排版、配色，以及本機上傳的小卡與素材檔。'
+            : '已自動還原你上次編輯的卡套排版與應援配色。',
+        });
+        setIsRecipeHydrated(true);
+        return;
+      }
+
+      // IndexedDB 無資料或受私密模式限制時，改由 localStorage 還原輕量配方
+      const saved = loadRecipeFromStorage();
+      if (saved) {
+        restoredInitialRecipeRef.current = true;
+        hasSeededInitialDesignRef.current = true;
+        setDesign(saved.design);
+        setSupportSeedHex(saved.supportSeedHex);
+        setSupportSeedSource(saved.supportSeedSource);
+        setActivePaletteStyleId(saved.activePaletteStyleId);
+        if (saved.recentCustomColors && saved.recentCustomColors.length > 0) {
+          setRecentCustomColors(saved.recentCustomColors);
+        }
+        setRecipeBanner({
+          kind: 'autosaved',
+          message: '已自動還原你上次編輯的卡套排版與應援配色。',
+        });
+      }
+
+      setIsRecipeHydrated(true);
+    };
+
+    void hydrateLocalCache();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Milestone 7：防抖動自動暫存工作區狀態至本機 IndexedDB（含所有自定義配件排版與對位參數）＋ localStorage 備援
+  useEffect(() => {
+    if (!isRecipeHydrated) return;
+    const timer = window.setTimeout(() => {
+      saveRecipeToStorage({
+        design,
+        supportSeedHex,
+        supportSeedSource,
+        activePaletteStyleId,
+        recentCustomColors,
+      });
+
+      void saveWorkspaceSnapshotToIdb({
+        version: 1,
+        savedAt: Date.now(),
+        design,
+        supportSeedHex,
+        supportSeedSource,
+        activePaletteStyleId,
+        recentCustomColors,
+        photoMeta: {
+          hasUploadedPhoto: cardSource.source === 'file',
+          fileName: cardSource.fileName,
+          transform: photoTransform,
+        },
+        customAssetsMeta: Object.values(customAssets).map((asset) => ({
+          assetId: asset.assetId,
+          name: asset.name,
+          naturalWidth: asset.naturalWidth,
+          naturalHeight: asset.naturalHeight,
+          aspectRatio: asset.aspectRatio,
+        })),
+        customOverlayMeta: customOverlay
+          ? {
+              fileName: customOverlay.fileName,
+              naturalWidth: customOverlay.naturalWidth,
+              naturalHeight: customOverlay.naturalHeight,
+              opacity: customOverlay.opacity,
+              tintColor: customOverlay.tintColor,
+              tintStrength: customOverlay.tintStrength,
+              transform: customOverlay.transform,
+            }
+          : null,
+      });
+    }, 260);
+    return () => window.clearTimeout(timer);
+  }, [
+    activePaletteStyleId,
+    cardSource.fileName,
+    cardSource.source,
+    customAssets,
+    customOverlay,
+    design,
+    isRecipeHydrated,
+    photoTransform,
+    recentCustomColors,
+    supportSeedHex,
+    supportSeedSource,
+  ]);
 
   useEffect(() => {
     const assetUrls = customAssetUrlsRef.current;
@@ -186,6 +443,7 @@ export function StudioWorkspace({
 
   // 當切換小卡圖片或使用者手動點擊「重新抓色」時，依目前可視 69:98 裁切範圍提取 3 主色票
   useEffect(() => {
+    if (!isRecipeHydrated) return;
     let cancelled = false;
     setIsExtracting(true);
     setErrorMessage(null);
@@ -200,7 +458,13 @@ export function StudioWorkspace({
         if (cancelled) return;
         setSwatches(extracted);
         setIsPhotoCropDirty(false);
-        if (extracted.length > 0) {
+        // 若首次載入已從 URL 分享連結或本機快取還原配方／圖片，僅填入小卡提取色票，不覆蓋已還原的基準色與設計
+        const isRestoredInitialExtract =
+          restoredInitialRecipeRef.current &&
+          extractNonce === 0 &&
+          (cardSource.source === 'demo' ||
+            cardSource.url === restoredPhotoUrlRef.current);
+        if (extracted.length > 0 && !isRestoredInitialExtract) {
           setSupportSeedHex(extracted[0].hex);
           setSupportSeedSource('extracted');
           if (!hasSeededInitialDesignRef.current) {
@@ -225,7 +489,7 @@ export function StudioWorkspace({
     return () => {
       cancelled = true;
     };
-  }, [cardSource.url, colorExtractor, extractNonce]);
+  }, [cardSource.source, cardSource.url, colorExtractor, extractNonce, isRecipeHydrated]);
 
   // 實際接受右側「單件換色」的對象：若未選中任何配件／邊框且正處於「控制透明片」模式，直接指向全版透明片
   const effectiveTarget: SelectedTarget = useMemo(
@@ -449,6 +713,7 @@ export function StudioWorkspace({
     }
     const nextUrl = URL.createObjectURL(file);
     objectUrlRef.current = nextUrl;
+    void saveCachedMediaBlob(MEDIA_KEY_PHOTOCARD, file);
 
     setErrorMessage(null);
     photoTransformRef.current = DEFAULT_PHOTO_TRANSFORM;
@@ -471,6 +736,8 @@ export function StudioWorkspace({
       URL.revokeObjectURL(objectUrlRef.current);
       objectUrlRef.current = null;
     }
+    restoredPhotoUrlRef.current = null;
+    void deleteCachedMediaBlob(MEDIA_KEY_PHOTOCARD);
     setErrorMessage(null);
     photoTransformRef.current = DEFAULT_PHOTO_TRANSFORM;
     setPhotoTransform(DEFAULT_PHOTO_TRANSFORM);
@@ -797,6 +1064,7 @@ export function StudioWorkspace({
       };
 
       customAssetUrlsRef.current.add(objectUrl);
+      void saveCachedMediaBlob(buildCustomAssetMediaKey(assetId), file);
       setCustomAssets((prev) => ({ ...prev, [assetId]: newAsset }));
       setErrorMessage(null);
 
@@ -879,6 +1147,7 @@ export function StudioWorkspace({
     purgeTintCacheForUrl(targetAsset.objectUrl);
     customAssetUrlsRef.current.delete(targetAsset.objectUrl);
     URL.revokeObjectURL(targetAsset.objectUrl);
+    void deleteCachedMediaBlob(buildCustomAssetMediaKey(assetId));
   };
 
   // --- Milestone 6：自定義全版透明片上傳與控制 ---
@@ -899,6 +1168,7 @@ export function StudioWorkspace({
         URL.revokeObjectURL(customOverlayUrlRef.current);
       }
       customOverlayUrlRef.current = objectUrl;
+      void saveCachedMediaBlob(MEDIA_KEY_OVERLAY, file);
 
       setCustomOverlay((prev) => ({
         objectUrl,
@@ -930,6 +1200,7 @@ export function StudioWorkspace({
       URL.revokeObjectURL(customOverlayUrlRef.current);
       customOverlayUrlRef.current = null;
     }
+    void deleteCachedMediaBlob(MEDIA_KEY_OVERLAY);
     setCustomOverlay(null);
     setInnerControlMode('photo');
     if (!selectedTarget || selectedTarget.kind === 'custom_overlay') {
@@ -1044,6 +1315,109 @@ export function StudioWorkspace({
     }
   };
 
+  const recipeShareUrl = useMemo(
+    () =>
+      buildRecipeShareUrl(shareBaseUrl, {
+        design,
+        supportSeedHex,
+        supportSeedSource,
+        activePaletteStyleId,
+      }),
+    [
+      activePaletteStyleId,
+      design,
+      shareBaseUrl,
+      supportSeedHex,
+      supportSeedSource,
+    ]
+  );
+
+  const nonShareableSummary = useMemo(
+    () => countNonShareableCustomLayers(design, customOverlay),
+    [customOverlay, design]
+  );
+
+  const handleCopyFooterRecipeLink = async () => {
+    flushPendingCustomColor();
+    try {
+      await navigator.clipboard.writeText(recipeShareUrl);
+      setCopiedFooterLink(true);
+      setFooterLinkNote(
+        nonShareableSummary.hasAny
+          ? '已複製配方連結（提醒：僅含內建邊框與配件，自定義上傳圖片不隨連結分享）'
+          : '已複製同款配方連結！貼給同擔點開即可直接套用這組排版與配色。'
+      );
+      trackEvent({
+        name: 'share_recipe_link',
+        params: {
+          templateStyle: design.templateId,
+          decorCount: design.decorItems.length,
+          source: 'footer',
+        },
+      });
+      window.setTimeout(() => setCopiedFooterLink(false), 2000);
+    } catch {
+      setFooterLinkNote('瀏覽器限制自動複製，請點「分享到社群」手動複製配方連結。');
+    }
+  };
+
+  /** 清除網址 ?r= 參數、localStorage 與本機 IndexedDB 快取（含上傳圖片與素材檔），恢復為全新預設工作區 */
+  const handleClearRestoredRecipe = () => {
+    clearSavedRecipeFromStorage();
+    void clearAllLocalCacheIdb();
+    restoredInitialRecipeRef.current = false;
+    restoredPhotoUrlRef.current = null;
+    hasSeededInitialDesignRef.current = false;
+    setRecipeBanner(null);
+
+    if (objectUrlRef.current) {
+      URL.revokeObjectURL(objectUrlRef.current);
+      objectUrlRef.current = null;
+    }
+    if (customOverlayUrlRef.current) {
+      purgeTintCacheForUrl(customOverlayUrlRef.current);
+      URL.revokeObjectURL(customOverlayUrlRef.current);
+      customOverlayUrlRef.current = null;
+    }
+    for (const url of customAssetUrlsRef.current) {
+      purgeTintCacheForUrl(url);
+      URL.revokeObjectURL(url);
+    }
+    customAssetUrlsRef.current.clear();
+
+    if (typeof window !== 'undefined') {
+      try {
+        const url = new URL(window.location.href);
+        if (url.searchParams.has(RECIPE_QUERY_PARAM)) {
+          url.searchParams.delete(RECIPE_QUERY_PARAM);
+          window.history.replaceState({}, '', url.toString());
+        }
+      } catch {
+        // ignore history API restriction
+      }
+    }
+
+    photoTransformRef.current = DEFAULT_PHOTO_TRANSFORM;
+    setPhotoTransform(DEFAULT_PHOTO_TRANSFORM);
+    setCardSource({ url: DEMO_CARD_URL, source: 'demo' });
+    setCustomAssets({});
+    setCustomOverlay(null);
+    setInnerControlMode('photo');
+
+    const freshSeed = '#E87996';
+    const freshPalettes = generateSupportPaletteList(freshSeed);
+    setSupportSeedHex(freshSeed);
+    setSupportSeedSource('extracted');
+    setActivePaletteStyleId('idol_stage');
+    setDesign(
+      recolorDesignWithPalette(createTemplateDesign('ribbon_ita'), freshPalettes[0])
+    );
+    setRecentCustomColors([]);
+    setSelectedTarget(null);
+    setColorPanelTab('global_recipe');
+    setExtractNonce((n) => n + 1);
+  };
+
   const handleOpenStencilModal = async () => {
     flushPendingCustomColor();
     setStencilModalOpen(true);
@@ -1053,7 +1427,7 @@ export function StudioWorkspace({
   return (
     <div className="mx-auto flex min-h-dvh max-w-6xl flex-col px-4 py-4 sm:px-6 sm:py-6">
       {/* 頁首導覽列 */}
-      <header className="mb-5 flex flex-wrap items-center justify-between gap-3">
+      <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
           <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-rose-500 text-white shadow-sm">
             <Sparkles className="h-5 w-5" />
@@ -1073,6 +1447,52 @@ export function StudioWorkspace({
           照片全程僅於裝置本機處理
         </div>
       </header>
+
+      {/* Milestone 7：分享配方載入／本機自動暫存還原通知條 */}
+      {recipeBanner && (
+        <div
+          role="status"
+          className={`mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-4 py-2.5 text-xs ${
+            recipeBanner.kind === 'shared'
+              ? 'border-rose-200 bg-rose-50/90 text-rose-900'
+              : recipeBanner.kind === 'invalid_url'
+                ? 'border-amber-200 bg-amber-50/90 text-amber-900'
+                : 'border-indigo-200 bg-indigo-50/80 text-indigo-900'
+          }`}
+        >
+          <div className="flex min-w-0 items-center gap-2 font-medium">
+            {recipeBanner.kind === 'shared' ? (
+              <Link2 className="h-4 w-4 shrink-0 text-rose-500" />
+            ) : recipeBanner.kind === 'invalid_url' ? (
+              <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
+            ) : (
+              <History className="h-4 w-4 shrink-0 text-indigo-600" />
+            )}
+            <span>{recipeBanner.message}</span>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-1.5">
+            {recipeBanner.kind !== 'invalid_url' && (
+              <button
+                type="button"
+                onClick={handleClearRestoredRecipe}
+                className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-black/10 bg-white/90 px-2.5 py-1 text-[11px] font-semibold text-zinc-700 transition hover:bg-white hover:text-zinc-950"
+              >
+                <RotateCcw className="h-3 w-3" />
+                恢復全新預設
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setRecipeBanner(null)}
+              aria-label="關閉提示"
+              className="cursor-pointer rounded-full p-1 text-current opacity-60 transition hover:bg-black/5 hover:opacity-100"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* 主工作區：手機依序「上傳小卡 → 畫布 → 配色 → 風格配件」；桌機左欄「上傳＋風格配件」、中欄「畫布」、右欄「配色」 */}
       <main className="grid flex-1 grid-cols-1 items-start gap-4 lg:grid-cols-[292px_minmax(0,1fr)_316px] lg:grid-rows-[auto_1fr] lg:gap-5">
@@ -1201,46 +1621,74 @@ export function StudioWorkspace({
         </div>
       </main>
 
-      {/* 頁面最底部收尾行動列：完成試妝後匯出彩色施工圖、1:1 實體描圖底紙與分享到社群 */}
-      <footer className="mt-6 flex flex-col items-center justify-between gap-3 rounded-2xl border border-[#f0e4e0] bg-white px-5 py-4 shadow-2xs lg:flex-row">
-        <div className="text-center lg:text-left">
-          <p className="text-sm font-bold text-zinc-900">
-            完成你的 B8 硬卡套試妝設計了嗎？
-          </p>
-          <p className="text-xs text-zinc-500">
-            可匯出 1080×1350 彩色施工圖分享，或輸出 A4 1:1 實體描圖底紙（69×98mm）印出照貼！
-          </p>
+      {/* 頁面最底部收尾行動列：完成試妝後匯出彩色施工圖、1:1 實體描圖底紙、複製配方連結與分享到社群 */}
+      <footer className="mt-6 flex flex-col gap-2 rounded-2xl border border-[#f0e4e0] bg-white px-5 py-4 shadow-2xs">
+        <div className="flex flex-col items-center justify-between gap-3 lg:flex-row">
+          <div className="text-center lg:text-left">
+            <p className="text-sm font-bold text-zinc-900">
+              完成你的 B8 硬卡套試妝設計了嗎？
+            </p>
+            <p className="text-xs text-zinc-500">
+              排版與配色會自動暫存在本機瀏覽器，重整不遺失；也能複製配方連結或匯出施工圖分享！
+            </p>
+          </div>
+
+          <div className="flex w-full shrink-0 flex-wrap items-center justify-center gap-2 sm:w-auto lg:justify-end">
+            <button
+              type="button"
+              onClick={() => void handleOpenExportModal('export')}
+              className="flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-rose-500 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-rose-600 active:scale-[0.99] sm:flex-initial"
+            >
+              <Download className="h-4 w-4" />
+              匯出施工圖 (PNG)
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleOpenStencilModal()}
+              className="flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2.5 text-sm font-bold text-indigo-700 shadow-2xs transition hover:border-indigo-300 hover:bg-indigo-100 active:scale-[0.99] sm:flex-initial"
+            >
+              <Ruler className="h-4 w-4" />
+              1:1 描圖底紙
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleCopyFooterRecipeLink()}
+              className="flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2.5 text-sm font-bold text-zinc-800 shadow-2xs transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 active:scale-[0.99] sm:flex-initial"
+            >
+              {copiedFooterLink ? (
+                <>
+                  <Check className="h-4 w-4 text-emerald-600" />
+                  已複製連結
+                </>
+              ) : (
+                <>
+                  <Link2 className="h-4 w-4" />
+                  複製配方連結
+                </>
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleOpenExportModal('share')}
+              className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-zinc-900 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-zinc-700 active:scale-[0.99] sm:w-auto"
+            >
+              <Share2 className="h-4 w-4" />
+              分享到社群
+            </button>
+          </div>
         </div>
 
-        <div className="flex w-full shrink-0 flex-wrap items-center justify-center gap-2 sm:w-auto lg:justify-end">
-          <button
-            type="button"
-            onClick={() => void handleOpenExportModal('export')}
-            className="flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-rose-500 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-rose-600 active:scale-[0.99] sm:flex-initial"
+        {footerLinkNote && (
+          <p
+            role="status"
+            className="text-center text-[11px] font-medium text-emerald-700 lg:text-right"
           >
-            <Download className="h-4 w-4" />
-            匯出施工圖 (PNG)
-          </button>
-          <button
-            type="button"
-            onClick={() => void handleOpenStencilModal()}
-            className="flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2.5 text-sm font-bold text-indigo-700 shadow-2xs transition hover:border-indigo-300 hover:bg-indigo-100 active:scale-[0.99] sm:flex-initial"
-          >
-            <Ruler className="h-4 w-4" />
-            1:1 描圖底紙
-          </button>
-          <button
-            type="button"
-            onClick={() => void handleOpenExportModal('share')}
-            className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-zinc-900 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-zinc-700 active:scale-[0.99] sm:w-auto"
-          >
-            <Share2 className="h-4 w-4" />
-            分享到社群
-          </button>
-        </div>
+            {footerLinkNote}
+          </p>
+        )}
       </footer>
 
-      {/* Milestone 4：PNG 施工圖匯出與社群分享彈窗 */}
+      {/* Milestone 4 & 7：PNG 施工圖匯出、社群分享與配方網址帶入切換彈窗 */}
       <ExportShareModal
         isOpen={exportModalOpen}
         initialFocus={exportModalFocus}
@@ -1250,6 +1698,8 @@ export function StudioWorkspace({
         templateId={design.templateId}
         activePalette={activePalette}
         decorCount={design.decorItems.length}
+        recipeShareUrl={recipeShareUrl}
+        nonShareableSummary={nonShareableSummary}
         onClose={() => setExportModalOpen(false)}
         onRetryRender={() => void handleOpenExportModal(exportModalFocus)}
       />

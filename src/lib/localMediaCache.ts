@@ -1,0 +1,508 @@
+import {
+  clampDecorPosition,
+  clampDecorScale,
+  createTemplateDesign,
+  pushRecentCustomColor,
+} from '@/data/templates';
+import {
+  clampOverlayZoom,
+  clampPhotoZoom,
+  DEFAULT_OVERLAY_TRANSFORM,
+  DEFAULT_PHOTO_TRANSFORM,
+} from '@/lib/b8Geometry';
+import { clampOverlayOpacity, clampTintStrength } from '@/lib/imageTint';
+import type {
+  CardDesignState,
+  CustomAccessoryAsset,
+  CustomOverlayState,
+  PhotoTransform,
+  TemplateStyleId,
+} from '@/types/canvas';
+import type { PaletteStyleId } from '@/types/color';
+
+const IDB_DB_NAME = 'craftstudio-local-cache';
+const IDB_DB_VERSION = 1;
+const STORE_STATE = 'workspace_state';
+const STORE_BLOBS = 'media_blobs';
+const STATE_KEY = 'latest';
+
+export const MEDIA_KEY_PHOTOCARD = 'photocard';
+export const MEDIA_KEY_OVERLAY = 'overlay';
+
+export function buildCustomAssetMediaKey(assetId: string): string {
+  return `asset:${assetId}`;
+}
+
+export interface PersistedCustomAssetMeta {
+  assetId: string;
+  name: string;
+  naturalWidth: number;
+  naturalHeight: number;
+  aspectRatio: number;
+}
+
+export interface PersistedCustomOverlayMeta {
+  fileName: string;
+  naturalWidth: number;
+  naturalHeight: number;
+  opacity: number;
+  tintColor: string | null;
+  tintStrength: number;
+  transform: PhotoTransform;
+}
+
+export interface PersistedWorkspaceSnapshot {
+  version: 1;
+  savedAt: number;
+  design: CardDesignState;
+  supportSeedHex: string;
+  supportSeedSource: 'extracted' | 'custom';
+  activePaletteStyleId: PaletteStyleId;
+  recentCustomColors: string[];
+  photoMeta: {
+    hasUploadedPhoto: boolean;
+    fileName?: string;
+    transform: PhotoTransform;
+  };
+  customAssetsMeta: PersistedCustomAssetMeta[];
+  customOverlayMeta: PersistedCustomOverlayMeta | null;
+}
+
+export interface RestoredLocalWorkspace {
+  design: CardDesignState;
+  supportSeedHex: string;
+  supportSeedSource: 'extracted' | 'custom';
+  activePaletteStyleId: PaletteStyleId;
+  recentCustomColors: string[];
+  photo: {
+    blob: Blob;
+    fileName?: string;
+    transform: PhotoTransform;
+  } | null;
+  photoTransform: PhotoTransform;
+  customAssets: Array<
+    Omit<CustomAccessoryAsset, 'objectUrl'> & {
+      blob: Blob;
+    }
+  >;
+  customOverlay:
+    | (Omit<CustomOverlayState, 'objectUrl'> & {
+        blob: Blob;
+      })
+    | null;
+  hasAnyRestoredMedia: boolean;
+}
+
+const VALID_TEMPLATES = new Set<TemplateStyleId>([
+  'ribbon_ita',
+  'cream_glue',
+  'korean_guka',
+]);
+const VALID_PALETTES = new Set<PaletteStyleId>([
+  'idol_stage',
+  'morandi_soft',
+  'dark_academy',
+]);
+
+function isHex6(val: unknown): val is string {
+  return typeof val === 'string' && /^#[0-9A-Fa-f]{6}$/.test(val.trim());
+}
+
+/**
+ * 清理並驗證從本機快取讀回的狀態快照，確保損毀或舊版資料絕不導致畫布報錯；
+ * 同時移除已遺失對應 Blob 的 custom_image 實例，維持狀態一致。
+ */
+export function sanitizeRestoredSnapshot(
+  raw: unknown,
+  availableAssetIds: Set<string>
+): Omit<
+  RestoredLocalWorkspace,
+  'photo' | 'customAssets' | 'customOverlay' | 'hasAnyRestoredMedia'
+> | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const snap = raw as Partial<PersistedWorkspaceSnapshot>;
+  if (snap.version !== 1 || !snap.design || typeof snap.design !== 'object') {
+    return null;
+  }
+
+  const templateId = snap.design.templateId;
+  if (!templateId || !VALID_TEMPLATES.has(templateId)) return null;
+
+  const activePaletteStyleId: PaletteStyleId =
+    snap.activePaletteStyleId && VALID_PALETTES.has(snap.activePaletteStyleId)
+      ? snap.activePaletteStyleId
+      : 'idol_stage';
+
+  const supportSeedHex = isHex6(snap.supportSeedHex)
+    ? snap.supportSeedHex.toUpperCase()
+    : '#E87996';
+  const supportSeedSource: 'extracted' | 'custom' =
+    snap.supportSeedSource === 'custom' ? 'custom' : 'extracted';
+
+  // 還原底層邊框（以範本結構為底，套用合法色碼）
+  const baseTemplate = createTemplateDesign(templateId);
+  const rawBorders = Array.isArray(snap.design.borderSegments)
+    ? snap.design.borderSegments
+    : [];
+  const borderColorById = new Map<string, string>();
+  for (const seg of rawBorders) {
+    if (seg && typeof seg.id === 'string' && isHex6(seg.color)) {
+      borderColorById.set(seg.id, seg.color.toUpperCase());
+    }
+  }
+  const borderSegments = baseTemplate.borderSegments.map((seg) => ({
+    ...seg,
+    color: borderColorById.get(seg.id) ?? seg.color,
+  }));
+
+  // 還原表層裝飾配件（同時保留向量配件與具有有效 Blob 的自定義上傳配件）
+  const rawItems = Array.isArray(snap.design.decorItems)
+    ? snap.design.decorItems
+    : [];
+  const decorItems = rawItems
+    .filter((item) => {
+      if (!item || typeof item !== 'object') return false;
+      if (typeof item.instanceId !== 'string' || typeof item.typeId !== 'string') {
+        return false;
+      }
+      if (item.typeId === 'custom_image') {
+        return (
+          typeof item.customAssetId === 'string' &&
+          availableAssetIds.has(item.customAssetId)
+        );
+      }
+      return true;
+    })
+    .slice(0, 60)
+    .map((item) => {
+      const pos = clampDecorPosition(
+        Number.isFinite(item.x) ? item.x : 190,
+        Number.isFinite(item.y) ? item.y : 60
+      );
+      const scale = clampDecorScale(Number.isFinite(item.scale) ? item.scale : 1);
+      const rotation = Number.isFinite(item.rotation)
+        ? Math.round(item.rotation)
+        : 0;
+      const color = isHex6(item.color) ? item.color.toUpperCase() : '#E87996';
+      const accentColor = isHex6(item.accentColor)
+        ? item.accentColor.toUpperCase()
+        : undefined;
+
+      return {
+        ...item,
+        x: pos.x,
+        y: pos.y,
+        scale,
+        rotation,
+        color,
+        ...(accentColor ? { accentColor } : {}),
+        ...(item.typeId === 'custom_image'
+          ? {
+              tintEnabled: Boolean(item.tintEnabled),
+              tintStrength: clampTintStrength(
+                typeof item.tintStrength === 'number' ? item.tintStrength : 0.8
+              ),
+            }
+          : {}),
+      };
+    });
+
+  let recentCustomColors: string[] = [];
+  if (Array.isArray(snap.recentCustomColors)) {
+    for (const hex of [...snap.recentCustomColors].reverse()) {
+      if (typeof hex === 'string') {
+        recentCustomColors = pushRecentCustomColor(recentCustomColors, hex, 5);
+      }
+    }
+  }
+
+  const rawPhotoTf = snap.photoMeta?.transform;
+  const photoTransform: PhotoTransform =
+    rawPhotoTf &&
+    Number.isFinite(rawPhotoTf.zoom) &&
+    Number.isFinite(rawPhotoTf.offsetX) &&
+    Number.isFinite(rawPhotoTf.offsetY)
+      ? {
+          zoom: clampPhotoZoom(rawPhotoTf.zoom),
+          offsetX: rawPhotoTf.offsetX,
+          offsetY: rawPhotoTf.offsetY,
+        }
+      : DEFAULT_PHOTO_TRANSFORM;
+
+  return {
+    design: {
+      templateId,
+      borderSegments,
+      decorItems,
+    },
+    supportSeedHex,
+    supportSeedSource,
+    activePaletteStyleId,
+    recentCustomColors,
+    photoTransform,
+  };
+}
+
+/** 計算目前還原出的自定義資產最大編號，避免新上傳資產 ID 碰撞 */
+export function computeNextCustomAssetSeq(assetIds: string[]): number {
+  let maxSeq = 0;
+  for (const id of assetIds) {
+    const match = /^custom-asset-(\d+)$/.exec(id);
+    if (match) {
+      const n = Number.parseInt(match[1], 10);
+      if (Number.isFinite(n) && n > maxSeq) maxSeq = n;
+    }
+  }
+  return maxSeq + 1;
+}
+
+/** 開啟本機 IndexedDB（不支援或私密模式受限時安全回傳 null） */
+function openLocalCacheDb(): Promise<IDBDatabase | null> {
+  if (typeof window === 'undefined' || typeof window.indexedDB === 'undefined') {
+    return Promise.resolve(null);
+  }
+  return new Promise((resolve) => {
+    try {
+      const req = window.indexedDB.open(IDB_DB_NAME, IDB_DB_VERSION);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(STORE_STATE)) {
+          db.createObjectStore(STORE_STATE);
+        }
+        if (!db.objectStoreNames.contains(STORE_BLOBS)) {
+          db.createObjectStore(STORE_BLOBS);
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => resolve(null);
+      req.onblocked = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+function idbGet<T>(
+  db: IDBDatabase,
+  storeName: string,
+  key: string
+): Promise<T | undefined> {
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(storeName, 'readonly');
+      const req = tx.objectStore(storeName).get(key);
+      req.onsuccess = () => resolve(req.result as T | undefined);
+      req.onerror = () => resolve(undefined);
+    } catch {
+      resolve(undefined);
+    }
+  });
+}
+
+function idbPut(
+  db: IDBDatabase,
+  storeName: string,
+  key: string,
+  value: unknown
+): Promise<boolean> {
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(storeName, 'readwrite');
+      tx.objectStore(storeName).put(value, key);
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => resolve(false);
+      tx.onabort = () => resolve(false);
+    } catch {
+      resolve(false);
+    }
+  });
+}
+
+function idbDelete(
+  db: IDBDatabase,
+  storeName: string,
+  key: string
+): Promise<boolean> {
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(storeName, 'readwrite');
+      tx.objectStore(storeName).delete(key);
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => resolve(false);
+      tx.onabort = () => resolve(false);
+    } catch {
+      resolve(false);
+    }
+  });
+}
+
+/** 儲存單一二進位媒體檔（小卡照片、自定義配件或透明片）至本機 IndexedDB（僅於上傳時寫入一次） */
+export async function saveCachedMediaBlob(
+  mediaKey: string,
+  blob: Blob
+): Promise<boolean> {
+  const db = await openLocalCacheDb();
+  if (!db) return false;
+  try {
+    return await idbPut(db, STORE_BLOBS, mediaKey, blob);
+  } finally {
+    db.close();
+  }
+}
+
+/** 刪除單一本機快取媒體檔（移除自定義配件、透明片或切回示範小卡時呼叫） */
+export async function deleteCachedMediaBlob(mediaKey: string): Promise<boolean> {
+  const db = await openLocalCacheDb();
+  if (!db) return false;
+  try {
+    return await idbDelete(db, STORE_BLOBS, mediaKey);
+  } finally {
+    db.close();
+  }
+}
+
+/** 儲存工作區輕量 JSON 快照（含向量與自定義配件排版、配色、照片／透明片對位參數） */
+export async function saveWorkspaceSnapshotToIdb(
+  snapshot: PersistedWorkspaceSnapshot
+): Promise<boolean> {
+  const db = await openLocalCacheDb();
+  if (!db) return false;
+  try {
+    return await idbPut(db, STORE_STATE, STATE_KEY, snapshot);
+  } finally {
+    db.close();
+  }
+}
+
+/** 從本機 IndexedDB 完整還原上次的工作區狀態＋上傳過的小卡照片、自定義配件與全版透明片 */
+export async function loadWorkspaceFromIdb(): Promise<RestoredLocalWorkspace | null> {
+  const db = await openLocalCacheDb();
+  if (!db) return null;
+
+  try {
+    const rawSnapshot = await idbGet<PersistedWorkspaceSnapshot>(
+      db,
+      STORE_STATE,
+      STATE_KEY
+    );
+    if (!rawSnapshot || rawSnapshot.version !== 1) return null;
+
+    // 平行讀取所有需要的本機媒體 Blob（小卡照片、自定義配件庫、全版透明片）
+    const assetMetas = Array.isArray(rawSnapshot.customAssetsMeta)
+      ? rawSnapshot.customAssetsMeta
+      : [];
+
+    const [photoBlob, overlayBlob, assetBlobEntries] = await Promise.all([
+      rawSnapshot.photoMeta?.hasUploadedPhoto
+        ? idbGet<Blob>(db, STORE_BLOBS, MEDIA_KEY_PHOTOCARD)
+        : Promise.resolve(undefined),
+      rawSnapshot.customOverlayMeta
+        ? idbGet<Blob>(db, STORE_BLOBS, MEDIA_KEY_OVERLAY)
+        : Promise.resolve(undefined),
+      Promise.all(
+        assetMetas.map(async (meta) => {
+          const blob = await idbGet<Blob>(
+            db,
+            STORE_BLOBS,
+            buildCustomAssetMediaKey(meta.assetId)
+          );
+          return { meta, blob };
+        })
+      ),
+    ]);
+
+    const restoredAssets: RestoredLocalWorkspace['customAssets'] = [];
+    const availableAssetIds = new Set<string>();
+    for (const entry of assetBlobEntries) {
+      if (entry.blob instanceof Blob && entry.meta?.assetId) {
+        availableAssetIds.add(entry.meta.assetId);
+        restoredAssets.push({
+          assetId: entry.meta.assetId,
+          name: entry.meta.name || '自訂配件',
+          naturalWidth: Math.max(1, entry.meta.naturalWidth || 128),
+          naturalHeight: Math.max(1, entry.meta.naturalHeight || 128),
+          aspectRatio: entry.meta.aspectRatio || 1,
+          blob: entry.blob,
+        });
+      }
+    }
+
+    const sanitized = sanitizeRestoredSnapshot(rawSnapshot, availableAssetIds);
+    if (!sanitized) return null;
+
+    const restoredPhoto =
+      photoBlob instanceof Blob
+        ? {
+            blob: photoBlob,
+            fileName: rawSnapshot.photoMeta?.fileName,
+            transform: sanitized.photoTransform,
+          }
+        : null;
+
+    let restoredOverlay: RestoredLocalWorkspace['customOverlay'] = null;
+    if (overlayBlob instanceof Blob && rawSnapshot.customOverlayMeta) {
+      const om = rawSnapshot.customOverlayMeta;
+      const tf =
+        om.transform &&
+        Number.isFinite(om.transform.zoom) &&
+        Number.isFinite(om.transform.offsetX) &&
+        Number.isFinite(om.transform.offsetY)
+          ? {
+              zoom: clampOverlayZoom(om.transform.zoom),
+              offsetX: om.transform.offsetX,
+              offsetY: om.transform.offsetY,
+            }
+          : DEFAULT_OVERLAY_TRANSFORM;
+      restoredOverlay = {
+        blob: overlayBlob,
+        fileName: om.fileName || 'overlay.png',
+        naturalWidth: Math.max(1, om.naturalWidth || 345),
+        naturalHeight: Math.max(1, om.naturalHeight || 490),
+        opacity: clampOverlayOpacity(
+          typeof om.opacity === 'number' ? om.opacity : 1
+        ),
+        tintColor: isHex6(om.tintColor) ? om.tintColor.toUpperCase() : null,
+        tintStrength: clampTintStrength(
+          typeof om.tintStrength === 'number' ? om.tintStrength : 0.78
+        ),
+        transform: tf,
+      };
+    }
+
+    return {
+      ...sanitized,
+      photo: restoredPhoto,
+      customAssets: restoredAssets,
+      customOverlay: restoredOverlay,
+      hasAnyRestoredMedia: Boolean(
+        restoredPhoto || restoredAssets.length > 0 || restoredOverlay
+      ),
+    };
+  } catch {
+    return null;
+  } finally {
+    db.close();
+  }
+}
+
+/** 清空全部本機 IndexedDB 快取（包含所有暫存圖片與工作區狀態） */
+export async function clearAllLocalCacheIdb(): Promise<void> {
+  const db = await openLocalCacheDb();
+  if (!db) return;
+  try {
+    await new Promise<void>((resolve) => {
+      try {
+        const tx = db.transaction([STORE_STATE, STORE_BLOBS], 'readwrite');
+        tx.objectStore(STORE_STATE).clear();
+        tx.objectStore(STORE_BLOBS).clear();
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => resolve();
+        tx.onabort = () => resolve();
+      } catch {
+        resolve();
+      }
+    });
+  } finally {
+    db.close();
+  }
+}

@@ -2,10 +2,12 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import {
+  AlertCircle,
   Check,
   Copy,
   Download,
   ExternalLink,
+  Link2,
   Loader2,
   Share2,
   Smartphone,
@@ -13,6 +15,7 @@ import {
 } from 'lucide-react';
 import { trackEvent } from '@/lib/analytics';
 import type { ExportBlueprintResult } from '@/lib/exportCard';
+import type { NonShareableCustomSummary } from '@/lib/recipeShare';
 import {
   buildPlatformShareUrl,
   buildSocialShareText,
@@ -34,7 +37,11 @@ interface ExportShareModalProps {
   templateId: TemplateStyleId;
   activePalette: ColorPalette;
   decorCount: number;
-  /** Milestone 5 預留：分享內文附加之採購清單短網址 */
+  /** Milestone 7：可一鍵還原同款排版的純前端配方分享網址 (?r=v1_...) */
+  recipeShareUrl: string;
+  /** Milestone 7：標示畫板是否含有無法編入網址的自定義上傳圖檔 */
+  nonShareableSummary: NonShareableCustomSummary;
+  /** Milestone 11 預留：分享內文附加之採購清單短網址 */
   affiliateLinksText?: string;
   onClose: () => void;
   onRetryRender: () => void;
@@ -49,19 +56,33 @@ export function ExportShareModal({
   templateId,
   activePalette,
   decorCount,
+  recipeShareUrl,
+  nonShareableSummary,
   affiliateLinksText,
   onClose,
   onRetryRender,
 }: ExportShareModalProps) {
+  const [includeRecipeUrl, setIncludeRecipeUrl] = useState<boolean>(true);
+  const [copiedRecipeUrl, setCopiedRecipeUrl] = useState<boolean>(false);
+
   const defaultShareText = useMemo(
     () =>
       buildSocialShareText({
         templateId,
         palette: activePalette,
         decorCount,
+        recipeUrl: recipeShareUrl,
+        includeRecipeUrl,
         affiliateLinksText,
       }),
-    [activePalette, affiliateLinksText, decorCount, templateId]
+    [
+      activePalette,
+      affiliateLinksText,
+      decorCount,
+      includeRecipeUrl,
+      recipeShareUrl,
+      templateId,
+    ]
   );
 
   const [shareText, setShareText] = useState<string>(defaultShareText);
@@ -141,6 +162,29 @@ export function ExportShareModal({
     }
   };
 
+  const handleCopyRecipeUrl = async () => {
+    try {
+      await navigator.clipboard.writeText(recipeShareUrl);
+      setCopiedRecipeUrl(true);
+      window.setTimeout(() => setCopiedRecipeUrl(false), 1800);
+      trackEvent({
+        name: 'share_recipe_link',
+        params: {
+          templateStyle: templateId,
+          decorCount,
+          source: 'share_modal',
+        },
+      });
+      setStatusMessage(
+        nonShareableSummary.hasAny
+          ? '已複製配方連結！提醒：本機上傳的自定義配件／透明片不會隨連結分享。'
+          : '已複製同款配方連結！朋友點開即可還原你的排版與配色並換上自己的小卡。'
+      );
+    } catch {
+      setStatusMessage('瀏覽器限制自動複製，請開啟「分享內文帶入配方網址」後從文字框手動複製。');
+    }
+  };
+
   const handlePlatformShare = async (platform: SocialPlatform) => {
     if (!result) return;
 
@@ -149,6 +193,7 @@ export function ExportShareModal({
       params: {
         platform,
         templateStyle: templateId,
+        includeRecipeUrl,
       },
     });
 
@@ -329,9 +374,75 @@ export function ExportShareModal({
               </button>
             </div>
 
-            <p className="text-[11px] leading-relaxed text-zinc-500">
-              已自動生成附帶風格與 60:30:10 色碼的分享短文，你也可以先加上本命名字再一鍵跳轉分享：
-            </p>
+            {/* Milestone 7：切換分享內文是否帶入專屬配方網址 ＋ 獨立複製配方連結鈕 */}
+            <div className="flex flex-col gap-2 rounded-xl border border-zinc-200/80 bg-zinc-50/70 p-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="inline-flex items-center gap-1 text-xs font-bold text-zinc-800">
+                    <Link2 className="h-3.5 w-3.5 text-rose-500" />
+                    分享內文帶入同款配方網址
+                  </p>
+                  <p className="mt-0.5 text-[10px] leading-snug text-zinc-500">
+                    {includeRecipeUrl
+                      ? '開啟：附專屬配方網址，朋友點開可直接載入同款排版'
+                      : '關閉：僅附網站首頁網址，不帶入目前卡套排版參數'}
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={includeRecipeUrl}
+                  aria-label="切換分享內文是否帶入同款配方網址"
+                  onClick={() => setIncludeRecipeUrl((prev) => !prev)}
+                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors ${
+                    includeRecipeUrl ? 'bg-rose-500' : 'bg-zinc-300'
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-4.5 w-4.5 rounded-full bg-white shadow-xs transition-transform ${
+                      includeRecipeUrl ? 'translate-x-5.5' : 'translate-x-1'
+                    }`}
+                  />
+                </button>
+              </div>
+
+              {includeRecipeUrl && (
+                <>
+                  <div className="flex items-center justify-between gap-2 border-t border-zinc-200/70 pt-2">
+                    <span className="truncate font-mono text-[10px] text-zinc-500">
+                      {recipeShareUrl}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyRecipeUrl()}
+                      className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2 py-1 text-[10px] font-semibold text-zinc-700 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700"
+                    >
+                      {copiedRecipeUrl ? (
+                        <>
+                          <Check className="h-3 w-3 text-emerald-600" />
+                          已複製連結
+                        </>
+                      ) : (
+                        <>
+                          <Link2 className="h-3 w-3" />
+                          複製配方連結
+                        </>
+                      )}
+                    </button>
+                  </div>
+
+                  {nonShareableSummary.hasAny && (
+                    <p className="flex items-start gap-1.5 rounded-lg bg-amber-50 px-2 py-1.5 text-[10px] leading-snug text-amber-800">
+                      <AlertCircle className="mt-0.5 h-3 w-3 shrink-0 text-amber-600" />
+                      <span>
+                        配方連結僅保留內建邊框與配件；本機上傳的自定義配件／透明片不會隨連結分享。
+                      </span>
+                    </p>
+                  )}
+                </>
+              )}
+            </div>
 
             <textarea
               value={shareText}
