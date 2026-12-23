@@ -15,7 +15,12 @@ export interface ColorExtractor {
   ): Promise<ExtractedSwatch[]>;
 }
 
-export type PaletteStyleId = 'idol_stage' | 'morandi_soft' | 'dark_academy';
+export type PaletteStyleId =
+  | 'idol_stage'
+  | 'morandi_soft'
+  | 'dark_academy'
+  | 'y2k_sweet_cool'
+  | 'macaron_duo';
 
 export type ColorRole = 'primary' | 'secondary' | 'accent';
 
@@ -53,6 +58,10 @@ export interface PaletteSwatch {
 
 export interface ColorPalette {
   styleId: PaletteStyleId;
+  /** 若來自 Color Hunt 策展備選庫，攜帶唯一策展 ID（用於 UI 高亮與區分引擎方案） */
+  curatedId?: string;
+  /** 若為使用者於第 6 格自訂之 60:30:10 配方，標記為 true */
+  isCustomRecipe?: boolean;
   name: string;
   tagline: string;
   inputHex: string;

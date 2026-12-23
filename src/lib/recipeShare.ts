@@ -58,12 +58,16 @@ const PALETTE_TO_CODE: Record<PaletteStyleId, string> = {
   idol_stage: 's',
   morandi_soft: 'm',
   dark_academy: 'd',
+  y2k_sweet_cool: 'y',
+  macaron_duo: 'a',
 };
 
 const CODE_TO_PALETTE: Record<string, PaletteStyleId> = {
   s: 'idol_stage',
   m: 'morandi_soft',
   d: 'dark_academy',
+  y: 'y2k_sweet_cool',
+  a: 'macaron_duo',
 };
 
 type ShareableAccessoryTypeId = Exclude<AccessoryTypeId, 'custom_image'>;

@@ -342,6 +342,8 @@ export function recolorDesignWithPalette(
   const accent = sanitizeHex(palette.swatches.accent.hex);
   const isDark = palette.styleId === 'dark_academy';
   const isMorandi = palette.styleId === 'morandi_soft';
+  const isY2k = palette.styleId === 'y2k_sweet_cool';
+  const isMacaron = palette.styleId === 'macaron_duo';
   const rolePalette = [primary, secondary, accent];
 
   const isCreamSingle =
@@ -377,7 +379,8 @@ export function recolorDesignWithPalette(
     switch (item.typeId) {
       case 'bow': {
         // 暗黑學院風：主蝴蝶結用 30% 高對比應援色跳出，副蝴蝶結用 60% 炭黑；
-        // 日系莫蘭迪風：副蝴蝶結用 10% 深一階同色系緞帶點綴；王道舞台風：主色＋配色平衡。
+        // 日系莫蘭迪／馬卡龍雙色：主副呈現柔和雙色與果醬深階收邊；
+        // 甜酷 Y2K：主副交錯呈現鮮明撞色張力；王道舞台風：主色＋配色平衡。
         const bowColor = isDark
           ? seq % 2 === 0
             ? secondary
@@ -386,15 +389,27 @@ export function recolorDesignWithPalette(
             ? seq % 2 === 0
               ? primary
               : accent
-            : seq % 2 === 0
-              ? primary
-              : secondary;
+            : isY2k
+              ? seq % 2 === 0
+                ? secondary
+                : primary
+              : isMacaron
+                ? seq % 2 === 0
+                  ? primary
+                  : secondary
+                : seq % 2 === 0
+                  ? primary
+                  : secondary;
         return { ...item, color: bowColor, accentColor: accent };
       }
       case 'pearl_corner':
-        return { ...item, color: isMorandi ? secondary : accent };
+        return { ...item, color: isMorandi || isMacaron ? secondary : accent };
       case 'cream_crown':
-        return { ...item, color: accent, accentColor: isDark ? secondary : primary };
+        return {
+          ...item,
+          color: accent,
+          accentColor: isDark || isY2k ? secondary : primary,
+        };
       case 'cream_heart':
         return { ...item, color: isDark ? secondary : primary };
       case 'cream_star':
@@ -402,18 +417,19 @@ export function recolorDesignWithPalette(
       case 'sticker_butterfly':
         return {
           ...item,
-          color: isDark
-            ? seq % 2 === 0
-              ? secondary
-              : accent
-            : seq % 2 === 0
-              ? primary
-              : secondary,
+          color:
+            isDark || isY2k
+              ? seq % 2 === 0
+                ? secondary
+                : accent
+              : seq % 2 === 0
+                ? primary
+                : secondary,
         };
       case 'sticker_sparkle':
         return { ...item, color: accent };
       case 'sticker_letter_tag':
-        return { ...item, color: isDark ? secondary : primary };
+        return { ...item, color: isDark || isY2k ? secondary : primary };
       case 'custom_image':
         // 自定義配件若使用者未開啟偏色濾鏡則保留原圖色彩，避免套 OKLCH 風格時誤蓋原圖
         return item.tintEnabled

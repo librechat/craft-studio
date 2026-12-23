@@ -58,6 +58,9 @@ export interface PersistedWorkspaceSnapshot {
   supportSeedHex: string;
   supportSeedSource: 'extracted' | 'custom';
   activePaletteStyleId: PaletteStyleId;
+  activeCuratedPaletteId?: string | null;
+  customRecipeHexes?: [string, string, string] | null;
+  isCustomRecipeActive?: boolean;
   recentCustomColors: string[];
   photoMeta: {
     hasUploadedPhoto: boolean;
@@ -73,6 +76,9 @@ export interface RestoredLocalWorkspace {
   supportSeedHex: string;
   supportSeedSource: 'extracted' | 'custom';
   activePaletteStyleId: PaletteStyleId;
+  activeCuratedPaletteId: string | null;
+  customRecipeHexes: [string, string, string] | null;
+  isCustomRecipeActive: boolean;
   recentCustomColors: string[];
   photo: {
     blob: Blob;
@@ -102,6 +108,8 @@ const VALID_PALETTES = new Set<PaletteStyleId>([
   'idol_stage',
   'morandi_soft',
   'dark_academy',
+  'y2k_sweet_cool',
+  'macaron_duo',
 ]);
 
 function isHex6(val: unknown): val is string {
@@ -229,6 +237,20 @@ export function sanitizeRestoredSnapshot(
         }
       : DEFAULT_PHOTO_TRANSFORM;
 
+  const rawCustomHexes = snap.customRecipeHexes;
+  const customRecipeHexes: [string, string, string] | null =
+    Array.isArray(rawCustomHexes) &&
+    rawCustomHexes.length === 3 &&
+    isHex6(rawCustomHexes[0]) &&
+    isHex6(rawCustomHexes[1]) &&
+    isHex6(rawCustomHexes[2])
+      ? [
+          rawCustomHexes[0].toUpperCase(),
+          rawCustomHexes[1].toUpperCase(),
+          rawCustomHexes[2].toUpperCase(),
+        ]
+      : null;
+
   return {
     design: {
       templateId,
@@ -238,6 +260,12 @@ export function sanitizeRestoredSnapshot(
     supportSeedHex,
     supportSeedSource,
     activePaletteStyleId,
+    activeCuratedPaletteId:
+      typeof snap.activeCuratedPaletteId === 'string'
+        ? snap.activeCuratedPaletteId
+        : null,
+    customRecipeHexes,
+    isCustomRecipeActive: Boolean(snap.isCustomRecipeActive && customRecipeHexes),
     recentCustomColors,
     photoTransform,
   };

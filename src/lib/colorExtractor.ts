@@ -277,14 +277,14 @@ export function extractSwatchesFromRgba(
 }
 
 /**
- * 僅針對 B8 內框當前可視範圍（含使用者平移與縮放後的 69:98 裁切區域）縮放繪製到離屏 Canvas 並取出 RGBA 像素。
- * 確保被裁切掉的邊緣區域不會干擾應援主色提取。
+ * 僅針對 B8 內框當前可視範圍（含使用者平移與縮放後的 69:98 裁切區域）縮放繪製到離屏 Canvas 並取出 RGBA 像素與寬高。
+ * 確保被裁切掉的邊緣區域不會干擾應援主色提取，且保留空間座標供前景顯著性演算法使用。
  */
-function sampleImageToRgba(
+function sampleImageToRgbaGrid(
   image: HTMLImageElement | ImageBitmap,
   maxDimension: number = SAMPLE_MAX_DIMENSION,
   photoTransform: PhotoTransform = DEFAULT_PHOTO_TRANSFORM
-): Uint8ClampedArray {
+): { data: Uint8ClampedArray; width: number; height: number } {
   const naturalWidth =
     'naturalWidth' in image ? image.naturalWidth || image.width : image.width;
   const naturalHeight =
@@ -310,7 +310,19 @@ function sampleImageToRgba(
   }
 
   ctx.drawImage(image, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, width, height);
-  return ctx.getImageData(0, 0, width, height).data;
+  return {
+    data: ctx.getImageData(0, 0, width, height).data,
+    width,
+    height,
+  };
+}
+
+function sampleImageToRgba(
+  image: HTMLImageElement | ImageBitmap,
+  maxDimension: number = SAMPLE_MAX_DIMENSION,
+  photoTransform: PhotoTransform = DEFAULT_PHOTO_TRANSFORM
+): Uint8ClampedArray {
+  return sampleImageToRgbaGrid(image, maxDimension, photoTransform).data;
 }
 
 /** Milestone 1 基礎 RGB 取色器（保留匯出以便對照與抽換） */
@@ -519,7 +531,7 @@ export function extractSwatchesFromRgbaOklab(
   }));
 }
 
-/** Milestone 3 預設取色器：以 OKLab 感知色彩空間提取應援主色（無痛替換 M1 取色介面） */
+/** Milestone 3 保留版取色器：OKLab 空間 K-Means++（保留匯出以便單元測試與對照） */
 export class OklchKMeansColorExtractor implements ColorExtractor {
   readonly name = 'oklch-kmeans-v2';
 
@@ -533,7 +545,467 @@ export class OklchKMeansColorExtractor implements ColorExtractor {
   }
 }
 
-export const defaultColorExtractor: ColorExtractor = new OklchKMeansColorExtractor();
+interface SaliencyCluster {
+  l: number;
+  a: number;
+  b: number;
+  c: number;
+  h: number | undefined;
+  pixelCount: number;
+  centerWeightSum: number;
+  borderCount: number;
+  fgScore: number;
+  atmoScore: number;
+  hex: string;
+}
+
+function oklabDistance(
+  p: { l: number; a: number; b: number },
+  q: { l: number; a: number; b: number }
+): number {
+  const dl = p.l - q.l;
+  const da = p.a - q.a;
+  const db = p.b - q.b;
+  return Math.hypot(dl, da, db);
+}
+
+function circularHueDiffDeg(h1: number | undefined, h2: number | undefined): number {
+  if (h1 === undefined || h2 === undefined) return 180;
+  const diff = Math.abs(h1 - h2) % 360;
+  return diff > 180 ? 360 - diff : diff;
+}
+
+function oklabToHueDeg(a: number, b: number, chroma: number): number | undefined {
+  if (chroma < 0.015) return undefined;
+  const deg = (Math.atan2(b, a) * 180) / Math.PI;
+  return deg < 0 ? deg + 360 : deg;
+}
+
+/** 評估常見人像膚色區間降權係數（非完全封殺，讓服裝／飾品／應援色優先浮現） */
+function computeSkinToneFactor(
+  l: number,
+  c: number,
+  h: number | undefined
+): number {
+  if (h === undefined) return 1;
+  // 核心暖膚色區間（偏粉嫩／自然亞洲人像特寫）
+  if (h >= 34 && h <= 65 && l >= 0.58 && l <= 0.88 && c >= 0.028 && c <= 0.105) {
+    return 0.28;
+  }
+  // 邊緣光影膚色區間（偏冷粉／偏暖暗影）
+  if (h >= 24 && h <= 74 && l >= 0.48 && l <= 0.92 && c >= 0.02 && c <= 0.125) {
+    return 0.56;
+  }
+  return 1;
+}
+
+function isDistinctFromChosen(
+  cand: SaliencyCluster,
+  chosen: SaliencyCluster[],
+  minLabDist: number,
+  minHueDeg: number
+): boolean {
+  for (const prev of chosen) {
+    if (oklabDistance(cand, prev) < minLabDist) {
+      return false;
+    }
+    // 兩者皆為有彩色時，避免挑出同色相只差一點明度的相近色（除非明度拉開極大如深藍＋天空藍）
+    if (cand.c >= 0.035 && prev.c >= 0.035) {
+      const hDiff = circularHueDiffDeg(cand.h, prev.h);
+      const lDiff = Math.abs(cand.l - prev.l);
+      if (hDiff < minHueDeg && lDiff < 0.28) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+/**
+ * Milestone 8 升級版純函式：前景顯著性＋邊緣背景跳脫評分取色（saliency-fg-oklab-v3）。
+ * 結合：
+ * 1) 過量化緊緻 OKLab 分群（避免大背景吞併小面積鮮明應援色）
+ * 2) 上／左／右三邊背景指紋扣除（與背景色反差愈大、愈位於畫面中央的前景亮色愈高分）
+ * 3) 人像膚色與極端純白／純黑適度降權
+ * 4) 3 格角色分工（焦點主色／前景跳色／氛圍底色）＋ 漸進色差與色相角去重（防 3 色過近）
+ */
+export function extractSwatchesFromRgbaSaliency(
+  pixels: Uint8ClampedArray,
+  width: number,
+  height: number,
+  count: number = DEFAULT_SWATCH_COUNT
+): ExtractedSwatch[] {
+  const targetCount = Math.max(1, Math.min(6, Math.floor(count)));
+  const safeW = Math.max(1, Math.floor(width));
+  const safeH = Math.max(1, Math.floor(height));
+
+  if (pixels.length < safeW * safeH * 4) {
+    return extractSwatchesFromRgbaOklab(pixels, targetCount);
+  }
+
+  // Step 1：掃描像素，同時建立「上／左／右三邊背景指紋」與「中心高斯顯著性加權之 5-bit 細色桶」
+  const borderMarginX = Math.max(1, Math.round(safeW * 0.12));
+  const borderMarginTop = Math.max(1, Math.round(safeH * 0.12));
+  const borderMaxY = Math.round(safeH * 0.85); // 避開常見偶像肩膀／服裝延伸之底部邊緣
+
+  const borderBuckets = new Map<
+    number,
+    { rSum: number; gSum: number; bSum: number; count: number }
+  >();
+  const fineBuckets = new Map<
+    number,
+    {
+      rSum: number;
+      gSum: number;
+      bSum: number;
+      pixelCount: number;
+      centerWeightSum: number;
+      borderCount: number;
+    }
+  >();
+
+  let totalOpaque = 0;
+  let totalBorderPixels = 0;
+
+  for (let y = 0; y < safeH; y++) {
+    const ny = (y + 0.5) / safeH;
+    const dy = (ny - 0.48) / 0.39;
+
+    for (let x = 0; x < safeW; x++) {
+      const idx = (y * safeW + x) * 4;
+      if (pixels[idx + 3] < 128) continue;
+
+      const r = pixels[idx];
+      const g = pixels[idx + 1];
+      const b = pixels[idx + 2];
+      totalOpaque += 1;
+
+      const nx = (x + 0.5) / safeW;
+      const dx = (nx - 0.5) / 0.37;
+      // 畫面中央主角區（約 65% 安全區）獲得較高顯著性權重，四周邊緣較低
+      const centerWeight = 0.4 + 0.9 * Math.exp(-0.5 * (dx * dx + dy * dy));
+
+      const isBgBorder =
+        y < borderMarginTop ||
+        (y < borderMaxY && (x < borderMarginX || x >= safeW - borderMarginX));
+
+      if (isBgBorder) {
+        totalBorderPixels += 1;
+        const bKey = ((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4);
+        const be = borderBuckets.get(bKey);
+        if (be) {
+          be.rSum += r;
+          be.gSum += g;
+          be.bSum += b;
+          be.count += 1;
+        } else {
+          borderBuckets.set(bKey, { rSum: r, gSum: g, bSum: b, count: 1 });
+        }
+      }
+
+      const key = ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3);
+      const fe = fineBuckets.get(key);
+      if (fe) {
+        fe.rSum += r;
+        fe.gSum += g;
+        fe.bSum += b;
+        fe.pixelCount += 1;
+        fe.centerWeightSum += centerWeight;
+        if (isBgBorder) fe.borderCount += 1;
+      } else {
+        fineBuckets.set(key, {
+          rSum: r,
+          gSum: g,
+          bSum: b,
+          pixelCount: 1,
+          centerWeightSum: centerWeight,
+          borderCount: isBgBorder ? 1 : 0,
+        });
+      }
+    }
+  }
+
+  if (totalOpaque === 0 || fineBuckets.size === 0) {
+    return extractSwatchesFromRgba(pixels, targetCount);
+  }
+
+  // Step 2：整理最多 2 個主導背景指紋色（各自需佔邊緣像素至少 14%）
+  const bgAnchors: Array<{ l: number; a: number; b: number }> = [];
+  if (totalBorderPixels > 0) {
+    const sortedBorders = Array.from(borderBuckets.values()).sort(
+      (u, v) => v.count - u.count
+    );
+    for (const bb of sortedBorders) {
+      if (bgAnchors.length >= 2) break;
+      if (bb.count / totalBorderPixels < 0.14 && bgAnchors.length > 0) break;
+      const lab = toOklab({
+        mode: 'rgb',
+        r: bb.rSum / bb.count / 255,
+        g: bb.gSum / bb.count / 255,
+        b: bb.bSum / bb.count / 255,
+      });
+      const candidate = { l: lab?.l ?? 0.5, a: lab?.a ?? 0, b: lab?.b ?? 0 };
+      if (bgAnchors.every((a) => oklabDistance(a, candidate) >= 0.08)) {
+        bgAnchors.push(candidate);
+      }
+    }
+  }
+
+  // Step 3：過量化緊緻合併（保留小面積跳色為獨立色群，同時平滑合併漸層背景牆）
+  const minNoisePixels =
+    fineBuckets.size > 12 ? Math.max(2, Math.floor(totalOpaque * 0.0012)) : 1;
+
+  const rawBuckets = Array.from(fineBuckets.values())
+    .filter((b) => b.pixelCount >= minNoisePixels)
+    .map((b) => {
+      const r = b.rSum / b.pixelCount / 255;
+      const g = b.gSum / b.pixelCount / 255;
+      const bl = b.bSum / b.pixelCount / 255;
+      const lab = toOklab({ mode: 'rgb', r, g, b: bl });
+      const l = lab?.l ?? 0.5;
+      const a = lab?.a ?? 0;
+      const bCh = lab?.b ?? 0;
+      const c = Math.hypot(a, bCh);
+      return {
+        l,
+        a,
+        b: bCh,
+        c,
+        pixelCount: b.pixelCount,
+        centerWeightSum: b.centerWeightSum,
+        borderCount: b.borderCount,
+      };
+    });
+
+  // 優先讓高彩且具足夠像素的細色作為群核心，防止鄰近低彩背景把它吸走
+  rawBuckets.sort(
+    (u, v) => v.pixelCount * (1 + v.c * 6) - u.pixelCount * (1 + u.c * 6)
+  );
+
+  const MERGE_RADIUS_OKLAB = 0.052;
+  const merged: Array<{
+    lSum: number;
+    aSum: number;
+    bSum: number;
+    l: number;
+    a: number;
+    b: number;
+    pixelCount: number;
+    centerWeightSum: number;
+    borderCount: number;
+  }> = [];
+
+  for (const rb of rawBuckets) {
+    let targetCluster: (typeof merged)[number] | null = null;
+    let bestDist = MERGE_RADIUS_OKLAB;
+
+    for (const cl of merged) {
+      const d = oklabDistance(rb, cl);
+      if (d < bestDist) {
+        bestDist = d;
+        targetCluster = cl;
+      }
+    }
+
+    if (targetCluster) {
+      targetCluster.lSum += rb.l * rb.pixelCount;
+      targetCluster.aSum += rb.a * rb.pixelCount;
+      targetCluster.bSum += rb.b * rb.pixelCount;
+      targetCluster.pixelCount += rb.pixelCount;
+      targetCluster.centerWeightSum += rb.centerWeightSum;
+      targetCluster.borderCount += rb.borderCount;
+      targetCluster.l = targetCluster.lSum / targetCluster.pixelCount;
+      targetCluster.a = targetCluster.aSum / targetCluster.pixelCount;
+      targetCluster.b = targetCluster.bSum / targetCluster.pixelCount;
+    } else if (merged.length < 64) {
+      merged.push({
+        lSum: rb.l * rb.pixelCount,
+        aSum: rb.a * rb.pixelCount,
+        bSum: rb.b * rb.pixelCount,
+        l: rb.l,
+        a: rb.a,
+        b: rb.b,
+        pixelCount: rb.pixelCount,
+        centerWeightSum: rb.centerWeightSum,
+        borderCount: rb.borderCount,
+      });
+    }
+  }
+
+  // Step 4：計算每群的「前景跳色分數 (fgScore)」與「畫面氛圍底色分數 (atmoScore)」
+  const clusters: SaliencyCluster[] = merged.map((cl) => {
+    const c = Math.hypot(cl.a, cl.b);
+    const h = oklabToHueDeg(cl.a, cl.b, c);
+    const areaRatio = cl.pixelCount / totalOpaque;
+    const avgCenter = cl.centerWeightSum / Math.max(1, cl.pixelCount);
+    const borderFraction = cl.borderCount / Math.max(1, cl.pixelCount);
+
+    let minBgDist = 0.24;
+    if (bgAnchors.length > 0) {
+      minBgDist = Number.POSITIVE_INFINITY;
+      for (const bg of bgAnchors) {
+        const d = oklabDistance(cl, bg);
+        if (d < minBgDist) minBgDist = d;
+      }
+    }
+
+    // 與邊緣背景愈跳脫（minBgDist 愈大）分數倍增；與背景幾乎相同則大幅壓低
+    const bgJumpFactor = 0.22 + 1.7 * Math.min(1, minBgDist / 0.22);
+    const skinFactor = computeSkinToneFactor(cl.l, c, h);
+    const isExtremeNeutral = c < 0.024 && (cl.l > 0.9 || cl.l < 0.12);
+    const neutralFactor = isExtremeNeutral ? 0.2 : c < 0.03 ? 0.38 : 1;
+
+    // 彩度高次加權 + 面積次線性縮放（使佔比 4%~8% 的鮮明前景應援色能勝過 60% 灰白牆）
+    const chromaBoost = 0.16 + Math.pow(Math.min(c / 0.14, 1.45), 1.35) * 2.6;
+    const areaFactor = Math.pow(Math.max(areaRatio, 0.002), 0.42);
+
+    const fgScore =
+      areaFactor *
+      chromaBoost *
+      bgJumpFactor *
+      avgCenter *
+      (1 - 0.52 * borderFraction) *
+      skinFactor *
+      neutralFactor;
+
+    const atmoScore =
+      Math.pow(Math.max(areaRatio, 0.002), 0.72) *
+      (0.62 + Math.min(c * 3.0, 0.9)) *
+      (isExtremeNeutral ? 0.52 : 1) *
+      (skinFactor < 0.5 ? 0.58 : 1);
+
+    const safe = clampChroma(
+      { mode: 'oklab', l: cl.l, a: cl.a, b: cl.b },
+      'oklch',
+      'rgb'
+    );
+    const hex = (formatHex(clampRgb(safe)) ?? '#808080').toUpperCase();
+
+    return {
+      l: cl.l,
+      a: cl.a,
+      b: cl.b,
+      c,
+      h,
+      pixelCount: cl.pixelCount,
+      centerWeightSum: cl.centerWeightSum,
+      borderCount: cl.borderCount,
+      fgScore,
+      atmoScore,
+      hex,
+    };
+  });
+
+  // Step 5：角色分工選色 ＋ Material You 式漸進色差／色相角去重
+  const byFg = [...clusters].sort((u, v) => v.fgScore - u.fgScore);
+  const byAtmo = [...clusters].sort((u, v) => v.atmoScore - u.atmoScore);
+
+  const chosen: SaliencyCluster[] = [];
+  const chosenRoles: string[] = [];
+
+  const distinctLadder: ReadonlyArray<readonly [number, number]> = [
+    [0.18, 52],
+    [0.145, 38],
+    [0.115, 26],
+    [0.08, 16],
+    [0.045, 8],
+  ];
+
+  const pickNextDistinct = (
+    pool: SaliencyCluster[],
+    roleLabel: string
+  ): boolean => {
+    for (const [minLab, minHue] of distinctLadder) {
+      const found = pool.find(
+        (cand) =>
+          !chosen.some((prev) => prev.hex === cand.hex) &&
+          isDistinctFromChosen(cand, chosen, minLab, minHue)
+      );
+      if (found) {
+        chosen.push(found);
+        chosenRoles.push(roleLabel);
+        return true;
+      }
+    }
+    return false;
+  };
+
+  // 第 1 格：前景焦點應援主色（最跳脫、最具辨識度）
+  if (byFg.length > 0) {
+    chosen.push(byFg[0]);
+    chosenRoles.push('焦點主色');
+  }
+
+  // 第 2 格：互異前景次跳色（強制與第 1 格拉開色相／ΔE 距離）
+  if (targetCount >= 2) {
+    pickNextDistinct(byFg, '前景跳色');
+  }
+
+  // 第 3 格：畫面氛圍底色／深淺平衡色（保留大面積氛圍調性供融合系配色使用）
+  if (targetCount >= 3) {
+    if (!pickNextDistinct(byAtmo, '氛圍底色')) {
+      pickNextDistinct(byFg, '點綴副色');
+    }
+  }
+
+  // 若需求超過 3 格，繼續從前景池補齊互異色
+  while (chosen.length < targetCount) {
+    if (!pickNextDistinct(byFg, `延伸色 ${chosen.length + 1}`)) break;
+  }
+
+  // 組裝結果（若原圖為純單色不足 targetCount，平滑補足微妙明暗變奏）
+  const entries = chosen.map((cl, idx) => ({
+    hex: cl.hex,
+    weight: Math.max(0.02, cl.pixelCount / totalOpaque),
+    label: chosenRoles[idx] ?? `主色 ${idx + 1}`,
+  }));
+
+  while (entries.length < targetCount && entries.length > 0) {
+    const baseRgb = hexToRgb(entries[0].hex)!;
+    const step = entries.length === 1 ? 42 : -42;
+    const derivedHex = rgbToHex(baseRgb.r + step, baseRgb.g + step, baseRgb.b + step);
+    const altHex = rgbToHex(
+      baseRgb.r - step * 1.4,
+      baseRgb.g - step * 1.4,
+      baseRgb.b - step * 1.4
+    );
+    const nextHex = entries.some((e) => e.hex === derivedHex) ? altHex : derivedHex;
+    entries.push({
+      hex: nextHex,
+      weight: 0.05,
+      label: entries.length === 1 ? '淺階延伸' : '深階延伸',
+    });
+  }
+
+  const weightSum = entries.reduce((sum, e) => sum + e.weight, 0) || 1;
+  return entries.slice(0, targetCount).map((entry, idx) => ({
+    id: `swatch-${idx + 1}`,
+    hex: entry.hex,
+    weight: Number((entry.weight / weightSum).toFixed(4)),
+    label: entry.label,
+  }));
+}
+
+/** Milestone 8 預設取色器：前景顯著性＋三邊背景扣除＋色相差去重（解決大背景吞併前景應援色問題） */
+export class SaliencyForegroundColorExtractor implements ColorExtractor {
+  readonly name = 'saliency-fg-oklab-v3';
+
+  async extract(
+    image: HTMLImageElement | ImageBitmap,
+    count: number = DEFAULT_SWATCH_COUNT,
+    photoTransform: PhotoTransform = DEFAULT_PHOTO_TRANSFORM
+  ): Promise<ExtractedSwatch[]> {
+    const { data, width, height } = sampleImageToRgbaGrid(
+      image,
+      SAMPLE_MAX_DIMENSION,
+      photoTransform
+    );
+    return extractSwatchesFromRgbaSaliency(data, width, height, count);
+  }
+}
+
+export const defaultColorExtractor: ColorExtractor =
+  new SaliencyForegroundColorExtractor();
 
 /** 從本機 ObjectURL 或靜態路徑載入圖片並透過指定取色模組提取色票 */
 export async function extractSwatchesFromUrl(

@@ -14,6 +14,7 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
+import { getCuratedPaletteById } from '@/data/curatedPalettes';
 import {
   addAccessoryInstance,
   addCustomAccessoryInstance,
@@ -32,7 +33,10 @@ import {
   DEFAULT_OVERLAY_TRANSFORM,
   DEFAULT_PHOTO_TRANSFORM,
 } from '@/lib/b8Geometry';
-import { generateSupportPaletteList } from '@/lib/colorEngine';
+import {
+  buildColorPaletteFromHexes,
+  generateSupportPaletteList,
+} from '@/lib/colorEngine';
 import { defaultColorExtractor, extractSwatchesFromUrl } from '@/lib/colorExtractor';
 import {
   renderBlueprintPng,
@@ -131,13 +135,21 @@ export function StudioWorkspace({
   const [colorPanelTab, setColorPanelTab] =
     useState<ColorPanelTab>('global_recipe');
 
-  // OKLCH 應援配色基準色與風格狀態
+  // OKLCH 應援配色基準色、5 套風格、自訂配方與 Color Hunt 策展備選狀態
   const [supportSeedHex, setSupportSeedHex] = useState<string>('#E87996');
   const [supportSeedSource, setSupportSeedSource] = useState<
     'extracted' | 'custom'
   >('extracted');
   const [activePaletteStyleId, setActivePaletteStyleId] =
     useState<PaletteStyleId>('idol_stage');
+  const [activeCuratedPaletteId, setActiveCuratedPaletteId] = useState<
+    string | null
+  >(null);
+  const [customRecipeHexes, setCustomRecipeHexes] = useState<
+    [string, string, string] | null
+  >(null);
+  const [isCustomRecipeActive, setIsCustomRecipeActive] =
+    useState<boolean>(false);
 
   const [isExtracting, setIsExtracting] = useState<boolean>(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -190,15 +202,37 @@ export function StudioWorkspace({
     message: string;
   } | null>(null);
 
-  // 即時由 OKLCH 引擎計算 3 套 60:30:10 應援配色方案
+  // 即時由 OKLCH 引擎計算 5 套 60:30:10 應援配色方案；支援「自訂配方」與「Color Hunt 靈感庫」覆蓋
   const palettes = useMemo(
     () => generateSupportPaletteList(supportSeedHex),
     [supportSeedHex]
   );
-  const activePalette = useMemo(
-    () => palettes.find((p) => p.styleId === activePaletteStyleId) ?? palettes[0],
-    [activePaletteStyleId, palettes]
-  );
+  const activePalette = useMemo(() => {
+    if (isCustomRecipeActive && customRecipeHexes) {
+      return buildColorPaletteFromHexes({
+        isCustomRecipe: true,
+        styleId: activePaletteStyleId,
+        name: '自訂應援配方',
+        tagline: '由你自由調配的 60:30:10 專屬配方',
+        primaryHex: customRecipeHexes[0],
+        secondaryHex: customRecipeHexes[1],
+        accentHex: customRecipeHexes[2],
+        inputHex: customRecipeHexes[0],
+      });
+    }
+    if (activeCuratedPaletteId) {
+      const curated = getCuratedPaletteById(activeCuratedPaletteId, supportSeedHex);
+      if (curated) return curated;
+    }
+    return palettes.find((p) => p.styleId === activePaletteStyleId) ?? palettes[0];
+  }, [
+    activeCuratedPaletteId,
+    activePaletteStyleId,
+    customRecipeHexes,
+    isCustomRecipeActive,
+    palettes,
+    supportSeedHex,
+  ]);
 
   const objectUrlRef = useRef<string | null>(null);
   const pendingAppliedCustomHexRef = useRef<string | null>(null);
@@ -321,6 +355,9 @@ export function StudioWorkspace({
         setSupportSeedHex(restored.supportSeedHex);
         setSupportSeedSource(restored.supportSeedSource);
         setActivePaletteStyleId(restored.activePaletteStyleId);
+        setActiveCuratedPaletteId(restored.activeCuratedPaletteId);
+        setCustomRecipeHexes(restored.customRecipeHexes);
+        setIsCustomRecipeActive(restored.isCustomRecipeActive);
         if (restored.recentCustomColors.length > 0) {
           setRecentCustomColors(restored.recentCustomColors);
         }
@@ -380,6 +417,9 @@ export function StudioWorkspace({
         supportSeedHex,
         supportSeedSource,
         activePaletteStyleId,
+        activeCuratedPaletteId,
+        customRecipeHexes,
+        isCustomRecipeActive,
         recentCustomColors,
         photoMeta: {
           hasUploadedPhoto: cardSource.source === 'file',
@@ -408,12 +448,15 @@ export function StudioWorkspace({
     }, 260);
     return () => window.clearTimeout(timer);
   }, [
+    activeCuratedPaletteId,
     activePaletteStyleId,
     cardSource.fileName,
     cardSource.source,
     customAssets,
     customOverlay,
+    customRecipeHexes,
     design,
+    isCustomRecipeActive,
     isRecipeHydrated,
     photoTransform,
     recentCustomColors,
@@ -755,6 +798,8 @@ export function StudioWorkspace({
     source: 'extracted' | 'custom'
   ) => {
     const upper = hex.toUpperCase();
+    setIsCustomRecipeActive(false);
+    setActiveCuratedPaletteId(null);
     setSupportSeedHex(upper);
     setSupportSeedSource(source);
     const nextPalettes = generateSupportPaletteList(upper);
@@ -774,6 +819,74 @@ export function StudioWorkspace({
 
   const handleSelectPaletteStyle = (palette: ColorPalette) => {
     flushPendingCustomColor();
+    setIsCustomRecipeActive(false);
+    setActiveCuratedPaletteId(null);
+    setActivePaletteStyleId(palette.styleId);
+    setDesign((prev) => recolorDesignWithPalette(prev, palette));
+    trackEvent({
+      name: 'select_style',
+      params: {
+        paletteStyle: palette.styleId,
+        templateStyle: design.templateId,
+        primaryHex: palette.swatches.primary.hex,
+      },
+    });
+  };
+
+  /** 切換至第 6 格「自訂配方」：若尚未建立自訂 3 色，先從當前套用配方複製為起點，方便微調 */
+  const handleActivateCustomRecipe = () => {
+    flushPendingCustomColor();
+    const nextHexes: [string, string, string] = customRecipeHexes ?? [
+      activePalette.swatches.primary.hex,
+      activePalette.swatches.secondary.hex,
+      activePalette.swatches.accent.hex,
+    ];
+    setCustomRecipeHexes(nextHexes);
+    setActiveCuratedPaletteId(null);
+    setIsCustomRecipeActive(true);
+    const customPalette = buildColorPaletteFromHexes({
+      isCustomRecipe: true,
+      styleId: activePaletteStyleId,
+      name: '自訂應援配方',
+      tagline: '由你自由調配的 60:30:10 專屬配方',
+      primaryHex: nextHexes[0],
+      secondaryHex: nextHexes[1],
+      accentHex: nextHexes[2],
+      inputHex: nextHexes[0],
+    });
+    setDesign((prev) => recolorDesignWithPalette(prev, customPalette));
+  };
+
+  /** 修改自訂配方的 60% / 30% / 10% 其中一格並即時重繪整卡 */
+  const handleChangeCustomRecipeColor = (roleIndex: 0 | 1 | 2, hex: string) => {
+    const upper = hex.toUpperCase();
+    const baseHexes: [string, string, string] = customRecipeHexes ?? [
+      activePalette.swatches.primary.hex,
+      activePalette.swatches.secondary.hex,
+      activePalette.swatches.accent.hex,
+    ];
+    const nextHexes: [string, string, string] = [...baseHexes];
+    nextHexes[roleIndex] = upper;
+    setCustomRecipeHexes(nextHexes);
+    setActiveCuratedPaletteId(null);
+    setIsCustomRecipeActive(true);
+    const customPalette = buildColorPaletteFromHexes({
+      isCustomRecipe: true,
+      styleId: activePaletteStyleId,
+      name: '自訂應援配方',
+      tagline: '由你自由調配的 60:30:10 專屬配方',
+      primaryHex: nextHexes[0],
+      secondaryHex: nextHexes[1],
+      accentHex: nextHexes[2],
+      inputHex: nextHexes[0],
+    });
+    setDesign((prev) => recolorDesignWithPalette(prev, customPalette));
+  };
+
+  const handleSelectCuratedPalette = (palette: ColorPalette) => {
+    flushPendingCustomColor();
+    setIsCustomRecipeActive(false);
+    setActiveCuratedPaletteId(palette.curatedId ?? null);
     setActivePaletteStyleId(palette.styleId);
     setDesign((prev) => recolorDesignWithPalette(prev, palette));
     trackEvent({
@@ -856,6 +969,8 @@ export function StudioWorkspace({
       setIsPhotoCropDirty(false);
       if (extracted.length > 0) {
         const nextSeed = extracted[0].hex;
+        setIsCustomRecipeActive(false);
+        setActiveCuratedPaletteId(null);
         setSupportSeedHex(nextSeed);
         setSupportSeedSource('extracted');
         const freshPalettes = generateSupportPaletteList(nextSeed);
@@ -1406,6 +1521,9 @@ export function StudioWorkspace({
 
     const freshSeed = '#E87996';
     const freshPalettes = generateSupportPaletteList(freshSeed);
+    setIsCustomRecipeActive(false);
+    setCustomRecipeHexes(null);
+    setActiveCuratedPaletteId(null);
     setSupportSeedHex(freshSeed);
     setSupportSeedSource('extracted');
     setActivePaletteStyleId('idol_stage');
@@ -1592,7 +1710,11 @@ export function StudioWorkspace({
             isExtracting={isExtracting}
             isPhotoCropDirty={isPhotoCropDirty}
             palettes={palettes}
+            activePalette={activePalette}
             activeStyleId={activePaletteStyleId}
+            activeCuratedPaletteId={activeCuratedPaletteId}
+            isCustomRecipeActive={isCustomRecipeActive}
+            customRecipeHexes={customRecipeHexes}
             supportSeedHex={supportSeedHex}
             supportSeedSource={supportSeedSource}
             onTabChange={handleColorPanelTabChange}
@@ -1600,6 +1722,9 @@ export function StudioWorkspace({
             onSelectExtractedSeed={handleSelectExtractedSeed}
             onChangeCustomSeed={handleChangeCustomSeed}
             onSelectPaletteStyle={handleSelectPaletteStyle}
+            onActivateCustomRecipe={handleActivateCustomRecipe}
+            onChangeCustomRecipeColor={handleChangeCustomRecipeColor}
+            onSelectCuratedPalette={handleSelectCuratedPalette}
             activeTemplateId={design.templateId}
             borderSegments={design.borderSegments}
             selectedTarget={effectiveTarget}

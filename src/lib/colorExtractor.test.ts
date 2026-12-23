@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { getCiede2000Distance } from '@/lib/colorEngine';
 import {
   extractSwatchesFromRgba,
   extractSwatchesFromRgbaOklab,
+  extractSwatchesFromRgbaSaliency,
   getContrastingTextHex,
   hexToRgb,
   rgbToHex,
@@ -97,5 +99,71 @@ describe('colorExtractor (M1 decoupled module)', () => {
     expect(hexToRgb('invalid')).toBeNull();
     expect(getContrastingTextHex('#FFFFFF')).toBe('#18181B');
     expect(getContrastingTextHex('#121212')).toBe('#FAFAFA');
+  });
+
+  it('surfaces small contrasting foreground accents instead of 3 near-identical background shades (M8 saliency v3)', () => {
+    // 建立 60x84 模擬偶像特寫小卡：
+    // - 約 70% 為兩階漸層米白棚拍牆背景（覆蓋上左右邊緣）
+    // - 中央偏上為 18% 人像膚色（應適度降權）
+    // - 中央前景僅有約 5% 鮮紅蝴蝶結 (#DC2655) 與 5% 皇家藍衣領 (#2563EB)
+    const width = 60;
+    const height = 84;
+    const pixels = new Uint8ClampedArray(width * height * 4);
+
+    const setPixel = (x: number, y: number, r: number, g: number, b: number) => {
+      const idx = (y * width + x) * 4;
+      pixels[idx] = r;
+      pixels[idx + 1] = g;
+      pixels[idx + 2] = b;
+      pixels[idx + 3] = 255;
+    };
+
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        // 漸層棚拍米白背景牆（兩階極相近底色）
+        if (y < height / 2) {
+          setPixel(x, y, 242, 235, 227);
+        } else {
+          setPixel(x, y, 228, 218, 207);
+        }
+
+        // 中央人像膚色區塊
+        if (x >= 18 && x < 42 && y >= 18 && y < 52) {
+          setPixel(x, y, 232, 192, 166);
+        }
+
+        // 前景小面積跳色 1：鮮紅應援蝴蝶結（約 4.8% 面積）
+        if (x >= 22 && x < 38 && y >= 50 && y < 65) {
+          setPixel(x, y, 220, 38, 85);
+        }
+
+        // 前景小面積跳色 2：皇家藍舞台衣領（約 5.2% 面積）
+        if (x >= 19 && x < 41 && y >= 65 && y < 77) {
+          setPixel(x, y, 37, 99, 235);
+        }
+      }
+    }
+
+    const swatches = extractSwatchesFromRgbaSaliency(pixels, width, height, 3);
+    expect(swatches).toHaveLength(3);
+    expect(swatches[0].label).toBe('焦點主色');
+    expect(swatches[1].label).toBe('前景跳色');
+    expect(swatches[2].label).toBe('氛圍底色');
+
+    // 前兩個色票必須成功抓出小面積鮮紅與皇家藍（距離原始色 < ΔE 12），而不是被大背景米白或膚色吞掉
+    const topTwoHexes = [swatches[0].hex, swatches[1].hex];
+    const hasRedAccent = topTwoHexes.some(
+      (hex) => getCiede2000Distance(hex, '#DC2655') < 12
+    );
+    const hasBlueAccent = topTwoHexes.some(
+      (hex) => getCiede2000Distance(hex, '#2563EB') < 12
+    );
+    expect(hasRedAccent).toBe(true);
+    expect(hasBlueAccent).toBe(true);
+
+    // 三個色票彼此皆具備清楚色差，不會三個太相近
+    expect(getCiede2000Distance(swatches[0].hex, swatches[1].hex)).toBeGreaterThan(25);
+    expect(getCiede2000Distance(swatches[0].hex, swatches[2].hex)).toBeGreaterThan(20);
+    expect(getCiede2000Distance(swatches[1].hex, swatches[2].hex)).toBeGreaterThan(20);
   });
 });

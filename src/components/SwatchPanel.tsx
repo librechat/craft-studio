@@ -1,19 +1,35 @@
 'use client';
 
-import { useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react';
+import {
+  useMemo,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type KeyboardEvent,
+} from 'react';
 import {
   Check,
+  ChevronDown,
+  ChevronUp,
   Copy,
   History,
   Lock,
   MousePointerClick,
   Paintbrush,
+  Palette,
   Pipette,
   RefreshCw,
   RotateCcw,
   Sparkles,
   Tag,
 } from 'lucide-react';
+import {
+  CURATED_MOOD_LABELS,
+  getBestMatchMoodSet,
+  getRankedCuratedPalettes,
+  pickDefaultCuratedMood,
+  type CuratedPaletteMood,
+} from '@/data/curatedPalettes';
 import { TEMPLATE_DEFINITIONS } from '@/data/templates';
 import { getContrastingTextHex, hexToRgb } from '@/lib/colorExtractor';
 import { clampTintStrength } from '@/lib/imageTint';
@@ -43,7 +59,19 @@ const SHORT_STYLE_NAMES: Record<PaletteStyleId, string> = {
   idol_stage: '王道舞台',
   morandi_soft: '日系莫蘭迪',
   dark_academy: '暗黑學院',
+  y2k_sweet_cool: '甜酷 Y2K',
+  macaron_duo: '馬卡龍雙色',
 };
+
+function shortRoleTag(label: string | undefined, pct: number): string {
+  if (!label) return `${pct}%`;
+  if (label.includes('焦點')) return '焦點';
+  if (label.includes('跳色')) return '跳色';
+  if (label.includes('氛圍')) return '氛圍';
+  if (label.includes('淺階')) return '淺階';
+  if (label.includes('深階')) return '深階';
+  return `${pct}%`;
+}
 
 interface SwatchPanelProps {
   activeTab: ColorPanelTab;
@@ -51,9 +79,13 @@ interface SwatchPanelProps {
   extractorName: string;
   isExtracting: boolean;
   isPhotoCropDirty: boolean;
-  // --- Tab 1：整卡應援配方（全域 OKLCH） ---
+  // --- Tab 1：整卡應援配方（全域 OKLCH 5 風格 ＋ 第 6 格自訂配方 ＋ Color Hunt 策展備選） ---
   palettes: ColorPalette[];
+  activePalette: ColorPalette;
   activeStyleId: PaletteStyleId;
+  activeCuratedPaletteId: string | null;
+  isCustomRecipeActive: boolean;
+  customRecipeHexes: [string, string, string] | null;
   supportSeedHex: string;
   supportSeedSource: 'extracted' | 'custom';
   onTabChange: (tab: ColorPanelTab) => void;
@@ -61,6 +93,9 @@ interface SwatchPanelProps {
   onSelectExtractedSeed: (swatch: ExtractedSwatch) => void;
   onChangeCustomSeed: (hex: string) => void;
   onSelectPaletteStyle: (palette: ColorPalette) => void;
+  onActivateCustomRecipe: () => void;
+  onChangeCustomRecipeColor: (roleIndex: 0 | 1 | 2, hex: string) => void;
+  onSelectCuratedPalette: (palette: ColorPalette) => void;
   // --- Tab 2：單件換色（局部上色，色塊不做高亮） ---
   activeTemplateId: TemplateStyleId;
   borderSegments: BorderSegmentState[];
@@ -91,7 +126,11 @@ export function SwatchPanel({
   isExtracting,
   isPhotoCropDirty,
   palettes,
+  activePalette,
   activeStyleId,
+  activeCuratedPaletteId,
+  isCustomRecipeActive,
+  customRecipeHexes,
   supportSeedHex,
   supportSeedSource,
   onTabChange,
@@ -99,6 +138,9 @@ export function SwatchPanel({
   onSelectExtractedSeed,
   onChangeCustomSeed,
   onSelectPaletteStyle,
+  onActivateCustomRecipe,
+  onChangeCustomRecipeColor,
+  onSelectCuratedPalette,
   activeTemplateId,
   borderSegments,
   selectedTarget,
@@ -117,6 +159,49 @@ export function SwatchPanel({
 }: SwatchPanelProps) {
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [showCustomSeedEditor, setShowCustomSeedEditor] = useState<boolean>(false);
+  const [showCuratedDrawer, setShowCuratedDrawer] = useState<boolean>(false);
+  const [curatedMood, setCuratedMood] = useState<CuratedPaletteMood>('sweet');
+
+  // 自訂配方 3 格 Hex 輸入草稿（與 activePalette 同步）
+  const activeHexTuple: [string, string, string] = [
+    activePalette.swatches.primary.hex,
+    activePalette.swatches.secondary.hex,
+    activePalette.swatches.accent.hex,
+  ];
+  const activeTupleKey = activeHexTuple.join('|');
+  const [customRecipeDrafts, setCustomRecipeDrafts] =
+    useState<[string, string, string]>(activeHexTuple);
+  const [prevTupleKey, setPrevTupleKey] = useState<string>(activeTupleKey);
+  if (activeTupleKey !== prevTupleKey) {
+    setPrevTupleKey(activeTupleKey);
+    setCustomRecipeDrafts(activeHexTuple);
+  }
+
+  const bestMatchMoods = useMemo(
+    () =>
+      showCuratedDrawer
+        ? getBestMatchMoodSet(supportSeedHex)
+        : new Set<CuratedPaletteMood>(),
+    [showCuratedDrawer, supportSeedHex]
+  );
+
+  const rankedCurated = useMemo(
+    () =>
+      showCuratedDrawer
+        ? getRankedCuratedPalettes(supportSeedHex, curatedMood)
+        : [],
+    [curatedMood, showCuratedDrawer, supportSeedHex]
+  );
+
+  const handleToggleCuratedDrawer = () => {
+    setShowCuratedDrawer((prev) => {
+      if (!prev) {
+        // 展開時自動打開有嚴格「最搭」配色的最左側分類（無嚴格最搭時開全局最近分類）
+        setCuratedMood(pickDefaultCuratedMood(supportSeedHex));
+      }
+      return !prev;
+    });
+  };
 
   // 全域自訂主色輸入框草稿
   const [seedHexDraft, setSeedHexDraft] = useState<string>(supportSeedHex);
@@ -136,8 +221,6 @@ export function SwatchPanel({
     setPartHexDraft(effectivePartHex);
   }
 
-  const activePalette =
-    palettes.find((p) => p.styleId === activeStyleId) ?? palettes[0];
   const activeRoles: PaletteSwatch[] = activePalette
     ? [
         activePalette.swatches.primary,
@@ -328,6 +411,7 @@ export function SwatchPanel({
                     swatch.hex.toUpperCase() === supportSeedHex.toUpperCase();
                   const contrastText = getContrastingTextHex(swatch.hex);
                   const pct = Math.max(1, Math.round(swatch.weight * 100));
+                  const roleTag = shortRoleTag(swatch.label, pct);
 
                   return (
                     <button
@@ -338,7 +422,7 @@ export function SwatchPanel({
                         onSelectExtractedSeed(swatch);
                       }}
                       aria-pressed={isActiveSeed}
-                      title={`以主色 ${index + 1} (${swatch.hex}，佔比約 ${pct}%) 計算 OKLCH 配方`}
+                      title={`${swatch.label ?? `主色 ${index + 1}`} (${swatch.hex}，畫面佔比約 ${pct}%) — 點選以此色計算 5 套 OKLCH 配方`}
                       className={`flex cursor-pointer flex-col overflow-hidden rounded-xl border text-left transition ${
                         isActiveSeed
                           ? 'border-rose-500 bg-rose-50/40 ring-2 ring-rose-300/80'
@@ -352,8 +436,8 @@ export function SwatchPanel({
                           color: contrastText,
                         }}
                       >
-                        <span className="text-[9px] font-bold opacity-90">
-                          {pct}%
+                        <span className="text-[9px] font-bold opacity-95">
+                          {roleTag}
                         </span>
                         {isActiveSeed && <Check className="h-3 w-3" />}
                       </div>
@@ -410,7 +494,7 @@ export function SwatchPanel({
             {isCustomSeedOpen && (
               <div className="mt-2 rounded-xl border border-rose-200/80 bg-rose-50/40 p-2.5">
                 <p className="mb-1.5 text-[11px] font-semibold text-rose-900">
-                  自訂應援基準色（即時重算 3 套 OKLCH 配方並套用整卡）
+                  自訂應援基準色（即時重算 5 套 OKLCH 配方並套用整卡）
                 </p>
                 <div className="flex items-center gap-2">
                   <label className="relative h-8 w-10 shrink-0 cursor-pointer overflow-hidden rounded-lg border border-zinc-300 shadow-2xs">
@@ -442,20 +526,171 @@ export function SwatchPanel({
             )}
           </div>
 
-          {/* 步驟 2：OKLCH 60:30:10 三套風格方案 */}
+          {/* 步驟 2：當前選色區置頂 → 3×2 風格配方網格（5 套＋自訂配方）→ 更多靈感配色 */}
           {activePalette && (
             <div className="border-t border-zinc-100 pt-2.5">
               <div className="mb-1.5 flex items-center justify-between gap-2">
                 <span className="text-xs font-bold text-zinc-800">
-                  2. 套用 OKLCH 風格配方
+                  2. 套用風格配方
                 </span>
                 <span className="text-[10px] text-zinc-400">點選即套用整卡</span>
               </div>
 
-              {/* 3 套風格卡片 */}
-              <div className="grid grid-cols-3 gap-1.5">
+              {/* 區域最上層：目前套用方案的 60 / 30 / 10 當前選色（自訂配方時可直接點色塊／輸入色碼微調） */}
+              <div
+                className={`rounded-xl border p-2.5 transition ${
+                  isCustomRecipeActive
+                    ? 'border-rose-300 bg-rose-50/45'
+                    : 'border-zinc-200/80 bg-zinc-50/60'
+                }`}
+              >
+                <div className="mb-2 flex items-center justify-between gap-2 text-[10px]">
+                  <span className="truncate font-semibold text-zinc-700">
+                    {isCustomRecipeActive
+                      ? '自訂配方中（點下方色塊即可自由調色）'
+                      : activeCuratedPaletteId
+                        ? `靈感配色：${activePalette.name}`
+                        : `${activePalette.name} · ${activePalette.tagline}`}
+                  </span>
+                  {isCustomRecipeActive ? (
+                    <span className="shrink-0 rounded bg-rose-100 px-1.5 py-0.5 font-semibold text-rose-700">
+                      自訂中
+                    </span>
+                  ) : activeCuratedPaletteId ? (
+                    <span className="shrink-0 rounded bg-indigo-100 px-1.5 py-0.5 font-semibold text-indigo-700">
+                      靈感庫
+                    </span>
+                  ) : activePalette.isAchromaticInput ? (
+                    <span className="shrink-0 rounded bg-zinc-200/90 px-1.5 py-0.5 font-semibold text-zinc-700">
+                      無彩色降級
+                    </span>
+                  ) : null}
+                </div>
+
+                <div className="grid grid-cols-3 gap-1.5">
+                  {activeRoles.map((swatch, roleIdx) => {
+                    const idx = roleIdx as 0 | 1 | 2;
+                    const copyKey = `recipe-${swatch.role}`;
+
+                    if (isCustomRecipeActive) {
+                      return (
+                        <div
+                          key={swatch.role}
+                          className="flex flex-col overflow-hidden rounded-xl border border-rose-200 bg-white"
+                        >
+                          <label
+                            title={`點選調整 ${swatch.ratio}% 自訂顏色`}
+                            className="relative flex h-9 w-full cursor-pointer items-center justify-between px-1.5"
+                            style={{
+                              backgroundColor: swatch.hex,
+                              color: swatch.recommendedTextHex,
+                            }}
+                          >
+                            <span className="font-mono text-[10px] font-bold">
+                              {swatch.ratio}%
+                            </span>
+                            <Pipette className="h-3 w-3 opacity-90" />
+                            <input
+                              type="color"
+                              value={swatch.hex}
+                              onChange={(e) => {
+                                const next = e.target.value.toUpperCase();
+                                setCustomRecipeDrafts((prev) => {
+                                  const copy: [string, string, string] = [...prev];
+                                  copy[idx] = next;
+                                  return copy;
+                                });
+                                onChangeCustomRecipeColor(idx, next);
+                              }}
+                              aria-label={`選擇自訂配方 ${swatch.ratio}% 顏色`}
+                              className="sr-only"
+                            />
+                          </label>
+                          <div className="flex flex-col gap-0.5 px-1.5 py-1">
+                            <input
+                              type="text"
+                              value={customRecipeDrafts[idx]}
+                              maxLength={7}
+                              spellCheck={false}
+                              aria-label={`輸入自訂配方 ${swatch.ratio}% Hex 色碼`}
+                              onChange={(e) => {
+                                const raw = e.target.value.toUpperCase();
+                                const prefixed = raw.startsWith('#') ? raw : `#${raw}`;
+                                setCustomRecipeDrafts((prev) => {
+                                  const copy: [string, string, string] = [...prev];
+                                  copy[idx] = prefixed;
+                                  return copy;
+                                });
+                                if (hexToRgb(prefixed)) {
+                                  onChangeCustomRecipeColor(idx, prefixed);
+                                }
+                              }}
+                              onBlur={() => {
+                                if (!hexToRgb(customRecipeDrafts[idx])) {
+                                  setCustomRecipeDrafts((prev) => {
+                                    const copy: [string, string, string] = [...prev];
+                                    copy[idx] = swatch.hex;
+                                    return copy;
+                                  });
+                                }
+                              }}
+                              className="w-full rounded border border-zinc-200 bg-zinc-50 px-1 py-0.5 font-mono text-[10px] font-bold text-zinc-800 uppercase focus:border-rose-400 focus:bg-white focus:outline-none"
+                            />
+                            <span className="inline-flex items-center gap-0.5 truncate text-[10px] text-zinc-500">
+                              <Tag className="h-2.5 w-2.5 shrink-0 text-rose-400" />
+                              {swatch.materialColorName}
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    }
+
+                    return (
+                      <button
+                        key={swatch.role}
+                        type="button"
+                        onClick={() => void handleCopyHex(copyKey, swatch.hex)}
+                        title={`點此複製色碼 ${swatch.hex}（${swatch.materialColorName}）`}
+                        className="flex cursor-pointer flex-col overflow-hidden rounded-xl border border-zinc-200 bg-white text-left transition hover:border-zinc-300"
+                      >
+                        <div
+                          className="flex h-9 w-full items-center justify-between px-1.5"
+                          style={{
+                            backgroundColor: swatch.hex,
+                            color: swatch.recommendedTextHex,
+                          }}
+                        >
+                          <span className="font-mono text-[10px] font-bold">
+                            {swatch.ratio}%
+                          </span>
+                          {copiedKey === copyKey ? (
+                            <Check className="h-3 w-3" />
+                          ) : (
+                            <Copy className="h-2.5 w-2.5 opacity-80" />
+                          )}
+                        </div>
+                        <div className="flex flex-col gap-0.5 px-1.5 py-1.5">
+                          <span className="font-mono text-[10px] font-bold text-zinc-800">
+                            {swatch.hex}
+                          </span>
+                          <span className="inline-flex items-center gap-0.5 truncate text-[10px] text-zinc-500">
+                            <Tag className="h-2.5 w-2.5 shrink-0 text-rose-400" />
+                            {swatch.materialColorName}
+                          </span>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* 固定每排 3 組（3×2 網格）：5 套演算法配方 ＋ 第 6 格「自訂配方」 */}
+              <div className="mt-2 grid grid-cols-3 gap-1.5">
                 {palettes.map((palette) => {
-                  const isActive = palette.styleId === activeStyleId;
+                  const isActive =
+                    !isCustomRecipeActive &&
+                    !activeCuratedPaletteId &&
+                    palette.styleId === activeStyleId;
                   const { primary, secondary, accent } = palette.swatches;
 
                   return (
@@ -500,61 +735,153 @@ export function SwatchPanel({
                     </button>
                   );
                 })}
+
+                {/* 第 6 格：使用者自訂 60:30:10 配方 */}
+                <button
+                  type="button"
+                  onClick={onActivateCustomRecipe}
+                  aria-pressed={isCustomRecipeActive}
+                  title="自訂 60% / 30% / 10% 三個專屬配方色並即時套用整張卡套"
+                  className={`flex cursor-pointer flex-col gap-1.5 rounded-xl border px-2 py-2 text-left transition ${
+                    isCustomRecipeActive
+                      ? 'border-rose-500 bg-rose-50/70 ring-2 ring-rose-200/80'
+                      : 'border-dashed border-zinc-300 bg-zinc-50/50 hover:border-rose-300 hover:bg-rose-50/30'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-1">
+                    <span
+                      className={`truncate text-[11px] font-bold ${
+                        isCustomRecipeActive ? 'text-rose-700' : 'text-zinc-700'
+                      }`}
+                    >
+                      自訂配方
+                    </span>
+                    {isCustomRecipeActive ? (
+                      <Check className="h-3 w-3 shrink-0 text-rose-600" />
+                    ) : (
+                      <Pipette className="h-3 w-3 shrink-0 text-rose-500" />
+                    )}
+                  </div>
+                  {customRecipeHexes ? (
+                    <div className="flex h-2.5 w-full overflow-hidden rounded-full ring-1 ring-black/10">
+                      <span
+                        className="h-full w-[60%]"
+                        style={{ backgroundColor: customRecipeHexes[0] }}
+                      />
+                      <span
+                        className="h-full w-[30%]"
+                        style={{ backgroundColor: customRecipeHexes[1] }}
+                      />
+                      <span
+                        className="h-full w-[10%]"
+                        style={{ backgroundColor: customRecipeHexes[2] }}
+                      />
+                    </div>
+                  ) : (
+                    <div className="flex h-2.5 w-full items-center justify-center rounded-full bg-gradient-to-r from-rose-200 via-amber-200 to-sky-200 ring-1 ring-black/5" />
+                  )}
+                </button>
               </div>
 
-              {/* 目前風格的 60 / 30 / 10 配方色票與材料建議色名（點色塊可複製色碼） */}
-              <div className="mt-2.5 rounded-xl border border-zinc-200/80 bg-zinc-50/60 p-2.5">
-                <div className="mb-2 flex items-center justify-between gap-2 text-[10px]">
-                  <span className="truncate font-medium text-zinc-600">
-                    {activePalette.tagline}
+              {/* Milestone 8：Color Hunt／和田三造靈感備選配色盤（每分類依色差取前 6 組、3×2 整齊排版） */}
+              <div className="mt-2">
+                <button
+                  type="button"
+                  onClick={handleToggleCuratedDrawer}
+                  aria-expanded={showCuratedDrawer}
+                  className="flex w-full cursor-pointer items-center justify-between rounded-xl border border-zinc-200/80 bg-zinc-50/70 px-2.5 py-2 text-[11px] font-semibold text-zinc-700 transition hover:border-indigo-300 hover:bg-indigo-50/40 hover:text-indigo-700"
+                >
+                  <span className="inline-flex items-center gap-1.5">
+                    <Palette className="h-3.5 w-3.5 text-indigo-500" />
+                    <span>展開更多靈感配色</span>
                   </span>
-                  {activePalette.isAchromaticInput && (
-                    <span className="shrink-0 rounded bg-zinc-200/90 px-1.5 py-0.5 font-semibold text-zinc-700">
-                      無彩色降級
-                    </span>
+                  {showCuratedDrawer ? (
+                    <ChevronUp className="h-3.5 w-3.5 shrink-0" />
+                  ) : (
+                    <ChevronDown className="h-3.5 w-3.5 shrink-0" />
                   )}
-                </div>
+                </button>
 
-                <div className="grid grid-cols-3 gap-1.5">
-                  {activeRoles.map((swatch) => {
-                    const copyKey = `recipe-${swatch.role}`;
-                    return (
-                      <button
-                        key={swatch.role}
-                        type="button"
-                        onClick={() => void handleCopyHex(copyKey, swatch.hex)}
-                        title={`點此複製色碼 ${swatch.hex}（${swatch.materialColorName}）`}
-                        className="flex cursor-pointer flex-col overflow-hidden rounded-xl border border-zinc-200 bg-white text-left transition hover:border-zinc-300"
-                      >
-                        <div
-                          className="flex h-9 w-full items-center justify-between px-1.5"
-                          style={{
-                            backgroundColor: swatch.hex,
-                            color: swatch.recommendedTextHex,
-                          }}
-                        >
-                          <span className="font-mono text-[10px] font-bold">
-                            {swatch.ratio}%
-                          </span>
-                          {copiedKey === copyKey ? (
-                            <Check className="h-3 w-3" />
-                          ) : (
-                            <Copy className="h-2.5 w-2.5 opacity-80" />
-                          )}
-                        </div>
-                        <div className="flex flex-col gap-0.5 px-1.5 py-1.5">
-                          <span className="font-mono text-[10px] font-bold text-zinc-800">
-                            {swatch.hex}
-                          </span>
-                          <span className="inline-flex items-center gap-0.5 truncate text-[10px] text-zinc-500">
-                            <Tag className="h-2.5 w-2.5 shrink-0 text-rose-400" />
-                            {swatch.materialColorName}
-                          </span>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
+                {showCuratedDrawer && (
+                  <div className="mt-2 rounded-xl border border-indigo-200/70 bg-indigo-50/25 p-2.5">
+                    <div className="mb-2 flex flex-wrap items-center gap-1">
+                      {CURATED_MOOD_LABELS.map((mood) => {
+                        const isMoodActive = curatedMood === mood.id;
+                        const hasBestInMood = bestMatchMoods.has(mood.id);
+                        return (
+                          <button
+                            key={mood.id}
+                            type="button"
+                            onClick={() => setCuratedMood(mood.id)}
+                            className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold transition ${
+                              isMoodActive
+                                ? 'bg-indigo-600 text-white'
+                                : 'border border-zinc-200 bg-white text-zinc-600 hover:border-indigo-300 hover:text-indigo-700'
+                            }`}
+                          >
+                            <span>{mood.label}</span>
+                            {hasBestInMood && (
+                              <span
+                                className={`h-1.5 w-1.5 rounded-full ${
+                                  isMoodActive ? 'bg-rose-300' : 'bg-rose-500'
+                                }`}
+                                aria-hidden="true"
+                              />
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {rankedCurated.map(({ seed, palette, isBestMatch }) => {
+                        const isPicked =
+                          !isCustomRecipeActive && activeCuratedPaletteId === seed.id;
+                        return (
+                          <button
+                            key={seed.id}
+                            type="button"
+                            onClick={() => onSelectCuratedPalette(palette)}
+                            aria-pressed={isPicked}
+                            title={`${seed.name}：${seed.tagline}`}
+                            className={`flex cursor-pointer flex-col gap-1.5 rounded-xl border px-2 py-2 text-left transition ${
+                              isPicked
+                                ? 'border-indigo-500 bg-indigo-50 ring-2 ring-indigo-200'
+                                : 'border-zinc-200 bg-white hover:border-indigo-300'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-0.5">
+                              <span className="truncate text-[10px] font-bold text-zinc-800">
+                                {seed.name}
+                              </span>
+                              {isPicked ? (
+                                <Check className="h-2.5 w-2.5 shrink-0 text-indigo-600" />
+                              ) : isBestMatch ? (
+                                <span className="shrink-0 rounded bg-rose-100 px-1 py-0.5 text-[8px] leading-none font-bold text-rose-600">
+                                  最搭
+                                </span>
+                              ) : null}
+                            </div>
+                            <div className="flex h-2.5 w-full overflow-hidden rounded-full ring-1 ring-black/10">
+                              <span
+                                className="h-full w-[60%]"
+                                style={{ backgroundColor: seed.hexes[0] }}
+                              />
+                              <span
+                                className="h-full w-[30%]"
+                                style={{ backgroundColor: seed.hexes[1] }}
+                              />
+                              <span
+                                className="h-full w-[10%]"
+                                style={{ backgroundColor: seed.hexes[2] }}
+                              />
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -739,11 +1066,17 @@ export function SwatchPanel({
               hasTarget ? 'opacity-100' : 'pointer-events-none opacity-45'
             }`}
           >
-            {/* 顏料 1：目前 OKLCH 應援配方 3 色 */}
+            {/* 顏料 1：目前套用配方 3 色 */}
             {activePalette && (
               <div>
                 <p className="mb-1.5 text-[11px] font-semibold text-zinc-600">
-                  目前配方色（{SHORT_STYLE_NAMES[activePalette.styleId]}）
+                  目前配方色（
+                  {isCustomRecipeActive
+                    ? '自訂配方'
+                    : activeCuratedPaletteId
+                      ? activePalette.name
+                      : SHORT_STYLE_NAMES[activePalette.styleId]}
+                  ）
                 </p>
                 <div className="grid grid-cols-3 gap-1.5">
                   {activeRoles.map((swatch) => (
