@@ -24,6 +24,14 @@ export type AnalyticsEvent =
       };
     }
   | {
+      name: 'export_stencil';
+      params: {
+        templateStyle: TemplateStyleId;
+        colorMode: 'grayscale' | 'color_faint';
+        method: 'modal_preview' | 'pdf' | 'png' | 'ibon_pdf' | 'print';
+      };
+    }
+  | {
       name: 'share_social';
       params: {
         platform: SocialPlatform;

@@ -1,9 +1,15 @@
 import { TEMPLATE_DEFINITIONS } from '@/data/templates';
 import {
   B8_GEOMETRY,
+  computeOverlayLayout,
   computePhotoCoverLayout,
   DEFAULT_PHOTO_TRANSFORM,
 } from '@/lib/b8Geometry';
+import {
+  computeAspectFitBox,
+  CUSTOM_ACCESSORY_BASE_BOX,
+  renderTintedImageCanvas,
+} from '@/lib/imageTint';
 import {
   collectExtraBoardHexes,
   resolveMaterialSummary,
@@ -13,7 +19,12 @@ import {
   DEFAULT_EXPORT_BLEED,
 } from '@/lib/svgRenderer';
 import type { ResolvedMaterialItem } from '@/types/affiliate';
-import type { CardDesignState, PhotoTransform } from '@/types/canvas';
+import type {
+  CardDesignState,
+  CustomAccessoryAsset,
+  CustomOverlayState,
+  PhotoTransform,
+} from '@/types/canvas';
 import type { ColorPalette } from '@/types/color';
 
 export const EXPORT_WIDTH = 1080;
@@ -29,6 +40,8 @@ export interface ExportBlueprintInput {
   photoTransform?: PhotoTransform;
   design: CardDesignState;
   activePalette: ColorPalette;
+  customAssets?: Record<string, CustomAccessoryAsset>;
+  customOverlay?: CustomOverlayState | null;
   materials?: ResolvedMaterialItem[];
   watermarkSite?: string;
 }
@@ -154,23 +167,51 @@ export async function renderBlueprintPng(
     photoTransform = DEFAULT_PHOTO_TRANSFORM,
     design,
     activePalette,
+    customAssets = {},
+    customOverlay = null,
     watermarkSite = 'librechat.github.io/craft-studio',
   } = input;
 
-  const materials = input.materials ?? resolveMaterialSummary(design);
+  const materials =
+    input.materials ?? resolveMaterialSummary(design, customOverlay);
   const templateDef = TEMPLATE_DEFINITIONS[design.templateId];
 
-  // 1. 平行載入：使用者本機小卡圖 + 兩層純淨 SVG（含出血邊，保留超出卡框外緣的配件）
+  // 1. 平行載入：使用者本機小卡圖 + 兩層純淨 SVG +（選用）自定義配件圖與全版透明片
   const { decorSvg, shadowSvg, bleed } = buildTwoLayerSvgStrings(
     design,
     DEFAULT_EXPORT_BLEED
   );
 
-  const [photoImg, decorImg, shadowImg] = await Promise.all([
-    loadImageElement(imageUrl),
-    loadSvgStringAsImage(decorSvg),
-    loadSvgStringAsImage(shadowSvg),
-  ]);
+  const usedCustomAssetIds = Array.from(
+    new Set(
+      design.decorItems
+        .filter((i) => i.typeId === 'custom_image' && i.customAssetId)
+        .map((i) => i.customAssetId as string)
+        .filter((id) => Boolean(customAssets[id]))
+    )
+  );
+
+  const [photoImg, decorImg, shadowImg, customAssetEntries, overlayImg] =
+    await Promise.all([
+      loadImageElement(imageUrl),
+      loadSvgStringAsImage(decorSvg),
+      loadSvgStringAsImage(shadowSvg),
+      Promise.all(
+        usedCustomAssetIds.map(async (assetId) => {
+          const asset = customAssets[assetId];
+          const img = await loadImageElement(asset.objectUrl).catch(() => null);
+          return [assetId, img] as const;
+        })
+      ),
+      customOverlay
+        ? loadImageElement(customOverlay.objectUrl).catch(() => null)
+        : Promise.resolve(null),
+    ]);
+
+  const loadedCustomImages = new Map<string, HTMLImageElement>();
+  for (const [assetId, img] of customAssetEntries) {
+    if (img) loadedCustomImages.set(assetId, img);
+  }
 
   const canvas = document.createElement('canvas');
   canvas.width = EXPORT_WIDTH;
@@ -344,6 +385,35 @@ export async function renderBlueprintPng(
     innerH
   );
 
+  // 塞於卡套內的自定義全版透明片（圖層僅位於底圖之上，位於 PVC 反光、邊框與所有裝飾之下）
+  if (customOverlay && overlayImg && customOverlay.opacity > 0) {
+    const overlayDrawable: HTMLImageElement | HTMLCanvasElement =
+      customOverlay.tintColor
+        ? renderTintedImageCanvas(
+            overlayImg,
+            customOverlay.tintColor,
+            customOverlay.tintStrength,
+            1024
+          )
+        : overlayImg;
+    const overlayLayout = computeOverlayLayout(
+      customOverlay.naturalWidth || overlayImg.naturalWidth || 345,
+      customOverlay.naturalHeight || overlayImg.naturalHeight || 490,
+      customOverlay.transform
+    );
+
+    ctx.save();
+    ctx.globalAlpha = customOverlay.opacity;
+    ctx.drawImage(
+      overlayDrawable,
+      innerX + overlayLayout.slotRect.left * scale,
+      innerY + overlayLayout.slotRect.top * scale,
+      overlayLayout.slotRect.width * scale,
+      overlayLayout.slotRect.height * scale
+    );
+    ctx.restore();
+  }
+
   // 透明硬卡套斜向微反光
   const sheen = ctx.createLinearGradient(cardX, cardY, cardX + cardW, cardY + cardH);
   sheen.addColorStop(0, 'rgba(255,255,255,0.28)');
@@ -376,6 +446,36 @@ export async function renderBlueprintPng(
   ctx.globalCompositeOperation = 'multiply';
   ctx.drawImage(shadowImg, svgDstX, svgDstY, svgDstW, svgDstH);
   ctx.restore();
+
+  // Layer 2B：自定義上傳配件（置於 Multiply 陰影層之上，100% 維持圖片原始透明度不受底層陰影穿透）
+  for (const item of design.decorItems) {
+    if (item.typeId !== 'custom_image' || !item.customAssetId) continue;
+    const asset = customAssets[item.customAssetId];
+    const srcImg = loadedCustomImages.get(item.customAssetId);
+    if (!asset || !srcImg) continue;
+
+    const box = computeAspectFitBox(
+      asset.naturalWidth,
+      asset.naturalHeight,
+      CUSTOM_ACCESSORY_BASE_BOX
+    );
+    const drawable: HTMLImageElement | HTMLCanvasElement = item.tintEnabled
+      ? renderTintedImageCanvas(srcImg, item.color, item.tintStrength ?? 0.8, 768)
+      : srcImg;
+
+    ctx.save();
+    ctx.translate(cardX + item.x * scale, cardY + item.y * scale);
+    ctx.rotate((item.rotation * Math.PI) / 180);
+    ctx.scale(item.scale, item.scale);
+    ctx.drawImage(
+      drawable,
+      (-box.width * scale) / 2,
+      (-box.height * scale) / 2,
+      box.width * scale,
+      box.height * scale
+    );
+    ctx.restore();
+  }
 
   ctx.restore(); // 結束 stage box clip
 
@@ -541,7 +641,11 @@ export async function renderBlueprintPng(
     `構圖風格：${templateDef.name}`,
     `配色方案：${activePalette.name}`,
     `表層裝飾：共 ${design.decorItems.length} 件立體配件`,
-    '可視安全區：已保留中央 65% 臉部區',
+    customOverlay
+      ? `全版透明片：透明度 ${Math.round(customOverlay.opacity * 100)}%${
+          customOverlay.tintColor ? ` · 偏色 ${customOverlay.tintColor}` : ' · 原色'
+        }`
+      : '可視安全區：已保留中央 65% 臉部區',
   ];
   ctx.fillStyle = '#52525B';
   ctx.font = `500 16px ${FONT_SANS}`;

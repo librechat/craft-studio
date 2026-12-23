@@ -1,9 +1,10 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Download, Share2, ShieldCheck, Sparkles } from 'lucide-react';
+import { Download, Ruler, Share2, ShieldCheck, Sparkles } from 'lucide-react';
 import {
   addAccessoryInstance,
+  addCustomAccessoryInstance,
   clampDecorPosition,
   clampDecorScale,
   createTemplateDesign,
@@ -14,7 +15,9 @@ import {
 } from '@/data/templates';
 import { trackEvent } from '@/lib/analytics';
 import {
+  computeOverlayLayout,
   computePhotoCoverLayout,
+  DEFAULT_OVERLAY_TRANSFORM,
   DEFAULT_PHOTO_TRANSFORM,
 } from '@/lib/b8Geometry';
 import { generateSupportPaletteList } from '@/lib/colorEngine';
@@ -23,9 +26,23 @@ import {
   renderBlueprintPng,
   type ExportBlueprintResult,
 } from '@/lib/exportCard';
+import {
+  clampOverlayOpacity,
+  clampTintStrength,
+  loadLocalImageElement,
+  purgeTintCacheForUrl,
+} from '@/lib/imageTint';
+import {
+  renderB8StencilSheet,
+  type StencilColorMode,
+  type StencilExportResult,
+} from '@/lib/stencilExport';
 import type {
   AccessoryTypeId,
   CardDesignState,
+  CustomAccessoryAsset,
+  CustomOverlayState,
+  InnerLayerControlMode,
   PhotoTransform,
   SelectedTarget,
   TemplateStyleId,
@@ -40,6 +57,7 @@ import { B8Stage } from './B8Stage';
 import { CardUploader } from './CardUploader';
 import { ExportShareModal } from './ExportShareModal';
 import { LayerInspector } from './LayerInspector';
+import { StencilExportModal } from './StencilExportModal';
 import { SwatchPanel, type ColorPanelTab } from './SwatchPanel';
 
 const DEMO_CARD_URL = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ''}/demo-card.svg`;
@@ -98,6 +116,15 @@ export function StudioWorkspace({
   const [exportError, setExportError] = useState<string | null>(null);
   const [exportResult, setExportResult] = useState<ExportBlueprintResult | null>(null);
 
+  // Milestone 5：1:1 實體尺寸 B8 描圖輔助底紙彈窗狀態（左右並排：左對照施工圖＋右描圖底紙）
+  const [stencilModalOpen, setStencilModalOpen] = useState<boolean>(false);
+  const [stencilColorMode, setStencilColorMode] =
+    useState<StencilColorMode>('color_faint');
+  const [stencilIncludePhoto, setStencilIncludePhoto] = useState<boolean>(true);
+  const [isRenderingStencil, setIsRenderingStencil] = useState<boolean>(false);
+  const [stencilError, setStencilError] = useState<string | null>(null);
+  const [stencilResult, setStencilResult] = useState<StencilExportResult | null>(null);
+
   // B8 卡套設計狀態與選取目標
   const [design, setDesign] = useState<CardDesignState>(() => {
     const initialPalettes = generateSupportPaletteList('#E87996');
@@ -107,6 +134,17 @@ export function StudioWorkspace({
     );
   });
   const [selectedTarget, setSelectedTarget] = useState<SelectedTarget>(null);
+
+  // Milestone 6：自定義配件（本機臨時資產庫）＋ 自定義全版透明片（塞於卡套內、底圖之上）
+  const [customAssets, setCustomAssets] = useState<
+    Record<string, CustomAccessoryAsset>
+  >({});
+  const [customOverlay, setCustomOverlay] = useState<CustomOverlayState | null>(null);
+  const [innerControlMode, setInnerControlMode] =
+    useState<InnerLayerControlMode>('photo');
+  const customAssetSeqRef = useRef<number>(1);
+  const customAssetUrlsRef = useRef<Set<string>>(new Set());
+  const customOverlayUrlRef = useRef<string | null>(null);
 
   // 即時由 OKLCH 引擎計算 3 套 60:30:10 應援配色方案
   const palettes = useMemo(
@@ -123,13 +161,26 @@ export function StudioWorkspace({
   const hasSeededInitialDesignRef = useRef<boolean>(false);
   const photoTransformRef = useRef<PhotoTransform>(DEFAULT_PHOTO_TRANSFORM);
   photoTransformRef.current = photoTransform;
+  const designRef = useRef<CardDesignState>(design);
+  designRef.current = design;
 
   useEffect(() => {
+    const assetUrls = customAssetUrlsRef.current;
     return () => {
       if (objectUrlRef.current) {
         URL.revokeObjectURL(objectUrlRef.current);
         objectUrlRef.current = null;
       }
+      if (customOverlayUrlRef.current) {
+        purgeTintCacheForUrl(customOverlayUrlRef.current);
+        URL.revokeObjectURL(customOverlayUrlRef.current);
+        customOverlayUrlRef.current = null;
+      }
+      for (const url of assetUrls) {
+        purgeTintCacheForUrl(url);
+        URL.revokeObjectURL(url);
+      }
+      assetUrls.clear();
     };
   }, []);
 
@@ -176,19 +227,63 @@ export function StudioWorkspace({
     };
   }, [cardSource.url, colorExtractor, extractNonce]);
 
+  // 實際接受右側「單件換色」的對象：若未選中任何配件／邊框且正處於「控制透明片」模式，直接指向全版透明片
+  const effectiveTarget: SelectedTarget = useMemo(
+    () =>
+      selectedTarget ??
+      (customOverlay && innerControlMode === 'overlay'
+        ? { kind: 'custom_overlay' }
+        : null),
+    [customOverlay, innerControlMode, selectedTarget]
+  );
+
   const selectedTargetInfo = useMemo(() => {
-    if (!selectedTarget) return { label: null, color: null };
-    if (selectedTarget.kind === 'border_segment') {
+    if (!effectiveTarget) {
+      return {
+        label: null,
+        color: null,
+        tintInfo: undefined,
+      };
+    }
+    if (effectiveTarget.kind === 'custom_overlay') {
+      return {
+        label: customOverlay ? `全版透明片（${customOverlay.fileName}）` : null,
+        color: customOverlay?.tintColor ?? null,
+        tintInfo: customOverlay
+          ? {
+              isTintable: true,
+              tintEnabled: Boolean(customOverlay.tintColor),
+              tintStrength: customOverlay.tintStrength,
+            }
+          : undefined,
+      };
+    }
+    if (effectiveTarget.kind === 'border_segment') {
       const seg = design.borderSegments.find(
-        (s) => s.id === selectedTarget.segmentId
+        (s) => s.id === effectiveTarget.segmentId
       );
-      return { label: seg?.label ?? null, color: seg?.color ?? null };
+      return {
+        label: seg?.label ?? null,
+        color: seg?.color ?? null,
+        tintInfo: undefined,
+      };
     }
     const item = design.decorItems.find(
-      (i) => i.instanceId === selectedTarget.instanceId
+      (i) => i.instanceId === effectiveTarget.instanceId
     );
-    return { label: item?.label ?? null, color: item?.color ?? null };
-  }, [design.borderSegments, design.decorItems, selectedTarget]);
+    const isCustom = item?.typeId === 'custom_image';
+    return {
+      label: item?.label ?? null,
+      color: item?.color ?? null,
+      tintInfo: isCustom
+        ? {
+            isTintable: true,
+            tintEnabled: Boolean(item.tintEnabled),
+            tintStrength: item.tintStrength ?? 0.8,
+          }
+        : undefined,
+    };
+  }, [customOverlay, design.borderSegments, design.decorItems, effectiveTarget]);
 
   const flushPendingCustomColor = () => {
     const pending = pendingAppliedCustomHexRef.current;
@@ -199,13 +294,20 @@ export function StudioWorkspace({
 
   const applyColorToSelectedTarget = (hex: string): boolean => {
     const upper = hex.toUpperCase();
-    if (!selectedTarget) return false;
+    if (!effectiveTarget) return false;
 
-    if (selectedTarget.kind === 'border_segment') {
+    if (effectiveTarget.kind === 'custom_overlay') {
+      setCustomOverlay((prev) =>
+        prev ? { ...prev, tintColor: upper } : prev
+      );
+      return true;
+    }
+
+    if (effectiveTarget.kind === 'border_segment') {
       setDesign((prev) => ({
         ...prev,
         borderSegments: prev.borderSegments.map((seg) =>
-          seg.id === selectedTarget.segmentId ? { ...seg, color: upper } : seg
+          seg.id === effectiveTarget.segmentId ? { ...seg, color: upper } : seg
         ),
       }));
       return true;
@@ -214,19 +316,79 @@ export function StudioWorkspace({
     setDesign((prev) => ({
       ...prev,
       decorItems: prev.decorItems.map((item) =>
-        item.instanceId === selectedTarget.instanceId ? { ...item, color: upper } : item
+        item.instanceId === effectiveTarget.instanceId
+          ? item.typeId === 'custom_image'
+            ? { ...item, color: upper, tintEnabled: true }
+            : { ...item, color: upper }
+          : item
       ),
     }));
     return true;
   };
 
+  /** 關閉目前選取之自定義配件或全版透明片的偏色濾鏡（恢復原圖色彩） */
+  const handleClearTargetTint = () => {
+    pendingAppliedCustomHexRef.current = null;
+    if (!effectiveTarget) return;
+
+    if (effectiveTarget.kind === 'custom_overlay') {
+      setCustomOverlay((prev) => (prev ? { ...prev, tintColor: null } : prev));
+      return;
+    }
+    if (effectiveTarget.kind === 'decor_item') {
+      setDesign((prev) => ({
+        ...prev,
+        decorItems: prev.decorItems.map((item) =>
+          item.instanceId === effectiveTarget.instanceId &&
+          item.typeId === 'custom_image'
+            ? { ...item, tintEnabled: false }
+            : item
+        ),
+      }));
+    }
+  };
+
+  /** 調整目前選取之自定義配件或全版透明片的偏色強度 */
+  const handleChangeTargetTintStrength = (strength: number) => {
+    const safe = clampTintStrength(strength);
+    if (!effectiveTarget) return;
+
+    if (effectiveTarget.kind === 'custom_overlay') {
+      setCustomOverlay((prev) => (prev ? { ...prev, tintStrength: safe } : prev));
+      return;
+    }
+    if (effectiveTarget.kind === 'decor_item') {
+      setDesign((prev) => ({
+        ...prev,
+        decorItems: prev.decorItems.map((item) =>
+          item.instanceId === effectiveTarget.instanceId &&
+          item.typeId === 'custom_image'
+            ? { ...item, tintStrength: safe }
+            : item
+        ),
+      }));
+    }
+  };
+
   const handleSelectTarget = (target: SelectedTarget) => {
     flushPendingCustomColor();
     setSelectedTarget(target);
-    // 點擊畫布配件或邊框時自動切到「單件換色」分頁；取消選取時自動回到「整卡應援配方」
-    if (target) {
+    // 點擊畫布配件或邊框時自動切到「單件換色」分頁；取消選取時若正處於「控制透明片」則停留在單件換色以供透明片直接偏色
+    if (target || (customOverlay && innerControlMode === 'overlay')) {
       setColorPanelTab('part_color');
     } else {
+      setColorPanelTab('global_recipe');
+    }
+  };
+
+  const handleChangeInnerControlMode = (mode: InnerLayerControlMode) => {
+    flushPendingCustomColor();
+    setInnerControlMode(mode);
+    if (mode === 'overlay' && customOverlay) {
+      // 切換至「控制透明片」時清除配件選取並自動開起「單件換色」，直接點色塊即可套用透明片偏色
+      setSelectedTarget(null);
+      setColorPanelTab('part_color');
+    } else if (mode === 'photo' && !selectedTarget) {
       setColorPanelTab('global_recipe');
     }
   };
@@ -291,6 +453,7 @@ export function StudioWorkspace({
     setErrorMessage(null);
     photoTransformRef.current = DEFAULT_PHOTO_TRANSFORM;
     setPhotoTransform(DEFAULT_PHOTO_TRANSFORM);
+    setInnerControlMode('photo');
     setIsPhotoCropDirty(false);
     setCardSource({
       url: nextUrl,
@@ -311,6 +474,7 @@ export function StudioWorkspace({
     setErrorMessage(null);
     photoTransformRef.current = DEFAULT_PHOTO_TRANSFORM;
     setPhotoTransform(DEFAULT_PHOTO_TRANSFORM);
+    setInnerControlMode('photo');
     setIsPhotoCropDirty(false);
     setCardSource({
       url: DEMO_CARD_URL,
@@ -561,6 +725,34 @@ export function StudioWorkspace({
     flushPendingCustomColor();
     const sourceItem = design.decorItems.find((i) => i.instanceId === instanceId);
     if (!sourceItem) return;
+
+    if (sourceItem.typeId === 'custom_image' && sourceItem.customAssetId) {
+      const asset = customAssets[sourceItem.customAssetId];
+      if (!asset) return;
+      const result = addCustomAccessoryInstance(design, asset, sourceItem.color);
+      if (!result.addedItem) return;
+      const cloned = {
+        ...result.design,
+        decorItems: result.design.decorItems.map((item) =>
+          item.instanceId === result.addedItem?.instanceId
+            ? {
+                ...item,
+                scale: sourceItem.scale,
+                tintEnabled: sourceItem.tintEnabled,
+                tintStrength: sourceItem.tintStrength,
+              }
+            : item
+        ),
+      };
+      setDesign(cloned);
+      setSelectedTarget({
+        kind: 'decor_item',
+        instanceId: result.addedItem.instanceId,
+      });
+      setColorPanelTab('part_color');
+      return;
+    }
+
     const result = addAccessoryInstance(design, sourceItem.typeId, sourceItem.color);
     if (!result.addedItem) return;
     const clonedWithScale = {
@@ -577,6 +769,200 @@ export function StudioWorkspace({
       instanceId: result.addedItem.instanceId,
     });
     setColorPanelTab('part_color');
+  };
+
+  // --- Milestone 6：自定義配件上傳與管理 ---
+  const handleUploadCustomAccessory = async (file: File) => {
+    if (!file.type.startsWith('image/')) {
+      setErrorMessage('自定義配件僅支援圖片檔（推薦透明背景 PNG / WebP / SVG）');
+      return;
+    }
+
+    const objectUrl = URL.createObjectURL(file);
+    try {
+      const img = await loadLocalImageElement(objectUrl);
+      const naturalWidth = img.naturalWidth || img.width || 128;
+      const naturalHeight = img.naturalHeight || img.height || 128;
+      const assetId = `custom-asset-${customAssetSeqRef.current++}`;
+      const cleanName =
+        file.name.replace(/\.[^/.]+$/, '').trim().slice(0, 14) || '自訂配件';
+
+      const newAsset: CustomAccessoryAsset = {
+        assetId,
+        name: cleanName,
+        objectUrl,
+        naturalWidth,
+        naturalHeight,
+        aspectRatio: naturalWidth / naturalHeight,
+      };
+
+      customAssetUrlsRef.current.add(objectUrl);
+      setCustomAssets((prev) => ({ ...prev, [assetId]: newAsset }));
+      setErrorMessage(null);
+
+      // 上傳後直接自動放 1 個到畫板上並高亮選取，立即可以移動／縮放／旋轉／偏色
+      const defaultTintHex = activePalette?.swatches.primary.hex ?? supportSeedHex;
+      const res = addCustomAccessoryInstance(
+        designRef.current,
+        newAsset,
+        defaultTintHex
+      );
+      setDesign(res.design);
+      if (res.addedItem) {
+        setSelectedTarget({
+          kind: 'decor_item',
+          instanceId: res.addedItem.instanceId,
+        });
+        setColorPanelTab('part_color');
+      }
+    } catch (err: unknown) {
+      URL.revokeObjectURL(objectUrl);
+      setErrorMessage(
+        err instanceof Error ? err.message : '自定義配件圖片讀取失敗'
+      );
+    }
+  };
+
+  const handleAddCustomAccessoryInstance = (assetId: string) => {
+    const asset = customAssets[assetId];
+    if (!asset) return;
+    flushPendingCustomColor();
+    const defaultTintHex = activePalette?.swatches.primary.hex ?? supportSeedHex;
+    const result = addCustomAccessoryInstance(design, asset, defaultTintHex);
+    if (!result.addedItem) return;
+    setDesign(result.design);
+    setSelectedTarget({
+      kind: 'decor_item',
+      instanceId: result.addedItem.instanceId,
+    });
+    setColorPanelTab('part_color');
+  };
+
+  const handleCycleSelectCustomAsset = (assetId: string) => {
+    const currentId =
+      selectedTarget?.kind === 'decor_item' ? selectedTarget.instanceId : null;
+    const nextId = getNextCyclingInstanceId(
+      design.decorItems,
+      'custom_image',
+      currentId,
+      assetId
+    );
+    if (!nextId) return;
+    handleSelectTarget({ kind: 'decor_item', instanceId: nextId });
+  };
+
+  const handleDeleteCustomAsset = (assetId: string) => {
+    const targetAsset = customAssets[assetId];
+    if (!targetAsset) return;
+
+    // 同步移除畫板上該自定義資產的所有實例並釋放 ObjectURL
+    setDesign((prev) => ({
+      ...prev,
+      decorItems: prev.decorItems.filter((item) => item.customAssetId !== assetId),
+    }));
+    setCustomAssets((prev) => {
+      const next = { ...prev };
+      delete next[assetId];
+      return next;
+    });
+
+    if (selectedTarget?.kind === 'decor_item') {
+      const stillExists = design.decorItems.some(
+        (i) => i.instanceId === selectedTarget.instanceId && i.customAssetId !== assetId
+      );
+      if (!stillExists) {
+        setSelectedTarget(null);
+        setColorPanelTab('global_recipe');
+      }
+    }
+
+    purgeTintCacheForUrl(targetAsset.objectUrl);
+    customAssetUrlsRef.current.delete(targetAsset.objectUrl);
+    URL.revokeObjectURL(targetAsset.objectUrl);
+  };
+
+  // --- Milestone 6：自定義全版透明片上傳與控制 ---
+  const handleUploadCustomOverlay = async (file: File) => {
+    if (!file.type.startsWith('image/')) {
+      setErrorMessage('全版透明片僅支援圖片檔（推薦透明背景 PNG / WebP / SVG）');
+      return;
+    }
+
+    const objectUrl = URL.createObjectURL(file);
+    try {
+      const img = await loadLocalImageElement(objectUrl);
+      const naturalWidth = img.naturalWidth || img.width || 380;
+      const naturalHeight = img.naturalHeight || img.height || 505;
+
+      if (customOverlayUrlRef.current) {
+        purgeTintCacheForUrl(customOverlayUrlRef.current);
+        URL.revokeObjectURL(customOverlayUrlRef.current);
+      }
+      customOverlayUrlRef.current = objectUrl;
+
+      setCustomOverlay((prev) => ({
+        objectUrl,
+        fileName: file.name,
+        naturalWidth,
+        naturalHeight,
+        // 上傳預設 100% 沿用透明片原本透明度，使用者可依需求再用透明度滑桿調低
+        opacity: prev?.opacity ?? 1,
+        tintColor: prev?.tintColor ?? null,
+        tintStrength: prev?.tintStrength ?? 0.78,
+        transform: DEFAULT_OVERLAY_TRANSFORM,
+      }));
+      // 上傳後自動切到「控制透明片」並開啟右側單件換色，立即可以拖移對位與點色偏色
+      setSelectedTarget(null);
+      setInnerControlMode('overlay');
+      setColorPanelTab('part_color');
+      setErrorMessage(null);
+    } catch (err: unknown) {
+      URL.revokeObjectURL(objectUrl);
+      setErrorMessage(
+        err instanceof Error ? err.message : '全版透明片讀取失敗，請確認檔案格式'
+      );
+    }
+  };
+
+  const handleRemoveCustomOverlay = () => {
+    if (customOverlayUrlRef.current) {
+      purgeTintCacheForUrl(customOverlayUrlRef.current);
+      URL.revokeObjectURL(customOverlayUrlRef.current);
+      customOverlayUrlRef.current = null;
+    }
+    setCustomOverlay(null);
+    setInnerControlMode('photo');
+    if (!selectedTarget || selectedTarget.kind === 'custom_overlay') {
+      setSelectedTarget(null);
+      setColorPanelTab('global_recipe');
+    }
+  };
+
+  const handleChangeOverlayOpacity = (opacity: number) => {
+    const safe = clampOverlayOpacity(opacity);
+    setCustomOverlay((prev) => (prev ? { ...prev, opacity: safe } : prev));
+  };
+
+  const handleOverlayTransformChange = (next: PhotoTransform) => {
+    setCustomOverlay((prev) => (prev ? { ...prev, transform: next } : prev));
+  };
+
+  const handleOverlayZoomChange = (nextZoom: number) => {
+    setCustomOverlay((prev) => {
+      if (!prev) return prev;
+      const clamped = computeOverlayLayout(prev.naturalWidth, prev.naturalHeight, {
+        zoom: nextZoom,
+        offsetX: prev.transform.offsetX,
+        offsetY: prev.transform.offsetY,
+      });
+      return { ...prev, transform: clamped.transform };
+    });
+  };
+
+  const handleResetOverlayTransform = () => {
+    setCustomOverlay((prev) =>
+      prev ? { ...prev, transform: DEFAULT_OVERLAY_TRANSFORM } : prev
+    );
   };
 
   const ambientGlowHex =
@@ -598,6 +984,8 @@ export function StudioWorkspace({
         photoTransform: photoTransformRef.current,
         design,
         activePalette,
+        customAssets,
+        customOverlay,
       });
       setExportResult(generated);
       trackEvent({
@@ -615,6 +1003,51 @@ export function StudioWorkspace({
     } finally {
       setIsRenderingPng(false);
     }
+  };
+
+  const generateStencil = async (
+    mode: StencilColorMode,
+    includePhoto: boolean
+  ) => {
+    setStencilColorMode(mode);
+    setStencilIncludePhoto(includePhoto);
+    setIsRenderingStencil(true);
+    setStencilError(null);
+    setStencilResult(null);
+
+    try {
+      const generated = await renderB8StencilSheet({
+        imageUrl: cardSource.url,
+        photoTransform: photoTransformRef.current,
+        includePhotoInReference: includePhoto,
+        design,
+        activePalette,
+        customAssets,
+        customOverlay,
+        colorMode: mode,
+      });
+      setStencilResult(generated);
+      trackEvent({
+        name: 'export_stencil',
+        params: {
+          templateStyle: design.templateId,
+          colorMode: mode,
+          method: 'modal_preview',
+        },
+      });
+    } catch (err: unknown) {
+      setStencilError(
+        err instanceof Error ? err.message : '1:1 描圖輔助底紙合成失敗，請再試一次'
+      );
+    } finally {
+      setIsRenderingStencil(false);
+    }
+  };
+
+  const handleOpenStencilModal = async () => {
+    flushPendingCustomColor();
+    setStencilModalOpen(true);
+    await generateStencil(stencilColorMode, stencilIncludePhoto);
   };
 
   return (
@@ -657,13 +1090,15 @@ export function StudioWorkspace({
           />
         </div>
 
-        {/* 左欄下方（手機第四位）：卡套風格與畫板小配件 */}
+        {/* 左欄下方（手機第四位）：卡套風格與畫板小配件 ＋ 自定義配件／透明片 */}
         <div className="order-4 lg:col-start-1 lg:row-start-2">
           <LayerInspector
             templateId={design.templateId}
             borderSegments={design.borderSegments}
             decorItems={design.decorItems}
-            selectedTarget={selectedTarget}
+            customAssets={Object.values(customAssets)}
+            customOverlay={customOverlay}
+            selectedTarget={effectiveTarget}
             isReExtracting={isExtracting}
             onSelectTemplate={handleSelectTemplate}
             onAutoColorTemplate={() => {
@@ -673,6 +1108,19 @@ export function StudioWorkspace({
             onCycleSelectAccessoryType={handleCycleSelectAccessoryType}
             onAddAccessory={handleAddAccessory}
             onNudgeDecorItem={handleNudgeDecorItem}
+            onUploadCustomAccessory={(file) => {
+              void handleUploadCustomAccessory(file);
+            }}
+            onAddCustomAccessoryInstance={handleAddCustomAccessoryInstance}
+            onCycleSelectCustomAsset={handleCycleSelectCustomAsset}
+            onDeleteCustomAsset={handleDeleteCustomAsset}
+            onUploadCustomOverlay={(file) => {
+              void handleUploadCustomOverlay(file);
+            }}
+            onRemoveCustomOverlay={handleRemoveCustomOverlay}
+            onChangeOverlayOpacity={handleChangeOverlayOpacity}
+            onOverlayZoomChange={handleOverlayZoomChange}
+            onResetOverlayTransform={handleResetOverlayTransform}
           />
         </div>
 
@@ -688,13 +1136,22 @@ export function StudioWorkspace({
             isDemo={cardSource.source === 'demo'}
             activeColorHex={ambientGlowHex}
             design={design}
+            customAssets={customAssets}
+            customOverlay={customOverlay}
+            innerControlMode={innerControlMode}
             photoTransform={photoTransform}
             photoNaturalSize={photoNaturalSize}
             selectedTarget={selectedTarget}
-            selectedTargetLabel={selectedTargetInfo.label}
+            selectedTargetLabel={selectedTarget ? selectedTargetInfo.label : null}
             showSafeZone={showSafeZone}
             onToggleSafeZone={() => setShowSafeZone((prev) => !prev)}
+            onChangeInnerControlMode={handleChangeInnerControlMode}
             onPhotoTransformChange={handlePhotoTransformChange}
+            onPhotoZoomChange={handlePhotoZoomChange}
+            onResetPhotoTransform={handleResetPhotoTransform}
+            onOverlayTransformChange={handleOverlayTransformChange}
+            onOverlayZoomChange={handleOverlayZoomChange}
+            onResetOverlayTransform={handleResetOverlayTransform}
             onPhotoNaturalSizeChange={handlePhotoNaturalSizeChange}
             onSelectTarget={handleSelectTarget}
             onMoveDecorItem={handleMoveDecorItem}
@@ -725,15 +1182,18 @@ export function StudioWorkspace({
             onSelectPaletteStyle={handleSelectPaletteStyle}
             activeTemplateId={design.templateId}
             borderSegments={design.borderSegments}
-            selectedTarget={selectedTarget}
+            selectedTarget={effectiveTarget}
             selectedTargetLabel={selectedTargetInfo.label}
             selectedTargetColor={selectedTargetInfo.color}
+            selectedTargetTintInfo={selectedTargetInfo.tintInfo}
             recentCustomColors={recentCustomColors}
             onSelectBorderSegment={(segmentId) =>
               handleSelectTarget({ kind: 'border_segment', segmentId })
             }
             onToggleCreamGlueMode={handleToggleCreamGlueMode}
             onPaintTargetColor={handlePaintTargetColor}
+            onClearTargetTint={handleClearTargetTint}
+            onChangeTargetTintStrength={handleChangeTargetTintStrength}
             onPreviewPartCustomColor={handlePreviewPartCustomColor}
             onCommitPartCustomColor={handleCommitPartCustomColor}
             onSelectRecentCustomColor={handleSelectRecentCustomColor}
@@ -741,30 +1201,38 @@ export function StudioWorkspace({
         </div>
       </main>
 
-      {/* 頁面最底部收尾行動列：完成試妝後匯出 PNG 施工圖與分享到社群 */}
-      <footer className="mt-6 flex flex-col items-center justify-between gap-3 rounded-2xl border border-[#f0e4e0] bg-white px-5 py-4 shadow-2xs sm:flex-row">
-        <div className="text-center sm:text-left">
+      {/* 頁面最底部收尾行動列：完成試妝後匯出彩色施工圖、1:1 實體描圖底紙與分享到社群 */}
+      <footer className="mt-6 flex flex-col items-center justify-between gap-3 rounded-2xl border border-[#f0e4e0] bg-white px-5 py-4 shadow-2xs lg:flex-row">
+        <div className="text-center lg:text-left">
           <p className="text-sm font-bold text-zinc-900">
             完成你的 B8 硬卡套試妝設計了嗎？
           </p>
           <p className="text-xs text-zinc-500">
-            一鍵本機合成 1080×1350 高畫質施工圖（含色票與材料清單），或直接分享到 X / Threads / IG / LINE。
+            可匯出 1080×1350 彩色施工圖分享，或輸出 A4 1:1 實體描圖底紙（69×98mm）印出照貼！
           </p>
         </div>
 
-        <div className="flex w-full shrink-0 items-center gap-2.5 sm:w-auto">
+        <div className="flex w-full shrink-0 flex-wrap items-center justify-center gap-2 sm:w-auto lg:justify-end">
           <button
             type="button"
             onClick={() => void handleOpenExportModal('export')}
-            className="flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl bg-rose-500 px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-rose-600 active:scale-[0.99] sm:flex-initial"
+            className="flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-rose-500 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-rose-600 active:scale-[0.99] sm:flex-initial"
           >
             <Download className="h-4 w-4" />
             匯出施工圖 (PNG)
           </button>
           <button
             type="button"
+            onClick={() => void handleOpenStencilModal()}
+            className="flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2.5 text-sm font-bold text-indigo-700 shadow-2xs transition hover:border-indigo-300 hover:bg-indigo-100 active:scale-[0.99] sm:flex-initial"
+          >
+            <Ruler className="h-4 w-4" />
+            1:1 描圖底紙
+          </button>
+          <button
+            type="button"
             onClick={() => void handleOpenExportModal('share')}
-            className="flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl bg-zinc-900 px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-zinc-700 active:scale-[0.99] sm:flex-initial"
+            className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-zinc-900 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-zinc-700 active:scale-[0.99] sm:w-auto"
           >
             <Share2 className="h-4 w-4" />
             分享到社群
@@ -784,6 +1252,25 @@ export function StudioWorkspace({
         decorCount={design.decorItems.length}
         onClose={() => setExportModalOpen(false)}
         onRetryRender={() => void handleOpenExportModal(exportModalFocus)}
+      />
+
+      {/* Milestone 5：A4 一紙雙用 1:1 施工對照＋描圖輔助底紙彈窗（PDF / PNG / 7-11 ibon 導流） */}
+      <StencilExportModal
+        isOpen={stencilModalOpen}
+        isRendering={isRenderingStencil}
+        renderError={stencilError}
+        result={stencilResult}
+        colorMode={stencilColorMode}
+        includePhotoInRef={stencilIncludePhoto}
+        templateId={design.templateId}
+        onChangeColorMode={(mode) => void generateStencil(mode, stencilIncludePhoto)}
+        onToggleIncludePhotoInRef={(include) =>
+          void generateStencil(stencilColorMode, include)
+        }
+        onRetryRender={() =>
+          void generateStencil(stencilColorMode, stencilIncludePhoto)
+        }
+        onClose={() => setStencilModalOpen(false)}
       />
     </div>
   );

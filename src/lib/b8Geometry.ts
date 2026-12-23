@@ -43,6 +43,33 @@ export const DEFAULT_PHOTO_TRANSFORM: PhotoTransform = {
   offsetY: 0,
 };
 
+export const DEFAULT_OVERLAY_TRANSFORM: PhotoTransform = {
+  zoom: 1,
+  offsetX: 0,
+  offsetY: 0,
+};
+
+export interface OverlaySlotLayout {
+  /** 夾緊後的安全變換（允許自由平移對位，但避免整片移出視野外） */
+  transform: PhotoTransform;
+  maxOffsetX: number;
+  maxOffsetY: number;
+  /** 供前端 CSS 絕對定位百分比使用（相對於 B8 內框槽 69:98 的 100% × 100%） */
+  css: {
+    widthPct: number;
+    heightPct: number;
+    leftPct: number;
+    topPct: number;
+  };
+  /** 對應於內框座標系（預設 345×490）之實際繪製矩形（供 Canvas 2D 匯出精準對齊） */
+  slotRect: {
+    left: number;
+    top: number;
+    width: number;
+    height: number;
+  };
+}
+
 export interface PhotoCoverLayout {
   /** 夾緊後的安全變換（保證絕不出現空白露邊） */
   transform: PhotoTransform;
@@ -63,6 +90,63 @@ export interface PhotoCoverLayout {
 /** 限制小卡照片縮放倍率（100%..300%） */
 export function clampPhotoZoom(zoom: number): number {
   return Number(Math.max(1, Math.min(3, zoom)).toFixed(2));
+}
+
+/** 限制卡套內透明片縮放倍率（50%..300%，方便縮小或放大對準主角位置） */
+export function clampOverlayZoom(zoom: number): number {
+  return Number(Math.max(0.5, Math.min(3, zoom)).toFixed(2));
+}
+
+/**
+ * 統一計算塞於 B8 內框（345×490，比例 69:98）之自定義透明片的顯示尺寸與自由對位偏移。
+ * 因透明片本身帶有透明區域，支援 50%～300% 縮放與自由平移對位，且確保預覽、M4 PNG 與 M5 1:1 底紙完全一致。
+ */
+export function computeOverlayLayout(
+  srcWidth: number,
+  srcHeight: number,
+  transform: PhotoTransform = DEFAULT_OVERLAY_TRANSFORM,
+  slotWidth: number = B8_GEOMETRY.innerSlot.width,
+  slotHeight: number = B8_GEOMETRY.innerSlot.height
+): OverlaySlotLayout {
+  const safeW = Math.max(1, srcWidth);
+  const safeH = Math.max(1, srcHeight);
+  const zoom = clampOverlayZoom(transform.zoom);
+
+  const coverScale = Math.max(slotWidth / safeW, slotHeight / safeH);
+  const drawW = safeW * coverScale * zoom;
+  const drawH = safeH * coverScale * zoom;
+
+  // 允許在 100% 或縮小狀態下也能自由平移對位，同時保留至少 ~10% 重疊避免整片遺失於畫布外
+  const maxOffsetX = Math.max(40, (drawW + slotWidth) * 0.42);
+  const maxOffsetY = Math.max(40, (drawH + slotHeight) * 0.42);
+
+  const clampedX = Math.max(-maxOffsetX, Math.min(maxOffsetX, transform.offsetX));
+  const clampedY = Math.max(-maxOffsetY, Math.min(maxOffsetY, transform.offsetY));
+
+  const left = (slotWidth - drawW) * 0.5 + clampedX;
+  const top = (slotHeight - drawH) * 0.5 + clampedY;
+
+  return {
+    transform: {
+      zoom,
+      offsetX: Number(clampedX.toFixed(2)),
+      offsetY: Number(clampedY.toFixed(2)),
+    },
+    maxOffsetX,
+    maxOffsetY,
+    css: {
+      widthPct: (drawW / slotWidth) * 100,
+      heightPct: (drawH / slotHeight) * 100,
+      leftPct: (left / slotWidth) * 100,
+      topPct: (top / slotHeight) * 100,
+    },
+    slotRect: {
+      left,
+      top,
+      width: drawW,
+      height: drawH,
+    },
+  };
 }
 
 /**

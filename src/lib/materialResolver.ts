@@ -1,7 +1,11 @@
 import { ACCESSORY_REGISTRY } from '@/data/accessories';
 import { classifyMaterialColor } from '@/lib/colorEngine';
 import type { ResolvedMaterialItem } from '@/types/affiliate';
-import type { AccessoryTypeId, CardDesignState } from '@/types/canvas';
+import type {
+  AccessoryTypeId,
+  CardDesignState,
+  CustomOverlayState,
+} from '@/types/canvas';
 
 /** 收集一組色碼對應之去重手作材料中文色名 */
 function summarizeColorNames(hexList: string[]): {
@@ -33,7 +37,8 @@ function summarizeColorNames(hexList: string[]): {
  * 動態產出精簡手作材料清單（供 M4 施工圖顯示，並直接銜接 M5 蝦皮分潤賣場對應）。
  */
 export function resolveMaterialSummary(
-  design: CardDesignState
+  design: CardDesignState,
+  customOverlay?: CustomOverlayState | null
 ): ResolvedMaterialItem[] {
   const items: ResolvedMaterialItem[] = [
     {
@@ -129,20 +134,49 @@ export function resolveMaterialSummary(
     });
   }
 
-  // 2. 彙總畫板上實際擺放的所有表層裝飾配件（含混搭配件）
-  const grouped = new Map<AccessoryTypeId, { count: number; hexes: string[] }>();
+  // 2. 彙總畫板上實際擺放的所有表層裝飾配件（含混搭配件與自定義上傳配件）
+  const grouped = new Map<AccessoryTypeId, { count: number; hexes: string[]; customLabels: string[] }>();
   for (const decor of design.decorItems) {
     const entry = grouped.get(decor.typeId);
     if (entry) {
       entry.count += 1;
-      entry.hexes.push(decor.color);
+      if (decor.typeId !== 'custom_image' || decor.tintEnabled) {
+        entry.hexes.push(decor.color);
+      }
+      if (decor.typeId === 'custom_image') {
+        const cleanName = decor.label.replace(/\s+#\d+$/, '');
+        if (!entry.customLabels.includes(cleanName)) {
+          entry.customLabels.push(cleanName);
+        }
+      }
     } else {
-      grouped.set(decor.typeId, { count: 1, hexes: [decor.color] });
+      const cleanName = decor.label.replace(/\s+#\d+$/, '');
+      grouped.set(decor.typeId, {
+        count: 1,
+        hexes: decor.typeId !== 'custom_image' || decor.tintEnabled ? [decor.color] : [],
+        customLabels: decor.typeId === 'custom_image' ? [cleanName] : [],
+      });
     }
   }
 
   for (const [typeId, group] of grouped.entries()) {
     const def = ACCESSORY_REGISTRY[typeId];
+    if (typeId === 'custom_image') {
+      const names = group.customLabels.slice(0, 2).join('、') + (group.customLabels.length > 2 ? '等' : '');
+      const { primaryHex, colorText } = summarizeColorNames(group.hexes);
+      items.push({
+        id: 'mat-decor-custom_image',
+        category: def.materialCategory,
+        itemName: names
+          ? `自定義配件：${names}${colorText ? `（偏色：${colorText}）` : ''}`
+          : '自定義配件',
+        quantityHint: `共 ${group.count} 件`,
+        suggestedHex: primaryHex ?? '#E4E4E7',
+        suggestedColorName: colorText || '原色',
+      });
+      continue;
+    }
+
     const { primaryHex, colorText } = summarizeColorNames(group.hexes);
     items.push({
       id: `mat-decor-${typeId}`,
@@ -151,6 +185,23 @@ export function resolveMaterialSummary(
       quantityHint: `共 ${group.count} 件`,
       suggestedHex: primaryHex,
       suggestedColorName: colorText,
+    });
+  }
+
+  // 3. 若有套用自定義全版透明片，一併列為施工材料備註
+  if (customOverlay) {
+    const tintInfo = customOverlay.tintColor
+      ? classifyMaterialColor(customOverlay.tintColor)
+      : null;
+    items.push({
+      id: 'mat-custom-overlay',
+      category: 'deco_stickers',
+      itemName: tintInfo
+        ? `自定義全版透明片（偏色：${tintInfo.name}）`
+        : '自定義全版透明片（原色）',
+      quantityHint: `1 張（透明度 ${Math.round(customOverlay.opacity * 100)}%）`,
+      suggestedHex: customOverlay.tintColor ?? '#E4E4E7',
+      suggestedColorName: tintInfo ? tintInfo.name : '透明原色',
     });
   }
 
@@ -174,7 +225,10 @@ export function collectExtraBoardHexes(
   };
 
   for (const seg of design.borderSegments) maybeAdd(seg.color);
-  for (const item of design.decorItems) maybeAdd(item.color);
+  for (const item of design.decorItems) {
+    if (item.typeId === 'custom_image' && !item.tintEnabled) continue;
+    maybeAdd(item.color);
+  }
 
   return extras.slice(0, maxCount);
 }

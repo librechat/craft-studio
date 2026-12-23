@@ -3,6 +3,7 @@ import { B8_GEOMETRY } from '@/lib/b8Geometry';
 import type {
   AccessoryTypeId,
   CardDesignState,
+  CustomAccessoryAsset,
   DecorItemInstance,
   TemplateDefinition,
   TemplateStyleId,
@@ -311,6 +312,11 @@ export function recolorDesignPreservingLayout(
         return { ...item, color: accent };
       case 'sticker_letter_tag':
         return { ...item, color: primary };
+      case 'custom_image':
+        // 自定義上傳配件維持原色，僅在已主動開啟偏色濾鏡時才跟著更新偏色
+        return item.tintEnabled
+          ? { ...item, color: rolePalette[seq % rolePalette.length] }
+          : item;
       default:
         return { ...item, color: rolePalette[seq % rolePalette.length] };
     }
@@ -408,6 +414,11 @@ export function recolorDesignWithPalette(
         return { ...item, color: accent };
       case 'sticker_letter_tag':
         return { ...item, color: isDark ? secondary : primary };
+      case 'custom_image':
+        // 自定義配件若使用者未開啟偏色濾鏡則保留原圖色彩，避免套 OKLCH 風格時誤蓋原圖
+        return item.tintEnabled
+          ? { ...item, color: isDark ? secondary : primary }
+          : item;
       default:
         return { ...item, color: rolePalette[seq % rolePalette.length] };
     }
@@ -440,13 +451,78 @@ export function clampDecorScale(scale: number): number {
 export function getNextCyclingInstanceId(
   items: DecorItemInstance[],
   typeId: AccessoryTypeId,
-  currentSelectedId: string | null
+  currentSelectedId: string | null,
+  customAssetId?: string
 ): string | null {
-  const matches = items.filter((item) => item.typeId === typeId);
+  const matches = items.filter((item) =>
+    customAssetId
+      ? item.typeId === 'custom_image' && item.customAssetId === customAssetId
+      : item.typeId === typeId
+  );
   if (matches.length === 0) return null;
   const currentIdx = matches.findIndex((item) => item.instanceId === currentSelectedId);
   if (currentIdx === -1) return matches[0].instanceId;
   return matches[(currentIdx + 1) % matches.length].instanceId;
+}
+
+/** 新增一個使用者本機上傳之自定義配件實例（預設保留原色，點擊色票可開啟偏色濾鏡） */
+export function addCustomAccessoryInstance(
+  design: CardDesignState,
+  asset: CustomAccessoryAsset,
+  fallbackColor: string
+): { design: CardDesignState; addedItem: DecorItemInstance | null } {
+  const def = ACCESSORY_REGISTRY.custom_image;
+  const sameAssetItems = design.decorItems.filter(
+    (item) => item.typeId === 'custom_image' && item.customAssetId === asset.assetId
+  );
+  if (sameAssetItems.length >= def.maxCount) {
+    return { design, addedItem: null };
+  }
+
+  let chosenSlot = def.spawnSlots[sameAssetItems.length % def.spawnSlots.length];
+  let bestMinDistance = -1;
+  for (const slot of def.spawnSlots) {
+    let minDist = Number.POSITIVE_INFINITY;
+    for (const existing of design.decorItems) {
+      const dist = Math.hypot(existing.x - slot.x, existing.y - slot.y);
+      if (dist < minDist) minDist = dist;
+    }
+    if (minDist > bestMinDistance) {
+      bestMinDistance = minDist;
+      chosenSlot = slot;
+    }
+  }
+
+  const jitter = bestMinDistance < 18 ? ((sameAssetItems.length + 1) * 14) % 42 : 0;
+  const clamped = clampDecorPosition(chosenSlot.x + jitter, chosenSlot.y + jitter * 0.5);
+
+  const existingIds = new Set(design.decorItems.map((i) => i.instanceId));
+  let seq = sameAssetItems.length + 1;
+  while (existingIds.has(`${asset.assetId}-${seq}`)) {
+    seq += 1;
+  }
+
+  const addedItem: DecorItemInstance = {
+    instanceId: `${asset.assetId}-${seq}`,
+    typeId: 'custom_image',
+    customAssetId: asset.assetId,
+    label: `${asset.name} #${seq}`,
+    x: clamped.x,
+    y: clamped.y,
+    scale: 1,
+    rotation: chosenSlot.rotation,
+    color: sanitizeHex(fallbackColor),
+    tintEnabled: false,
+    tintStrength: 0.8,
+  };
+
+  return {
+    design: {
+      ...design,
+      decorItems: [...design.decorItems, addedItem],
+    },
+    addedItem,
+  };
 }
 
 /** 維護最近使用且確定套用到部件上的自訂色（去重、最新在前、最多保留 5 個） */

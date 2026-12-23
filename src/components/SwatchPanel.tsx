@@ -10,11 +10,13 @@ import {
   Paintbrush,
   Pipette,
   RefreshCw,
+  RotateCcw,
   Sparkles,
   Tag,
 } from 'lucide-react';
 import { TEMPLATE_DEFINITIONS } from '@/data/templates';
 import { getContrastingTextHex, hexToRgb } from '@/lib/colorExtractor';
+import { clampTintStrength } from '@/lib/imageTint';
 import type {
   BorderSegmentState,
   SelectedTarget,
@@ -65,10 +67,18 @@ interface SwatchPanelProps {
   selectedTarget: SelectedTarget;
   selectedTargetLabel: string | null;
   selectedTargetColor: string | null;
+  /** 當選取對象為自定義配件或全版透明片時，提供偏色濾鏡狀態與強度控制 */
+  selectedTargetTintInfo?: {
+    isTintable: boolean;
+    tintEnabled: boolean;
+    tintStrength: number;
+  };
   recentCustomColors: string[];
   onSelectBorderSegment: (segmentId: string) => void;
   onToggleCreamGlueMode: (mode: 'single' | 'dual') => void;
   onPaintTargetColor: (hex: string) => void;
+  onClearTargetTint?: () => void;
+  onChangeTargetTintStrength?: (strength: number) => void;
   onPreviewPartCustomColor: (hex: string) => void;
   onCommitPartCustomColor: (hex: string) => void;
   onSelectRecentCustomColor: (hex: string) => void;
@@ -94,10 +104,13 @@ export function SwatchPanel({
   selectedTarget,
   selectedTargetLabel,
   selectedTargetColor,
+  selectedTargetTintInfo,
   recentCustomColors,
   onSelectBorderSegment,
   onToggleCreamGlueMode,
   onPaintTargetColor,
+  onClearTargetTint,
+  onChangeTargetTintStrength,
   onPreviewPartCustomColor,
   onCommitPartCustomColor,
   onSelectRecentCustomColor,
@@ -566,24 +579,78 @@ export function SwatchPanel({
         <div className="flex flex-col gap-3">
           {/* 目前上色對象標頭 */}
           {hasTarget ? (
-            <div className="flex items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50/70 px-3 py-2">
-              <div className="flex min-w-0 items-center gap-2">
-                <span
-                  className="h-6 w-6 shrink-0 rounded-full border border-black/15 shadow-2xs"
-                  style={{ backgroundColor: selectedTargetColor ?? '#E87996' }}
-                />
-                <div className="min-w-0">
-                  <p className="truncate text-xs font-bold text-zinc-900">
-                    正在上色：{selectedTargetLabel}
-                  </p>
-                  <p className="font-mono text-[10px] text-zinc-600">
-                    目前顏色 {selectedTargetColor} · 點下方色塊立即替換
-                  </p>
+            <div className="flex flex-col gap-2 rounded-xl border border-rose-200 bg-rose-50/70 px-3 py-2">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-2">
+                  <span
+                    className="h-6 w-6 shrink-0 rounded-full border border-black/15 shadow-2xs"
+                    style={{
+                      backgroundColor:
+                        selectedTargetTintInfo?.isTintable &&
+                        !selectedTargetTintInfo.tintEnabled
+                          ? '#E4E4E7'
+                          : selectedTargetColor ?? '#E87996',
+                    }}
+                  />
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-bold text-zinc-900">
+                      正在上色：{selectedTargetLabel}
+                    </p>
+                    <p className="font-mono text-[10px] text-zinc-600">
+                      {selectedTargetTintInfo?.isTintable
+                        ? selectedTargetTintInfo.tintEnabled
+                          ? `偏色濾鏡 ${selectedTargetColor} · 點色塊替換`
+                          : '目前為原圖色彩 · 點色塊套用偏色濾鏡'
+                        : `目前顏色 ${selectedTargetColor} · 點下方色塊立即替換`}
+                    </p>
+                  </div>
                 </div>
+                <span className="shrink-0 rounded-md bg-white px-1.5 py-0.5 text-[10px] font-semibold text-rose-600 ring-1 ring-rose-200">
+                  {selectedTarget?.kind === 'border_segment'
+                    ? '底層邊框'
+                    : selectedTarget?.kind === 'custom_overlay'
+                      ? '全版透明片'
+                      : selectedTargetTintInfo?.isTintable
+                        ? '自訂配件'
+                        : '小配件'}
+                </span>
               </div>
-              <span className="shrink-0 rounded-md bg-white px-1.5 py-0.5 text-[10px] font-semibold text-rose-600 ring-1 ring-rose-200">
-                {selectedTarget?.kind === 'border_segment' ? '底層邊框' : '小配件'}
-              </span>
+
+              {/* 自定義配件／全版透明片專屬：偏色強度滑桿與一鍵恢復原色 */}
+              {selectedTargetTintInfo?.isTintable &&
+                selectedTargetTintInfo.tintEnabled && (
+                  <div className="flex items-center gap-2 rounded-lg bg-white/90 px-2 py-1 text-[10px]">
+                    <span className="shrink-0 font-semibold text-zinc-600">
+                      偏色強度
+                    </span>
+                    <input
+                      type="range"
+                      min={0.2}
+                      max={1}
+                      step={0.05}
+                      value={selectedTargetTintInfo.tintStrength}
+                      onChange={(e) =>
+                        onChangeTargetTintStrength?.(
+                          clampTintStrength(Number.parseFloat(e.target.value))
+                        )
+                      }
+                      aria-label="調整偏色濾鏡強度"
+                      className="h-1.5 min-w-0 flex-1 cursor-pointer accent-rose-500"
+                    />
+                    <span className="w-7 shrink-0 text-right font-mono font-bold text-zinc-700">
+                      {Math.round(selectedTargetTintInfo.tintStrength * 100)}%
+                    </span>
+                    <button
+                      type="button"
+                      onClick={onClearTargetTint}
+                      title="關閉偏色濾鏡並恢復原圖色彩"
+                      className="inline-flex shrink-0 cursor-pointer items-center gap-0.5 rounded-md border border-zinc-200 bg-zinc-50 px-1.5 py-0.5 font-semibold text-zinc-600 transition hover:bg-zinc-200 hover:text-zinc-900"
+                    >
+                      <RotateCcw className="h-2.5 w-2.5" />
+                      恢復原色
+                    </button>
+                  </div>
+                )}
             </div>
           ) : (
             <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2.5 text-[11px] leading-relaxed text-amber-900">

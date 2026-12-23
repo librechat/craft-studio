@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { addAccessoryInstance, createTemplateDesign } from '@/data/templates';
+import {
+  addAccessoryInstance,
+  addCustomAccessoryInstance,
+  createTemplateDesign,
+} from '@/data/templates';
+import { DEFAULT_OVERLAY_TRANSFORM } from '@/lib/b8Geometry';
+import type { CustomAccessoryAsset, CustomOverlayState } from '@/types/canvas';
 import { collectExtraBoardHexes, resolveMaterialSummary } from './materialResolver';
 
 describe('materialResolver', () => {
@@ -42,5 +48,60 @@ describe('materialResolver', () => {
 
     const extras = collectExtraBoardHexes(design, ['#2D8CE0', '#FAF0E2', '#DFBE74']);
     expect(extras).toContain('#12AB34');
+  });
+
+  it('summarizes custom uploaded accessories and full-board overlay cleanly while skipping untinted custom hexes', () => {
+    const asset: CustomAccessoryAsset = {
+      assetId: 'custom-asset-1',
+      name: '應援小兔',
+      objectUrl: 'blob:http://localhost/bunny',
+      naturalWidth: 180,
+      naturalHeight: 180,
+      aspectRatio: 1,
+    };
+    const base = createTemplateDesign('ribbon_ita', ['#E87996', '#5B3A82', '#F3C969']);
+    const { design: withCustom, addedItem } = addCustomAccessoryInstance(
+      base,
+      asset,
+      '#00FF00'
+    );
+
+    // 未偏色的自定義配件不應把預設 hex 洩漏為額外自訂色
+    expect(
+      collectExtraBoardHexes(withCustom, ['#E87996', '#5B3A82', '#F3C969'])
+    ).not.toContain('#00FF00');
+
+    // 開啟偏色並加上全版透明片
+    const tintedDesign = {
+      ...withCustom,
+      decorItems: withCustom.decorItems.map((i) =>
+        i.instanceId === addedItem?.instanceId
+          ? { ...i, tintEnabled: true, color: '#2288EE' }
+          : i
+      ),
+    };
+    const overlay: CustomOverlayState = {
+      objectUrl: 'blob:http://localhost/sparkle-frame',
+      fileName: 'frame.png',
+      naturalWidth: 760,
+      naturalHeight: 1010,
+      opacity: 0.75,
+      tintColor: '#E87996',
+      tintStrength: 0.8,
+      transform: DEFAULT_OVERLAY_TRANSFORM,
+    };
+
+    const list = resolveMaterialSummary(tintedDesign, overlay);
+    const customMat = list.find((m) => m.id === 'mat-decor-custom_image');
+    expect(customMat?.itemName).toContain('應援小兔');
+    expect(customMat?.itemName).toContain('偏色');
+    expect(customMat?.quantityHint).toBe('共 1 件');
+
+    const overlayMat = list.find((m) => m.id === 'mat-custom-overlay');
+    expect(overlayMat?.itemName).toContain('自定義全版透明片');
+    expect(overlayMat?.quantityHint).toContain('75%');
+    expect(
+      collectExtraBoardHexes(tintedDesign, ['#E87996', '#5B3A82', '#F3C969'])
+    ).toContain('#2288EE');
   });
 });

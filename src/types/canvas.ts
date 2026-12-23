@@ -5,6 +5,7 @@ export type TemplateStyleId = 'ribbon_ita' | 'cream_glue' | 'korean_guka';
 export type SelectedTarget =
   | { kind: 'border_segment'; segmentId: string }
   | { kind: 'decor_item'; instanceId: string }
+  | { kind: 'custom_overlay' }
   | null;
 
 export interface B8Geometry {
@@ -45,16 +46,47 @@ export type AccessoryTypeId =
   | 'cream_crown'
   | 'sticker_sparkle'
   | 'sticker_butterfly'
-  | 'sticker_letter_tag';
+  | 'sticker_letter_tag'
+  | 'custom_image';
 
-/** 內框小卡照片的平移與縮放狀態（座標單位對應 B8 內框 345×490） */
-export interface PhotoTransform {
-  zoom: number;    // 1.00 .. 3.00（1.0 = 完整填滿 69:98 內框）
-  offsetX: number; // 水平偏移（正值往右移），會自動夾緊不露白邊
-  offsetY: number; // 垂直偏移（正值往下移），會自動夾緊不露白邊
+/** 使用者本機上傳之臨時自定義配件圖檔（僅存於瀏覽器記憶體，絕不上傳伺服器） */
+export interface CustomAccessoryAsset {
+  assetId: string;
+  name: string;
+  objectUrl: string;
+  naturalWidth: number;
+  naturalHeight: number;
+  /** 寬高比 (naturalWidth / naturalHeight)，保留非正方形配件原始比例 */
+  aspectRatio: number;
 }
 
-/** 單一可互動裝飾配件實例（支援換色、移動位置、增減數量） */
+/** 內框小卡照片或卡套內透明片的平移與縮放狀態（座標單位對應 B8 內框 345×490） */
+export interface PhotoTransform {
+  zoom: number;    // 底圖 1.00..3.00；透明片 0.50..3.00
+  offsetX: number; // 水平偏移（正值往右移）
+  offsetY: number; // 垂直偏移（正值往下移）
+}
+
+/** 畫布內層拖拉／縮放控制目標：切換控制「偶像小卡底圖」或「卡套內透明片」 */
+export type InnerLayerControlMode = 'photo' | 'overlay';
+
+/** 自定義全版透明片狀態（塞於 B8 硬卡套內框、位於底圖之上與所有裝飾之下，支援移動／縮放／透明度／偏色濾鏡） */
+export interface CustomOverlayState {
+  objectUrl: string;
+  fileName: string;
+  naturalWidth: number;
+  naturalHeight: number;
+  /** 透明度 0..1（上傳預設 1，沿用圖片自身透明度，可依需求拉低） */
+  opacity: number;
+  /** null 表示保留原圖顏色；#RRGGBB 表示疊加偏色濾鏡 */
+  tintColor: string | null;
+  /** 偏色濾鏡強度 0..1（預設 0.78） */
+  tintStrength: number;
+  /** 透明片在 B8 內框（69:98）中的縮放與平移對位變換 */
+  transform: PhotoTransform;
+}
+
+/** 單一可互動裝飾配件實例（支援換色、移動位置、增減數量；亦相容使用者上傳自訂配件） */
 export interface DecorItemInstance {
   instanceId: string;
   typeId: AccessoryTypeId;
@@ -65,6 +97,12 @@ export interface DecorItemInstance {
   rotation: number;
   color: string;
   accentColor?: string;
+  /** 當 typeId === 'custom_image' 時指向對應 CustomAccessoryAsset.assetId */
+  customAssetId?: string;
+  /** 自定義配件是否啟用偏色濾鏡（預設 false 保留原色；點擊色票時自動啟用） */
+  tintEnabled?: boolean;
+  /** 自定義配件偏色濾鏡強度 0..1（預設 0.8） */
+  tintStrength?: number;
 }
 
 export interface AccessoryDefinition {

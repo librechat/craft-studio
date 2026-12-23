@@ -320,6 +320,30 @@ export const ACCESSORY_REGISTRY: Record<AccessoryTypeId, AccessoryDefinition> = 
       <rect x="-62" y="-14" width="128" height="34" rx="17" fill="#2A1B2E" fill-opacity="0.16"/>
     `,
   },
+
+  /** 使用者本機上傳之自定義配件圖片（由獨立點陣圖層與離屏偏色引擎渲染） */
+  custom_image: {
+    typeId: 'custom_image',
+    name: '自定義配件',
+    category: 'universal',
+    materialCategory: 'deco_stickers',
+    defaultScale: 1,
+    maxCount: 12,
+    hitRadius: 38,
+    spawnSlots: [
+      { x: 64, y: 64, rotation: -10 },
+      { x: 316, y: 64, rotation: 10 },
+      { x: 316, y: 440, rotation: 8 },
+      { x: 64, y: 440, rotation: -8 },
+      { x: 190, y: 42, rotation: 0 },
+      { x: 190, y: 468, rotation: 0 },
+    ],
+    renderDecor: () => '',
+    renderShadow: () => '',
+  },
 };
 
-export const ACCESSORY_LIST: AccessoryDefinition[] = Object.values(ACCESSORY_REGISTRY);
+/** 內建向量配件清單（不含使用者臨時上傳之 custom_image） */
+export const ACCESSORY_LIST: AccessoryDefinition[] = Object.values(
+  ACCESSORY_REGISTRY
+).filter((def) => def.typeId !== 'custom_image');
