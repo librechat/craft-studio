@@ -19,10 +19,19 @@ describe('materialResolver', () => {
     expect(list.some((item) => item.id === 'mat-border-ribbon-inner')).toBe(true);
 
     const bowItem = list.find((item) => item.id === 'mat-decor-bow');
-    expect(bowItem?.quantityHint).toBe('共 2 件');
+    expect(bowItem?.quantityHint).toBe('共 1 件');
+
+    const bowTieItem = list.find((item) => item.id === 'mat-decor-bow_tie');
+    expect(bowTieItem?.quantityHint).toBe('共 1 件');
+
+    const laceUpItem = list.find((item) => item.id === 'mat-decor-ribbon_lace_up');
+    expect(laceUpItem?.quantityHint).toBe('共 1 件');
+
+    const broochItem = list.find((item) => item.id === 'mat-decor-bijou_brooch');
+    expect(broochItem?.quantityHint).toBe('共 1 件');
 
     const chainItem = list.find((item) => item.id === 'mat-decor-chain_draped');
-    expect(chainItem?.quantityHint).toBe('共 2 件');
+    expect(chainItem?.quantityHint).toBe('共 1 件');
 
     // 內建透明片應於材料摘要顯示具體款式名稱
     const builtinOverlay = createBuiltinOverlayState('polaroid_frame');

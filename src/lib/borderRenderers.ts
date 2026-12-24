@@ -95,81 +95,20 @@ function sampleOrientedPerimeter(
   return pts;
 }
 
-/** 產生波浪打褶外緣的連續封閉路徑（用於日系打褶緞帶外輪廓） */
-function buildGatheredOuterPath(
-  pad: number,
-  cornerR: number,
-  waveAmp: number,
-  topWaves: number,
-  sideWaves: number
-): string {
-  const x0 = pad;
-  const x1 = W - pad;
-  const y0 = pad;
-  const y1 = H - pad;
-  const segs: string[] = [`M ${(x0 + cornerR).toFixed(1)} ${y0.toFixed(1)}`];
-
-  // 頂邊波浪
-  const topStart = x0 + cornerR;
-  const topSpan = x1 - cornerR - topStart;
-  for (let i = 0; i < topWaves; i++) {
-    const xa = topStart + (topSpan * i) / topWaves;
-    const xb = topStart + (topSpan * (i + 1)) / topWaves;
-    const xm = (xa + xb) * 0.5;
-    segs.push(`Q ${xm.toFixed(1)} ${(y0 - waveAmp).toFixed(1)} ${xb.toFixed(1)} ${y0.toFixed(1)}`);
-  }
-  // 右上圓角
-  segs.push(`Q ${x1.toFixed(1)} ${y0.toFixed(1)} ${x1.toFixed(1)} ${(y0 + cornerR).toFixed(1)}`);
-
-  // 右邊波浪
-  const sideStart = y0 + cornerR;
-  const sideSpan = y1 - cornerR - sideStart;
-  for (let i = 0; i < sideWaves; i++) {
-    const ya = sideStart + (sideSpan * i) / sideWaves;
-    const yb = sideStart + (sideSpan * (i + 1)) / sideWaves;
-    const ym = (ya + yb) * 0.5;
-    segs.push(`Q ${(x1 + waveAmp).toFixed(1)} ${ym.toFixed(1)} ${x1.toFixed(1)} ${yb.toFixed(1)}`);
-  }
-  // 右下圓角
-  segs.push(`Q ${x1.toFixed(1)} ${y1.toFixed(1)} ${(x1 - cornerR).toFixed(1)} ${y1.toFixed(1)}`);
-
-  // 底邊波浪
-  for (let i = 0; i < topWaves; i++) {
-    const xa = x1 - cornerR - (topSpan * i) / topWaves;
-    const xb = x1 - cornerR - (topSpan * (i + 1)) / topWaves;
-    const xm = (xa + xb) * 0.5;
-    segs.push(`Q ${xm.toFixed(1)} ${(y1 + waveAmp).toFixed(1)} ${xb.toFixed(1)} ${y1.toFixed(1)}`);
-  }
-  // 左下圓角
-  segs.push(`Q ${x0.toFixed(1)} ${y1.toFixed(1)} ${x0.toFixed(1)} ${(y1 - cornerR).toFixed(1)}`);
-
-  // 左邊波浪
-  for (let i = 0; i < sideWaves; i++) {
-    const ya = y1 - cornerR - (sideSpan * i) / sideWaves;
-    const yb = y1 - cornerR - (sideSpan * (i + 1)) / sideWaves;
-    const ym = (ya + yb) * 0.5;
-    segs.push(`Q ${(x0 - waveAmp).toFixed(1)} ${ym.toFixed(1)} ${x0.toFixed(1)} ${yb.toFixed(1)}`);
-  }
-  // 左上圓角
-  segs.push(`Q ${x0.toFixed(1)} ${y0.toFixed(1)} ${(x0 + cornerR).toFixed(1)} ${y0.toFixed(1)} Z`);
-
-  return segs.join(' ');
-}
-
 /**
- * 風格 A｜絲帶痛卡套風（日系向量插畫／漫畫線稿版）：
- * - 外層：打褶雪紡緞帶（波浪褶緣＋放射細摺線＋絲光反光＋俐落黑描邊）
- * - 內層：透空花瓣蕾絲（連續弧形花邊＋水滴鏤空紋＋迷你珠點＋俐落黑描邊）
+ * 風格 A｜絲帶痛卡套風（對照實拍參考圖升級版 — 日系向量插畫／漫畫線稿）：
+ * - 外層（ribbon_outer）：寬版立體打褶緞帶裙邊（ボックスプリーツ／フリル裙邊，自然外擴超出硬卡套外緣，含四角扇形展開褶皺與摺谷陰影）
+ * - 內層（ribbon_inner）：俐落內側細緞帶滾邊（平整包覆裙邊接縫，含四角 45° 斜接摺痕與細緻緞帶車縫邊線）
  */
 function renderRibbonItaBorders(segments: BorderSegmentState[]): RenderedBorderSegment[] {
   const outerSeg = segments.find((s) => s.id === 'ribbon_outer') ?? {
     id: 'ribbon_outer',
-    label: '外層打褶緞帶',
+    label: '外側粗緞帶裙邊',
     color: '#E87996',
   };
   const innerSeg = segments.find((s) => s.id === 'ribbon_inner') ?? {
     id: 'ribbon_inner',
-    label: '內層花瓣蕾絲',
+    label: '內側細緞帶滾邊',
     color: '#FFFFFF',
   };
 
@@ -178,125 +117,203 @@ function renderRibbonItaBorders(segments: BorderSegmentState[]): RenderedBorderS
   const innerColor = sanitizeHex(innerSeg.color, '#FFFFFF');
   const it = buildMangaTokens(innerColor);
 
-  const outerWavePath = buildGatheredOuterPath(5, 16, 3.2, 16, 22);
-  const innerCutoutPath = `M 27 27 L 27 ${H - 27} L ${W - 27} ${H - 27} L ${W - 27} 27 Z`;
+  // =========================================================================
+  // 1. 外側粗緞帶裙邊：立體盒褶／荷葉摺裙（內緣固定於 22px，外緣蓬鬆外擴至 -13px 超出卡套邊緣）
+  // =========================================================================
+  const skirtBaseX = 22;
+  const skirtBaseY = 22;
+  const topPleatCount = 11;
+  const sidePleatCount = 15;
+  const outerPleatsDecor: string[] = [];
+  const outerPleatsShadow: string[] = [];
 
-  // 緞帶四邊打褶放射紋＋高光摺面（每一個褶波配對細摺線與絲光弧線）
-  const topSpan = W - 42;
-  const sideSpan = H - 42;
-  const pleatDetails: string[] = [];
+  // 輔助函式：繪製單片立體打褶緞帶裙片（局部座標：沿邊緣切線 X，-Y 朝外擴、+Y 朝卡套內緣）
+  const buildBoxPleatFlap = (
+    cx: number,
+    cy: number,
+    angle: number,
+    halfInner: number,
+    halfOuter: number,
+    outReach: number,
+    isRaised: boolean
+  ) => {
+    const fillHex = isRaised || ot.isUncoloredWhite ? ot.fill : ot.shade;
+    const fillOpacity = isRaised || ot.isUncoloredWhite ? '0.97' : '0.88';
+    const d = `M ${(-halfInner).toFixed(1)} 2 L ${(-halfOuter).toFixed(1)} ${(-outReach).toFixed(1)} Q 0 ${(-outReach - 2.6).toFixed(1)} ${halfOuter.toFixed(1)} ${(-outReach).toFixed(1)} L ${halfInner.toFixed(1)} 2 Z`;
 
-  for (let i = 0; i <= 16; i++) {
-    const x = 21 + (topSpan * i) / 16;
-    const tilt = i % 2 === 0 ? -1.8 : 1.8;
-    // 頂邊褶線 + 暗折面
-    pleatDetails.push(
-      `<path d="M ${x.toFixed(1)} 25.5 Q ${(x + tilt).toFixed(1)} 14.5 ${x.toFixed(1)} 5.8" fill="none" stroke="${ot.detailInk}" stroke-opacity="${(ot.detailInkOpacity * 0.72).toFixed(2)}" stroke-width="1.15" stroke-linecap="round"/>`,
-      `<path d="M ${x.toFixed(1)} ${H - 25.5} Q ${(x + tilt).toFixed(1)} ${H - 14.5} ${x.toFixed(1)} ${H - 5.8}" fill="none" stroke="${ot.detailInk}" stroke-opacity="${(ot.detailInkOpacity * 0.72).toFixed(2)}" stroke-width="1.15" stroke-linecap="round"/>`
+    outerPleatsShadow.push(
+      `<g transform="translate(${(cx + 2).toFixed(1)} ${(cy + 3).toFixed(1)}) rotate(${angle})">
+        <path d="${d}" fill="${MANGA_SHADOW_FILL}" fill-opacity="${isRaised ? '0.18' : '0.13'}"/>
+      </g>`
     );
-    if (i < 16) {
-      const xm = x + topSpan / 32;
-      if (ot.glintOpacity > 0) {
-        pleatDetails.push(
-          `<path d="M ${(xm - 5).toFixed(1)} 11.5 Q ${xm.toFixed(1)} 8.6 ${(xm + 5).toFixed(1)} 11.5" fill="none" stroke="#FFFFFF" stroke-opacity="${(ot.glintOpacity * 0.72).toFixed(2)}" stroke-width="2" stroke-linecap="round"/>`,
-          `<path d="M ${(xm - 5).toFixed(1)} ${H - 11.5} Q ${xm.toFixed(1)} ${H - 8.6} ${(xm + 5).toFixed(1)} ${H - 11.5}" fill="none" stroke="#FFFFFF" stroke-opacity="${(ot.glintOpacity * 0.72).toFixed(2)}" stroke-width="2" stroke-linecap="round"/>`
-        );
-      }
-      if (!ot.isUncoloredWhite) {
-        pleatDetails.push(
-          `<path d="M ${(xm - 3).toFixed(1)} 24.5 L ${(xm + 3).toFixed(1)} 24.5 L ${(xm + 1.5).toFixed(1)} 17 L ${(xm - 1.5).toFixed(1)} 17 Z" fill="${ot.shade}" fill-opacity="${(ot.shadeOpacity * 0.65).toFixed(2)}"/>`,
-          `<path d="M ${(xm - 3).toFixed(1)} ${H - 24.5} L ${(xm + 3).toFixed(1)} ${H - 24.5} L ${(xm + 1.5).toFixed(1)} ${H - 17} L ${(xm - 1.5).toFixed(1)} ${H - 17} Z" fill="${ot.shade}" fill-opacity="${(ot.shadeOpacity * 0.65).toFixed(2)}"/>`
-        );
-      }
+
+    outerPleatsDecor.push(
+      `<g transform="translate(${cx.toFixed(1)} ${cy.toFixed(1)}) rotate(${angle})">
+        <path d="${d}" fill="${fillHex}" fill-opacity="${fillOpacity}" stroke="${ot.ink}" stroke-width="1.5" stroke-linejoin="round"/>
+        <!-- 褶谷內凹陰影與摺痕漫畫線 -->
+        ${
+          !ot.isUncoloredWhite && isRaised
+            ? `<path d="M ${(-halfOuter + 2).toFixed(1)} ${(-outReach + 2).toFixed(1)} L ${(-halfInner + 1.5).toFixed(1)} 1 L ${(-halfInner + 5).toFixed(1)} 1 L ${(-halfOuter + 5.5).toFixed(1)} ${(-outReach + 1.5).toFixed(1)} Z" fill="${ot.shade}" fill-opacity="${(ot.shadeOpacity * 0.72).toFixed(2)}"/>`
+            : ''
+        }
+        <path d="M ${(-halfInner * 0.45).toFixed(1)} 0.5 L ${(-halfOuter * 0.52).toFixed(1)} ${(-outReach + 3.2).toFixed(1)} M ${(halfInner * 0.45).toFixed(1)} 0.5 L ${(halfOuter * 0.52).toFixed(1)} ${(-outReach + 3.2).toFixed(1)}" fill="none" stroke="${ot.detailInk}" stroke-opacity="${(ot.detailInkOpacity * 0.62).toFixed(2)}" stroke-width="0.95" stroke-linecap="round"/>
+        ${
+          isRaised && ot.glintOpacity > 0
+            ? `<path d="M ${(-halfOuter * 0.55).toFixed(1)} ${(-outReach * 0.58).toFixed(1)} Q 0 ${(-outReach * 0.68).toFixed(1)} ${(halfOuter * 0.55).toFixed(1)} ${(-outReach * 0.58).toFixed(1)}" fill="none" stroke="#FFFFFF" stroke-opacity="${(ot.glintOpacity * 0.78).toFixed(2)}" stroke-width="2.1" stroke-linecap="round"/>`
+            : ''
+        }
+        <!-- 裙邊外緣細緻緞帶滾線 -->
+        <path d="M ${(-halfOuter + 1.5).toFixed(1)} ${(-outReach + 2.6).toFixed(1)} Q 0 ${(-outReach + 0.4).toFixed(1)} ${(halfOuter - 1.5).toFixed(1)} ${(-outReach + 2.6).toFixed(1)}" fill="none" stroke="${ot.detailInk}" stroke-opacity="${(ot.detailInkOpacity * 0.45).toFixed(2)}" stroke-width="0.85" stroke-linecap="round"/>
+      </g>`
+    );
+  };
+
+  // 先繪底層凹褶片（奇數片），再繪上層凸褶片（偶數片）營造真實重疊盒褶立體裙邊
+  const allPleats: Array<{
+    cx: number;
+    cy: number;
+    angle: number;
+    halfInner: number;
+    halfOuter: number;
+    outReach: number;
+    isRaised: boolean;
+  }> = [];
+
+  // 四角扇形展開褶（每角 3 片扇形褶自然包覆圓角）
+  const corners = [
+    { x: skirtBaseX + 6, y: skirtBaseY + 6, baseAngle: -45 },
+    { x: W - skirtBaseX - 6, y: skirtBaseY + 6, baseAngle: 45 },
+    { x: W - skirtBaseX - 6, y: H - skirtBaseY - 6, baseAngle: 135 },
+    { x: skirtBaseX + 6, y: H - skirtBaseY - 6, baseAngle: 225 },
+  ];
+  for (const c of corners) {
+    for (const [idx, delta] of [-26, 0, 26].entries()) {
+      allPleats.push({
+        cx: c.x,
+        cy: c.y,
+        angle: c.baseAngle + delta,
+        halfInner: 9.5,
+        halfOuter: 15.5,
+        outReach: 34,
+        isRaised: idx === 1,
+      });
     }
   }
 
-  for (let i = 0; i <= 22; i++) {
-    const y = 21 + (sideSpan * i) / 22;
-    const tilt = i % 2 === 0 ? -1.8 : 1.8;
-    pleatDetails.push(
-      `<path d="M 25.5 ${y.toFixed(1)} Q 14.5 ${(y + tilt).toFixed(1)} 5.8 ${y.toFixed(1)}" fill="none" stroke="${ot.detailInk}" stroke-opacity="${(ot.detailInkOpacity * 0.72).toFixed(2)}" stroke-width="1.15" stroke-linecap="round"/>`,
-      `<path d="M ${W - 25.5} ${y.toFixed(1)} Q ${W - 14.5} ${(y + tilt).toFixed(1)} ${W - 5.8} ${y.toFixed(1)}" fill="none" stroke="${ot.detailInk}" stroke-opacity="${(ot.detailInkOpacity * 0.72).toFixed(2)}" stroke-width="1.15" stroke-linecap="round"/>`
+  // 頂邊與底邊盒褶裙片
+  const topLeft = skirtBaseX + 20;
+  const topRight = W - skirtBaseX - 20;
+  for (let i = 0; i < topPleatCount; i++) {
+    const x = topLeft + ((topRight - topLeft) * (i + 0.5)) / topPleatCount;
+    const isRaised = i % 2 === 0;
+    allPleats.push(
+      {
+        cx: x,
+        cy: skirtBaseY,
+        angle: 0,
+        halfInner: 13.5,
+        halfOuter: isRaised ? 17.5 : 15.5,
+        outReach: isRaised ? 34 : 31.5,
+        isRaised,
+      },
+      {
+        cx: x,
+        cy: H - skirtBaseY,
+        angle: 180,
+        halfInner: 13.5,
+        halfOuter: isRaised ? 17.5 : 15.5,
+        outReach: isRaised ? 34 : 31.5,
+        isRaised,
+      }
     );
-    if (i < 22) {
-      const ym = y + sideSpan / 44;
-      if (ot.glintOpacity > 0) {
-        pleatDetails.push(
-          `<path d="M 11.5 ${(ym - 5).toFixed(1)} Q 8.6 ${ym.toFixed(1)} 11.5 ${(ym + 5).toFixed(1)}" fill="none" stroke="#FFFFFF" stroke-opacity="${(ot.glintOpacity * 0.72).toFixed(2)}" stroke-width="2" stroke-linecap="round"/>`,
-          `<path d="M ${W - 11.5} ${(ym - 5).toFixed(1)} Q ${W - 8.6} ${ym.toFixed(1)} ${W - 11.5} ${(ym + 5).toFixed(1)}" fill="none" stroke="#FFFFFF" stroke-opacity="${(ot.glintOpacity * 0.72).toFixed(2)}" stroke-width="2" stroke-linecap="round"/>`
-        );
-      }
-      if (!ot.isUncoloredWhite) {
-        pleatDetails.push(
-          `<path d="M 24.5 ${(ym - 3).toFixed(1)} L 24.5 ${(ym + 3).toFixed(1)} L 17 ${(ym + 1.5).toFixed(1)} L 17 ${(ym - 1.5).toFixed(1)} Z" fill="${ot.shade}" fill-opacity="${(ot.shadeOpacity * 0.65).toFixed(2)}"/>`,
-          `<path d="M ${W - 24.5} ${(ym - 3).toFixed(1)} L ${W - 24.5} ${(ym + 3).toFixed(1)} L ${W - 17} ${(ym + 1.5).toFixed(1)} L ${W - 17} ${(ym - 1.5).toFixed(1)} Z" fill="${ot.shade}" fill-opacity="${(ot.shadeOpacity * 0.65).toFixed(2)}"/>`
-        );
-      }
-    }
   }
 
-  // 四角緞帶放射收褶線
-  const cornerPleats = `
-    <path d="M 26 26 L 10 10 M 26 26 L 16 7 M 26 26 L 7 16" stroke="${ot.detailInk}" stroke-opacity="${(ot.detailInkOpacity * 0.8).toFixed(2)}" stroke-width="1.15" stroke-linecap="round"/>
-    <path d="M ${W - 26} 26 L ${W - 10} 10 M ${W - 26} 26 L ${W - 16} 7 M ${W - 26} 26 L ${W - 7} 16" stroke="${ot.detailInk}" stroke-opacity="${(ot.detailInkOpacity * 0.8).toFixed(2)}" stroke-width="1.15" stroke-linecap="round"/>
-    <path d="M 26 ${H - 26} L 10 ${H - 10} M 26 ${H - 26} L 16 ${H - 7} M 26 ${H - 26} L 7 ${H - 16}" stroke="${ot.detailInk}" stroke-opacity="${(ot.detailInkOpacity * 0.8).toFixed(2)}" stroke-width="1.15" stroke-linecap="round"/>
-    <path d="M ${W - 26} ${H - 26} L ${W - 10} ${H - 10} M ${W - 26} ${H - 26} L ${W - 16} ${H - 7} M ${W - 26} ${H - 26} L ${W - 7} ${H - 16}" stroke="${ot.detailInk}" stroke-opacity="${(ot.detailInkOpacity * 0.8).toFixed(2)}" stroke-width="1.15" stroke-linecap="round"/>
-  `;
+  // 左邊與右邊盒褶裙片
+  const sideTop = skirtBaseY + 20;
+  const sideBottom = H - skirtBaseY - 20;
+  for (let i = 0; i < sidePleatCount; i++) {
+    const y = sideTop + ((sideBottom - sideTop) * (i + 0.5)) / sidePleatCount;
+    const isRaised = i % 2 === 0;
+    allPleats.push(
+      {
+        cx: skirtBaseX,
+        cy: y,
+        angle: -90,
+        halfInner: 13.5,
+        halfOuter: isRaised ? 17.5 : 15.5,
+        outReach: isRaised ? 34 : 31.5,
+        isRaised,
+      },
+      {
+        cx: W - skirtBaseX,
+        cy: y,
+        angle: 90,
+        halfInner: 13.5,
+        halfOuter: isRaised ? 17.5 : 15.5,
+        outReach: isRaised ? 34 : 31.5,
+        isRaised,
+      }
+    );
+  }
+
+  // 先畫底層凹褶再畫上層凸褶
+  for (const p of allPleats.filter((item) => !item.isRaised)) {
+    buildBoxPleatFlap(p.cx, p.cy, p.angle, p.halfInner, p.halfOuter, p.outReach, false);
+  }
+  for (const p of allPleats.filter((item) => item.isRaised)) {
+    buildBoxPleatFlap(p.cx, p.cy, p.angle, p.halfInner, p.halfOuter, p.outReach, true);
+  }
+
+  // 外側裙邊打底環帶（確保褶片縫隙絕不漏白，並提供完整點擊熱區）
+  const skirtBackBand = `M -4 14 Q -4 -4 14 -4 L ${W - 14} -4 Q ${W + 4} -4 ${W + 4} 14 L ${W + 4} ${H - 14} Q ${W + 4} ${H + 4} ${W - 14} ${H + 4} L 14 ${H + 4} Q -4 ${H + 4} -4 ${H - 14} Z M 22 22 L 22 ${H - 22} L ${W - 22} ${H - 22} L ${W - 22} 22 Z`;
 
   const outerDecor = `
-    <path d="${outerWavePath} ${innerCutoutPath}" fill="${ot.fill}" fill-opacity="0.94" fill-rule="evenodd" stroke="${ot.ink}" stroke-width="1.65" stroke-linejoin="round"/>
-    ${pleatDetails.join('')}
-    ${cornerPleats}
-    <rect x="23.5" y="23.5" width="${W - 47}" height="${H - 47}" rx="5" fill="none" stroke="${ot.detailInk}" stroke-opacity="${(ot.detailInkOpacity * 0.55).toFixed(2)}" stroke-width="0.95" stroke-dasharray="4 3"/>
+    <path d="${skirtBackBand}" fill="${ot.isUncoloredWhite ? '#FFFFFF' : ot.shade}" fill-opacity="0.82" fill-rule="evenodd" stroke="${ot.ink}" stroke-width="1.2"/>
+    ${outerPleatsDecor.join('')}
   `;
 
   const outerShadow = `
-    <rect x="29" y="29" width="${W - 58}" height="${H - 58}" rx="6" fill="none" stroke="${MANGA_SHADOW_FILL}" stroke-opacity="0.18" stroke-width="5"/>
-    <rect x="6" y="6" width="${W - 12}" height="${H - 12}" rx="16" fill="none" stroke="${MANGA_SHADOW_FILL}" stroke-opacity="0.12" stroke-width="3"/>
+    ${outerPleatsShadow.join('')}
+    <rect x="24" y="24" width="${W - 48}" height="${H - 48}" rx="8" fill="none" stroke="${MANGA_SHADOW_FILL}" stroke-opacity="0.16" stroke-width="4.5"/>
   `;
 
   const outerHighlight = `
-    <rect x="4" y="4" width="${W - 8}" height="${H - 8}" rx="16" fill="none" stroke="#F43F5E" stroke-width="3" stroke-dasharray="8 5"/>
-    <rect x="27" y="27" width="${W - 54}" height="${H - 54}" rx="6" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-dasharray="8 5"/>
+    <rect x="-12" y="-12" width="${W + 24}" height="${H + 24}" rx="22" fill="none" stroke="#F43F5E" stroke-width="3" stroke-dasharray="8 5"/>
+    <rect x="22" y="22" width="${W - 44}" height="${H - 44}" rx="7" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-dasharray="8 5"/>
   `;
 
-  // 內層花瓣蕾絲：沿 x=27..353, y=27..478 向內展開 11px（止於 ~38px，完全不觸碰中央 65% 安全區 x=46..334, y=60..445）
-  const laceSamples = sampleOrientedPerimeter(27, 27, 20, 28);
-  const lacePetals = laceSamples
-    .map((p) => {
-      if (p.isCorner) {
-        return `
-          <g transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) rotate(${p.angle})">
-            <path d="M -7 0 C -8 8 -4 12 0 12 C 4 12 8 8 7 0 Z" fill="${it.fill}" stroke="${it.ink}" stroke-width="1.25" stroke-linejoin="round"/>
-            <circle cx="0" cy="6.2" r="2.1" fill="#FFFFFF" fill-opacity="0.88" stroke="${it.detailInk}" stroke-opacity="0.65" stroke-width="0.85"/>
-          </g>
-        `;
-      }
-      return `
-        <g transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) rotate(${p.angle})">
-          <path d="M -8.6 0 C -8.6 8.2 -4.2 11.4 0 11.4 C 4.2 11.4 8.6 8.2 8.6 0 Z" fill="${it.fill}" fill-opacity="0.96" stroke="${it.ink}" stroke-width="1.25" stroke-linejoin="round"/>
-          <path d="M -4.2 2.2 Q 0 8.2 4.2 2.2" fill="none" stroke="${it.detailInk}" stroke-opacity="${(it.detailInkOpacity * 0.58).toFixed(2)}" stroke-width="0.85" stroke-linecap="round"/>
-          <ellipse cx="0" cy="6.4" rx="2.1" ry="1.6" fill="#FFFFFF" fill-opacity="0.86" stroke="${it.detailInk}" stroke-opacity="0.58" stroke-width="0.75"/>
-          <circle cx="0" cy="12.6" r="1.25" fill="${it.fill}" stroke="${it.ink}" stroke-width="0.8"/>
-        </g>
-      `;
-    })
-    .join('');
+  // =========================================================================
+  // 2. 內側細緞帶滾邊：緊貼卡窗四周之平整細鍛帶包邊（寬 11.5px，完全覆蓋裙邊內接縫，嚴格位於安全區外）
+  // =========================================================================
+  const trimOut = 18;
+  const trimIn = 29.5;
+  const innerTrimFrame = `M ${trimOut} ${trimOut + 8} Q ${trimOut} ${trimOut} ${trimOut + 8} ${trimOut} L ${W - trimOut - 8} ${trimOut} Q ${W - trimOut} ${trimOut} ${W - trimOut} ${trimOut + 8} L ${W - trimOut} ${H - trimOut - 8} Q ${W - trimOut} ${H - trimOut} ${W - trimOut - 8} ${H - trimOut} L ${trimOut + 8} ${H - trimOut} Q ${trimOut} ${H - trimOut} ${trimOut} ${H - trimOut - 8} Z M ${trimIn} ${trimIn + 4} L ${trimIn} ${H - trimIn - 4} Q ${trimIn} ${H - trimIn} ${trimIn + 4} ${H - trimIn} L ${W - trimIn - 4} ${H - trimIn} Q ${W - trimIn} ${H - trimIn} ${W - trimIn} ${H - trimIn - 4} L ${W - trimIn} ${trimIn + 4} Q ${W - trimIn} ${trimIn} ${W - trimIn - 4} ${trimIn} L ${trimIn + 4} ${trimIn} Q ${trimIn} ${trimIn} ${trimIn} ${trimIn + 4} Z`;
 
+  // 四角 45° 斜接緞帶摺縫線＋雙側細緻織帶車縫邊線
   const innerDecor = `
-    <rect x="33" y="33" width="${W - 66}" height="${H - 66}" rx="6" fill="none" stroke="transparent" stroke-width="14"/>
-    ${lacePetals}
-    <rect x="27" y="27" width="${W - 54}" height="${H - 54}" rx="5" fill="none" stroke="${it.fill}" stroke-width="4.2"/>
-    <rect x="25.2" y="25.2" width="${W - 50.4}" height="${H - 50.4}" rx="6" fill="none" stroke="${it.ink}" stroke-width="1.3"/>
-    <rect x="29" y="29" width="${W - 58}" height="${H - 58}" rx="4" fill="none" stroke="${it.detailInk}" stroke-opacity="0.48" stroke-width="0.85" stroke-dasharray="2.5 2.5"/>
+    <rect x="${(trimOut + trimIn) * 0.5}" y="${(trimOut + trimIn) * 0.5}" width="${W - (trimOut + trimIn)}" height="${H - (trimOut + trimIn)}" rx="7" fill="none" stroke="transparent" stroke-width="18"/>
+    <path d="${innerTrimFrame}" fill="${it.fill}" fill-opacity="0.98" fill-rule="evenodd" stroke="${it.ink}" stroke-width="1.55" stroke-linejoin="round"/>
+    <!-- 細緞帶外／內兩條細緻織紋邊線 -->
+    <rect x="${trimOut + 2.6}" y="${trimOut + 2.6}" width="${W - (trimOut + 2.6) * 2}" height="${H - (trimOut + 2.6) * 2}" rx="6.5" fill="none" stroke="${it.detailInk}" stroke-opacity="${(it.detailInkOpacity * 0.45).toFixed(2)}" stroke-width="0.85" stroke-dasharray="4 2.5"/>
+    <rect x="${trimIn - 2.6}" y="${trimIn - 2.6}" width="${W - (trimIn - 2.6) * 2}" height="${H - (trimIn - 2.6) * 2}" rx="4.5" fill="none" stroke="${it.detailInk}" stroke-opacity="${(it.detailInkOpacity * 0.45).toFixed(2)}" stroke-width="0.85" stroke-dasharray="4 2.5"/>
+    <!-- 緞帶絲光反光中線 -->
+    ${
+      it.glintOpacity > 0
+        ? `<rect x="${(trimOut + trimIn) * 0.5}" y="${(trimOut + trimIn) * 0.5}" width="${W - (trimOut + trimIn)}" height="${H - (trimOut + trimIn)}" rx="5.5" fill="none" stroke="#FFFFFF" stroke-opacity="${(it.glintOpacity * 0.55).toFixed(2)}" stroke-width="2"/>`
+        : ''
+    }
+    <!-- 四角斜接 45° 摺痕 -->
+    <path d="M ${trimOut + 1} ${trimOut + 1} L ${trimIn} ${trimIn} M ${W - trimOut - 1} ${trimOut + 1} L ${W - trimIn} ${trimIn} M ${W - trimOut - 1} ${H - trimOut - 1} L ${W - trimIn} ${H - trimIn} M ${trimOut + 1} ${H - trimOut - 1} L ${trimIn} ${H - trimIn}" stroke="${it.ink}" stroke-opacity="0.72" stroke-width="1.25" stroke-linecap="round"/>
   `;
 
   const innerShadow = `
-    <rect x="36.5" y="36.5" width="${W - 73}" height="${H - 73}" rx="7" fill="none" stroke="${MANGA_SHADOW_FILL}" stroke-opacity="0.14" stroke-width="4"/>
+    <rect x="${trimIn + 2.2}" y="${trimIn + 2.2}" width="${W - (trimIn + 2.2) * 2}" height="${H - (trimIn + 2.2) * 2}" rx="5" fill="none" stroke="${MANGA_SHADOW_FILL}" stroke-opacity="0.18" stroke-width="3.8"/>
+    <rect x="${trimOut - 1}" y="${trimOut - 1}" width="${W - (trimOut - 1) * 2}" height="${H - (trimOut - 1) * 2}" rx="8" fill="none" stroke="${MANGA_SHADOW_FILL}" stroke-opacity="0.14" stroke-width="2.5"/>
   `;
 
   const innerHighlight = `
-    <rect x="31" y="31" width="${W - 62}" height="${H - 62}" rx="8" fill="none" stroke="#F43F5E" stroke-width="3" stroke-dasharray="6 4"/>
+    <rect x="${trimOut}" y="${trimOut}" width="${W - trimOut * 2}" height="${H - trimOut * 2}" rx="8" fill="none" stroke="#F43F5E" stroke-width="2.8" stroke-dasharray="6 4"/>
+    <rect x="${trimIn}" y="${trimIn}" width="${W - trimIn * 2}" height="${H - trimIn * 2}" rx="5" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-dasharray="6 4"/>
   `;
 
   return [

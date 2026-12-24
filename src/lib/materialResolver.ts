@@ -61,8 +61,8 @@ export function resolveMaterialSummary(
       items.push({
         id: 'mat-border-ribbon-outer',
         category: 'ribbon_lace',
-        itemName: `1.5cm 半透明緞帶（${info.name}）`,
-        quantityHint: '約 50cm（四周包邊用）',
+        itemName: `寬版打褶緞帶裙邊（${info.name}）`,
+        quantityHint: '約 60cm（四周褶皺裙邊）',
         suggestedHex: outer.color,
         suggestedColorName: info.name,
       });
@@ -72,8 +72,8 @@ export function resolveMaterialSummary(
       items.push({
         id: 'mat-border-ribbon-inner',
         category: 'ribbon_lace',
-        itemName: `細版蕾絲滾邊條（${info.name}）`,
-        quantityHint: '約 45cm（內框滾邊）',
+        itemName: `內側細緞帶滾邊條（${info.name}）`,
+        quantityHint: '約 45cm（內框滾邊收口）',
         suggestedHex: inner.color,
         suggestedColorName: info.name,
       });

@@ -248,64 +248,79 @@ describe('recipeShare (M7 URL recipe codec & localStorage auto-save)', () => {
     expect(hydrated?.tintStrength).toBe(0.72);
   });
 
-  it('round-trips all newly added sticker & graphic accessories through compact URL codes with zero collisions', () => {
-    const sampleNewTypes = [
-      'pearl_dot',
-      'rhinestone_gem',
-      'wing_angel',
-      'wing_devil',
-      'headwear_cat_ears',
-      'headwear_bunny_ears',
-      'headwear_dog_ears',
-      'headwear_fox_ears',
-      'headwear_angel_halo',
-      'headwear_devil_horns',
-      'fruit_strawberry',
-      'fruit_cherry',
-      'fruit_lemon',
-      'sweet_gummy_bear',
-      'sweet_candy',
-      'sweet_lollipop',
-      'sweet_macaron',
-      'flower_daisy',
-      'flower_rose',
-      'shell_scallop',
-      'shell_conch',
-      'clear_bubble',
-      'clear_ice_cube',
-      'clear_water_drop',
-      'charm_cross',
-      'charm_heart_lock',
-      'charm_safety_pin',
-      'charm_button',
-      'sticker_doodle_heart',
-      'sticker_music_note',
-      'sticker_washi_tape',
-      'sticker_word_cute',
-      'sticker_word_angel',
-    ] as const;
+  it('round-trips all newly added ribbon craft, sticker & graphic accessories through compact URL codes with zero collisions', () => {
+    const batches = [
+      [
+        'bow_tie',
+        'ribbon_lace_up',
+        'ribbon_lace_trim',
+        'ribbon_lace_corner',
+        'ribbon_rose',
+        'chain_metal_draped',
+        'chain_metal_u',
+        'chain_metal_swag',
+        'bijou_brooch',
+        'pearl_dot',
+        'rhinestone_gem',
+        'wing_angel',
+        'wing_devil',
+        'headwear_cat_ears',
+        'headwear_bunny_ears',
+        'headwear_dog_ears',
+        'headwear_fox_ears',
+        'headwear_angel_halo',
+        'headwear_devil_horns',
+        'fruit_strawberry',
+        'fruit_cherry',
+        'fruit_lemon',
+      ] as const,
+      [
+        'sweet_gummy_bear',
+        'sweet_candy',
+        'sweet_lollipop',
+        'sweet_macaron',
+        'flower_daisy',
+        'flower_rose',
+        'shell_scallop',
+        'shell_conch',
+        'clear_bubble',
+        'clear_ice_cube',
+        'clear_water_drop',
+        'charm_cross',
+        'charm_heart_lock',
+        'charm_safety_pin',
+        'charm_button',
+        'sticker_doodle_heart',
+        'sticker_music_note',
+        'sticker_washi_tape',
+        'sticker_word_cute',
+        'sticker_word_angel',
+      ] as const,
+    ];
 
-    let design: CardDesignState = {
-      ...createTemplateDesign('korean_guka'),
-      decorItems: [],
-    };
-    for (const typeId of sampleNewTypes) {
-      design = addAccessoryInstance(design, typeId, '#E87996').design;
+    for (const batch of batches) {
+      let design: CardDesignState = {
+        ...createTemplateDesign('korean_guka'),
+        decorItems: [],
+      };
+      for (const typeId of batch) {
+        design = addAccessoryInstance(design, typeId, '#E87996').design;
+      }
+
+      const encoded = encodeRecipeToParam({
+        design,
+        supportSeedHex: '#E87996',
+        supportSeedSource: 'extracted',
+        activePaletteStyleId: 'idol_stage',
+      });
+
+      const decoded = decodeRecipeFromParam(encoded);
+      expect(decoded.ok).toBe(true);
+      if (!decoded.ok) return;
+
+      expect(decoded.recipe.design.decorItems.map((i) => i.typeId)).toEqual([
+        ...batch,
+      ]);
     }
-
-    const encoded = encodeRecipeToParam({
-      design,
-      supportSeedHex: '#E87996',
-      supportSeedSource: 'extracted',
-      activePaletteStyleId: 'idol_stage',
-    });
-
-    const decoded = decodeRecipeFromParam(encoded);
-    expect(decoded.ok).toBe(true);
-    if (!decoded.ok) return;
-
-    expect(decoded.recipe.design.decorItems.map((i) => i.typeId)).toEqual([
-      ...sampleNewTypes,
-    ]);
   });
 });

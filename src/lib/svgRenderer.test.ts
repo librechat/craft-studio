@@ -126,7 +126,8 @@ describe('M2 two-layer SVG templates and modular accessories', () => {
 
   it('cycles through multiple instances of the same accessory type in order', () => {
     let design = createTemplateDesign('ribbon_ita');
-    // ribbon_ita 預設有 2 個 chain_draped，再新增 1 個驗證 3 件循環輪替
+    // ribbon_ita 預設有 1 個 chain_draped，再新增 2 個驗證 3 件循環輪替
+    design = addAccessoryInstance(design, 'chain_draped', '#FFFFFF').design;
     design = addAccessoryInstance(design, 'chain_draped', '#FFFFFF').design;
     const first = getNextCyclingInstanceId(design.decorItems, 'chain_draped', null);
     expect(first).toBe('chain_draped-1');
@@ -183,16 +184,30 @@ describe('M2 two-layer SVG templates and modular accessories', () => {
     expect(bowMarkup).toContain('#D4AF37');
     expect(bowMarkup).toContain(MANGA_INK);
 
-    // 3. 配件庫改提供「垂墜長鍊條」、「縱向雙掛鍊（U型）」與「橫向鍊條」，隱藏舊版四角珠鍊但保留相容渲染
+    // 3. 配件庫包含雙層有尾蝴蝶結、無尾領結、X形細帶、蕾絲條／三角角蕾絲、緞帶折玫瑰、寶石花盤扣與 6 款珍珠／金屬鍊條，隱藏舊版四角珠鍊
     const visibleIds = ACCESSORY_LIST.map((d) => d.typeId);
+    expect(visibleIds).toContain('bow');
+    expect(visibleIds).toContain('bow_tie');
+    expect(visibleIds).toContain('ribbon_lace_up');
+    expect(visibleIds).toContain('ribbon_lace_trim');
+    expect(visibleIds).toContain('ribbon_lace_corner');
+    expect(visibleIds).toContain('ribbon_rose');
+    expect(visibleIds).toContain('bijou_brooch');
+    expect(visibleIds).toContain('chain_metal_draped');
+    expect(visibleIds).toContain('chain_metal_u');
+    expect(visibleIds).toContain('chain_metal_swag');
     expect(visibleIds).toContain('chain_draped');
     expect(visibleIds).toContain('chain_vertical_u');
     expect(visibleIds).toContain('chain_horizontal');
     expect(visibleIds).not.toContain('pearl_corner');
 
+    // 無尾領結為單色配件（無 dualColor）；有尾蝴蝶結與寶石花盤扣支援雙色換色
+    expect(ACCESSORY_REGISTRY.bow_tie.dualColor).toBeUndefined();
+    expect(ACCESSORY_REGISTRY.bijou_brooch.dualColor).toBeDefined();
+
     // 所有配件點選新增至畫板時一律預設保持水平（rotation: 0），與配件庫圖示方向一致；
     // 且全數配件在未上色（#FFFFFF）狀態下皆須為黑邊（MANGA_INK）＋純白填充，零 <text> / <filter> / NaN
-    expect(ACCESSORY_LIST.length).toBeGreaterThanOrEqual(43);
+    expect(ACCESSORY_LIST.length).toBeGreaterThanOrEqual(52);
     for (const def of ACCESSORY_LIST) {
       const emptyDesign = {
         ...createTemplateDesign('ribbon_ita'),

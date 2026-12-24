@@ -16,8 +16,15 @@ export const TEMPLATE_DEFINITIONS: Record<TemplateStyleId, TemplateDefinition> =
     name: '絲帶痛卡套風',
     shortName: '絲帶痛卡套',
     badge: '風格 A',
-    description: '日系打褶緞帶包邊＋透空花瓣蕾絲＋雙色雙層蝴蝶結與垂墜／橫向珠鍊。',
-    featuredAccessories: ['bow', 'chain_draped', 'chain_vertical_u', 'chain_horizontal'],
+    description: '外側立體打褶粗緞帶裙邊＋內側細緞帶滾邊＋雙層有尾大蝴蝶結、無尾領結、寶石花盤扣與 X 形交叉細帶。',
+    featuredAccessories: [
+      'bow',
+      'bow_tie',
+      'ribbon_lace_up',
+      'bijou_brooch',
+      'chain_metal_swag',
+      'chain_draped',
+    ],
   },
   cream_glue: {
     id: 'cream_glue',
@@ -75,14 +82,14 @@ export function createTemplateDesign(
     return {
       templateId,
       borderSegments: [
-        { id: 'ribbon_outer', label: '外層打褶緞帶', color: primary, opacity: 0.94 },
-        { id: 'ribbon_inner', label: '內層花瓣蕾絲', color: '#FFFFFF' },
+        { id: 'ribbon_outer', label: '外側粗緞帶裙邊', color: primary, opacity: 0.96 },
+        { id: 'ribbon_inner', label: '內側細緞帶滾邊', color: '#FFFFFF' },
       ],
       decorItems: [
         {
           instanceId: 'bow-1',
           typeId: 'bow',
-          label: '雙層蝴蝶結 #1',
+          label: '雙層有尾蝴蝶結 #1',
           x: 190,
           y: 34,
           scale: 1,
@@ -91,32 +98,42 @@ export function createTemplateDesign(
           accentColor: '#FFFFFF',
         },
         {
-          instanceId: 'bow-2',
-          typeId: 'bow',
-          label: '雙層蝴蝶結 #2',
+          instanceId: 'bijou_brooch-1',
+          typeId: 'bijou_brooch',
+          label: '寶石花盤扣 #1',
           x: 190,
-          y: 474,
-          scale: 0.68,
+          y: 34,
+          scale: 0.85,
           rotation: 0,
+          color: primary,
+          accentColor: accent,
+        },
+        {
+          instanceId: 'bow_tie-1',
+          typeId: 'bow_tie',
+          label: '無尾領結 #1',
+          x: 304,
+          y: 468,
+          scale: 0.82,
+          rotation: -12,
           color: secondary,
-          accentColor: primary,
+        },
+        {
+          instanceId: 'ribbon_lace_up-1',
+          typeId: 'ribbon_lace_up',
+          label: '右側 X形細帶',
+          x: 356,
+          y: 252,
+          scale: 0.96,
+          rotation: 0,
+          color: '#FFFFFF',
         },
         {
           instanceId: 'chain_draped-1',
           typeId: 'chain_draped',
           label: '左側垂墜鍊條',
           x: 22,
-          y: 176,
-          scale: 0.95,
-          rotation: 0,
-          color: '#FFFFFF',
-        },
-        {
-          instanceId: 'chain_draped-2',
-          typeId: 'chain_draped',
-          label: '右側垂墜鍊條',
-          x: 358,
-          y: 176,
+          y: 248,
           scale: 0.95,
           rotation: 0,
           color: '#FFFFFF',
@@ -278,6 +295,20 @@ export function recolorDesignPreservingLayout(
           color: seq % 2 === 0 ? primary : secondary,
           accentColor: seq % 2 === 0 ? secondary : accent,
         };
+      case 'bow_tie':
+        return { ...item, color: seq % 2 === 0 ? secondary : primary };
+      case 'ribbon_lace_up':
+      case 'ribbon_lace_trim':
+      case 'ribbon_lace_corner':
+        return { ...item, color: '#FFFFFF' };
+      case 'ribbon_rose':
+        return { ...item, color: rolePalette[seq % rolePalette.length] };
+      case 'bijou_brooch':
+        return { ...item, color: primary, accentColor: accent };
+      case 'chain_metal_draped':
+      case 'chain_metal_u':
+      case 'chain_metal_swag':
+        return { ...item, color: accent };
       case 'chain_draped':
       case 'chain_vertical_u':
       case 'chain_horizontal':
@@ -397,6 +428,41 @@ export function recolorDesignWithPalette(
             : accent;
         return { ...item, color: bowColor, accentColor: bowAccent };
       }
+      case 'bow_tie':
+        return {
+          ...item,
+          color: isDark
+            ? seq % 2 === 0
+              ? primary
+              : secondary
+            : seq % 2 === 0
+              ? secondary
+              : primary,
+        };
+      case 'ribbon_lace_up':
+        return { ...item, color: isDark ? accent : secondary };
+      case 'ribbon_lace_trim':
+      case 'ribbon_lace_corner':
+        return { ...item, color: isDark ? accent : '#FFFFFF' };
+      case 'ribbon_rose':
+        return {
+          ...item,
+          color: isDark
+            ? seq % 2 === 0
+              ? secondary
+              : primary
+            : rolePalette[seq % rolePalette.length],
+        };
+      case 'bijou_brooch':
+        return {
+          ...item,
+          color: isDark || isY2k ? secondary : primary,
+          accentColor: accent,
+        };
+      case 'chain_metal_draped':
+      case 'chain_metal_u':
+      case 'chain_metal_swag':
+        return { ...item, color: accent };
       case 'chain_draped':
       case 'chain_vertical_u':
       case 'chain_horizontal':

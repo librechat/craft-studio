@@ -1,5 +1,6 @@
 import { FRUITS_SWEETS_ACCESSORIES } from '@/data/accessoryPacks/fruitsSweets';
 import { NATURE_CHARM_ACCESSORIES } from '@/data/accessoryPacks/natureCharms';
+import { RIBBON_CRAFT_ACCESSORIES } from '@/data/accessoryPacks/ribbonCraft';
 import { STICKER_EXTRA_ACCESSORIES } from '@/data/accessoryPacks/stickerExtras';
 import { WINGS_HEADWEAR_ACCESSORIES } from '@/data/accessoryPacks/wingsHeadwear';
 import {
@@ -42,87 +43,90 @@ export const ACCESSORY_GROUPS: AccessoryGroupDefinition[] = [
  * - 零 <text> / <filter> / <foreignObject>，確保 50%～300% 縮放與 iOS Safari PNG 匯出 100% 銳利。
  */
 export const ACCESSORY_REGISTRY: Record<AccessoryTypeId, AccessoryDefinition> = {
-  /** 1. 雙層蝴蝶結（支援外層主色 + 內層輔色雙色換色） */
+  /** 1. 雙層有尾蝴蝶結（對照實拍參考圖重製：寬版挺括梯形緞帶結＋斜剪尾帶＋雙層獨立換色） */
   bow: {
     typeId: 'bow',
-    name: '雙層蝴蝶結',
-    shortName: '雙層結',
+    name: '雙層有尾蝴蝶結',
+    shortName: '有尾結',
     group: 'ribbons_chains',
     category: 'ribbon_ita',
     materialCategory: 'ribbon_lace',
     defaultScale: 1,
     maxCount: 6,
-    hitRadius: 44,
-    previewViewBox: '-58 -40 116 98',
+    hitRadius: 46,
+    previewViewBox: '-64 -38 128 102',
     dualColor: {
       primaryLabel: '外層主色',
       accentLabel: '內層輔色',
       defaultAccentColor: '#FFFFFF',
     },
     spawnSlots: [
-      { x: 190, y: 34, rotation: 0 },
-      { x: 190, y: 474, rotation: 0 },
-      { x: 58, y: 52, rotation: -22 },
-      { x: 322, y: 52, rotation: 22 },
-      { x: 58, y: 454, rotation: 20 },
-      { x: 322, y: 454, rotation: -20 },
+      { x: 190, y: 32, rotation: 0 },
+      { x: 190, y: 472, rotation: 0 },
+      { x: 64, y: 50, rotation: 0 },
+      { x: 316, y: 50, rotation: 0 },
+      { x: 64, y: 454, rotation: 0 },
+      { x: 316, y: 454, rotation: 0 },
     ],
     renderDecor: (item) => {
       const p = buildMangaTokens(item.color, '#FFFFFF');
       const a = buildMangaTokens(item.accentColor ?? '#FFFFFF', '#FFFFFF');
       return `
-        <!-- 外層長飄帶（主色） -->
-        <path d="M -9 6 C -18 22 -27 36 -37 49 L -22 42 L -14 52 C -8 37 -4 22 -2 8 Z" fill="${p.fill}" stroke="${p.ink}" stroke-width="1.65" stroke-linejoin="round"/>
-        <path d="M 9 6 C 18 22 27 36 37 49 L 22 42 L 14 52 C 8 37 4 22 2 8 Z" fill="${p.fill}" stroke="${p.ink}" stroke-width="1.65" stroke-linejoin="round"/>
-        <!-- 內層輔色飄帶細滾邊線 -->
-        <path d="M -8 12 C -14 24 -20 34 -26 42 M 8 12 C 14 24 20 34 26 42" fill="none" stroke="${p.detailInk}" stroke-opacity="${(p.detailInkOpacity * 0.62).toFixed(2)}" stroke-width="1.05" stroke-linecap="round"/>
+        <!-- 外層寬版斜剪長尾帶（主色＋尾端雙色滾邊條，對照實體雙層緞帶尾翼） -->
+        <path d="M -8 6 L -45 47 L -30 43 L -22 57 L -2 10 Z" fill="${p.fill}" stroke="${p.ink}" stroke-width="1.7" stroke-linejoin="round"/>
+        <path d="M 8 6 L 45 47 L 30 43 L 22 57 L 2 10 Z" fill="${p.fill}" stroke="${p.ink}" stroke-width="1.7" stroke-linejoin="round"/>
+        <!-- 尾帶輔色滾條（還原參考圖尾端撞色裝飾橫條） -->
+        <path d="M -39 40 L -25 49.5 L -22.5 44.5 L -35 35.5 Z" fill="${a.fill}" stroke="${a.ink}" stroke-width="1.2" stroke-linejoin="round"/>
+        <path d="M 39 40 L 25 49.5 L 22.5 44.5 L 35 35.5 Z" fill="${a.fill}" stroke="${a.ink}" stroke-width="1.2" stroke-linejoin="round"/>
+        <path d="M -10 13 L -28 38 M 10 13 L 28 38" fill="none" stroke="${p.detailInk}" stroke-opacity="${(p.detailInkOpacity * 0.55).toFixed(2)}" stroke-width="1" stroke-linecap="round"/>
 
-        <!-- 外層大蝴蝶結耳（主色＋漫畫摺線） -->
-        <path d="M -5 -4 C -20 -29 -53 -26 -54 -1 C -55 20 -24 24 -5 8 Z" fill="${p.fill}" stroke="${p.ink}" stroke-width="1.75" stroke-linejoin="round"/>
-        <path d="M 5 -4 C 20 -29 53 -26 54 -1 C 55 20 24 24 5 8 Z" fill="${p.fill}" stroke="${p.ink}" stroke-width="1.75" stroke-linejoin="round"/>
+        <!-- 外層寬版挺括梯形大結耳（主色：外寬內收，不再是細長垂耳） -->
+        <path d="M -6 -7 L -54 -27 C -60 -17 -61 15 -52 24 L -6 8 Z" fill="${p.fill}" stroke="${p.ink}" stroke-width="1.8" stroke-linejoin="round"/>
+        <path d="M 6 -7 L 54 -27 C 60 -17 61 15 52 24 L 6 8 Z" fill="${p.fill}" stroke="${p.ink}" stroke-width="1.8" stroke-linejoin="round"/>
+        <!-- 外層結耳立體厚度摺緣與下緣暗面 -->
+        <path d="M -51 -22 C -47 -12 -47 10 -50 20 M 51 -22 C 47 -12 47 10 50 20" fill="none" stroke="${p.detailInk}" stroke-opacity="${(p.detailInkOpacity * 0.48).toFixed(2)}" stroke-width="1.1" stroke-linecap="round"/>
         ${
           !p.isUncoloredWhite
-            ? `<path d="M -9 5 C -24 18 -46 16 -51 2 C -46 19 -22 22 -6 8 Z" fill="${p.shade}" fill-opacity="${p.shadeOpacity.toFixed(2)}"/>
-               <path d="M 9 5 C 24 18 46 16 51 2 C 46 19 22 22 6 8 Z" fill="${p.shade}" fill-opacity="${p.shadeOpacity.toFixed(2)}"/>`
+            ? `<path d="M -10 5 L -50 21 C -53 16 -53 10 -50 5 L -11 1.5 Z" fill="${p.shade}" fill-opacity="${(p.shadeOpacity * 0.85).toFixed(2)}"/>
+               <path d="M 10 5 L 50 21 C 53 16 53 10 50 5 L 11 1.5 Z" fill="${p.shade}" fill-opacity="${(p.shadeOpacity * 0.85).toFixed(2)}"/>`
             : ''
         }
         ${
           p.glintOpacity > 0
-            ? `<path d="M -17 -14 C -28 -18 -40 -14 -45 -6 M 17 -14 C 28 -18 40 -14 45 -6" fill="none" stroke="#FFFFFF" stroke-opacity="${(p.glintOpacity * 0.82).toFixed(2)}" stroke-width="2.6" stroke-linecap="round"/>`
+            ? `<path d="M -18 -13 L -44 -21 M 18 -13 L 44 -21" fill="none" stroke="#FFFFFF" stroke-opacity="${(p.glintOpacity * 0.8).toFixed(2)}" stroke-width="2.6" stroke-linecap="round"/>`
             : ''
         }
-        <path d="M -14 -3 C -26 -9 -38 -8 -46 -3 M -13 4 C -25 7 -36 8 -44 5" fill="none" stroke="${p.detailInk}" stroke-opacity="${(p.detailInkOpacity * 0.65).toFixed(2)}" stroke-width="1.05" stroke-linecap="round"/>
-        <path d="M 14 -3 C 26 -9 38 -8 46 -3 M 13 4 C 25 7 36 8 44 5" fill="none" stroke="${p.detailInk}" stroke-opacity="${(p.detailInkOpacity * 0.65).toFixed(2)}" stroke-width="1.05" stroke-linecap="round"/>
+        <path d="M -12 -4 L -42 -14 M -12 4 L -40 13" fill="none" stroke="${p.detailInk}" stroke-opacity="${(p.detailInkOpacity * 0.62).toFixed(2)}" stroke-width="1.05" stroke-linecap="round"/>
+        <path d="M 12 -4 L 42 -14 M 12 4 L 40 13" fill="none" stroke="${p.detailInk}" stroke-opacity="${(p.detailInkOpacity * 0.62).toFixed(2)}" stroke-width="1.05" stroke-linecap="round"/>
 
-        <!-- 內層重疊小蝴蝶結耳（輔色：可獨立選第二種顏色！） -->
-        <path d="M -4 -3 C -14 -19 -37 -17 -37 0 C -37 14 -16 16 -4 6 Z" fill="${a.fill}" stroke="${a.ink}" stroke-width="1.55" stroke-linejoin="round"/>
-        <path d="M 4 -3 C 14 -19 37 -17 37 0 C 37 14 16 16 4 6 Z" fill="${a.fill}" stroke="${a.ink}" stroke-width="1.55" stroke-linejoin="round"/>
+        <!-- 內層疊加立體小結耳（輔色：可獨立選第二種顏色！） -->
+        <path d="M -5 -5 L -38 -18 C -42 -11 -42 11 -37 16 L -5 5 Z" fill="${a.fill}" stroke="${a.ink}" stroke-width="1.6" stroke-linejoin="round"/>
+        <path d="M 5 -5 L 38 -18 C 42 -11 42 11 37 16 L 5 5 Z" fill="${a.fill}" stroke="${a.ink}" stroke-width="1.6" stroke-linejoin="round"/>
         ${
           !a.isUncoloredWhite
-            ? `<path d="M -8 4 C -18 11 -31 10 -34 2 C -31 12 -16 14 -5 6 Z" fill="${a.shade}" fill-opacity="${a.shadeOpacity.toFixed(2)}"/>
-               <path d="M 8 4 C 18 11 31 10 34 2 C 31 12 16 14 5 6 Z" fill="${a.shade}" fill-opacity="${a.shadeOpacity.toFixed(2)}"/>`
+            ? `<path d="M -8 3 L -35 14 C -37 10 -37 6 -35 3 L -9 0.5 Z" fill="${a.shade}" fill-opacity="${(a.shadeOpacity * 0.8).toFixed(2)}"/>
+               <path d="M 8 3 L 35 14 C 37 10 37 6 35 3 L 9 0.5 Z" fill="${a.shade}" fill-opacity="${(a.shadeOpacity * 0.8).toFixed(2)}"/>`
             : ''
         }
-        <path d="M -11 -1 C -19 -4 -27 -3 -31 1 M 11 -1 C 19 -4 27 -3 31 1" fill="none" stroke="${a.detailInk}" stroke-opacity="${(a.detailInkOpacity * 0.72).toFixed(2)}" stroke-width="1.1" stroke-linecap="round"/>
+        <path d="M -10 -2 L -29 -8 M -10 2 L -29 8" fill="none" stroke="${a.detailInk}" stroke-opacity="${(a.detailInkOpacity * 0.72).toFixed(2)}" stroke-width="1.05" stroke-linecap="round"/>
+        <path d="M 10 -2 L 29 -8 M 10 2 L 29 8" fill="none" stroke="${a.detailInk}" stroke-opacity="${(a.detailInkOpacity * 0.72).toFixed(2)}" stroke-width="1.05" stroke-linecap="round"/>
         ${
           a.glintOpacity > 0
-            ? `<path d="M -14 -9 C -21 -11 -28 -9 -31 -4 M 14 -9 C 21 -11 28 -9 31 -4" fill="none" stroke="#FFFFFF" stroke-opacity="${(a.glintOpacity * 0.85).toFixed(2)}" stroke-width="2" stroke-linecap="round"/>`
+            ? `<path d="M -14 -8 L -30 -13 M 14 -8 L 30 -13" fill="none" stroke="#FFFFFF" stroke-opacity="${(a.glintOpacity * 0.82).toFixed(2)}" stroke-width="2" stroke-linecap="round"/>`
             : ''
         }
 
-        <!-- 中央蝴蝶結結心（外層主色束帶 + 內層輔色珍珠寶石扣） -->
-        <rect x="-10" y="-10" width="20" height="20" rx="7.5" fill="${p.fill}" stroke="${p.ink}" stroke-width="1.65"/>
-        <path d="M -7 -5 Q 0 -7 7 -5 M -7 5 Q 0 7 7 5" fill="none" stroke="${p.detailInk}" stroke-opacity="${(p.detailInkOpacity * 0.55).toFixed(2)}" stroke-width="0.95" stroke-linecap="round"/>
-        <circle cx="0" cy="0" r="6" fill="${a.fill}" stroke="${a.ink}" stroke-width="1.45"/>
-        <circle cx="-1.8" cy="-1.8" r="2" fill="#FFFFFF" fill-opacity="0.92"/>
+        <!-- 中央緊束緞帶結心（保持平整俐落，方便直接疊放「寶石花盤扣」或獨立使用） -->
+        <rect x="-9.5" y="-10.5" width="19" height="21" rx="5" fill="${a.fill}" stroke="${a.ink}" stroke-width="1.65"/>
+        <path d="M -6.5 -5 Q 0 -6.8 6.5 -5 M -6.5 5 Q 0 6.8 6.5 5" fill="none" stroke="${a.detailInk}" stroke-opacity="${(a.detailInkOpacity * 0.58).toFixed(2)}" stroke-width="1" stroke-linecap="round"/>
       `;
     },
     renderShadow: () => `
-      <path d="M -8 10 C -17 26 -26 40 -35 52 L -20 45 L -12 55 C -6 40 -2 25 0 11 Z" fill="${MANGA_SHADOW_FILL}" fill-opacity="0.2"/>
-      <path d="M 10 10 C 19 26 28 40 38 52 L 23 45 L 15 55 C 9 40 5 25 3 11 Z" fill="${MANGA_SHADOW_FILL}" fill-opacity="0.2"/>
-      <ellipse cx="-27" cy="7" rx="26" ry="15" fill="${MANGA_SHADOW_FILL}" fill-opacity="0.18"/>
-      <ellipse cx="29" cy="7" rx="26" ry="15" fill="${MANGA_SHADOW_FILL}" fill-opacity="0.18"/>
-      <circle cx="1.5" cy="4" r="9.5" fill="${MANGA_SHADOW_FILL}" fill-opacity="0.22"/>
+      <path d="M -6 10 L -43 51 L -28 47 L -20 60 L 0 14 Z" fill="${MANGA_SHADOW_FILL}" fill-opacity="0.2"/>
+      <path d="M 10 10 L 47 51 L 32 47 L 24 60 L 4 14 Z" fill="${MANGA_SHADOW_FILL}" fill-opacity="0.2"/>
+      <path d="M -4 -4 L -52 -24 C -58 -14 -59 18 -50 27 L -4 11 Z" fill="${MANGA_SHADOW_FILL}" fill-opacity="0.18"/>
+      <path d="M 8 -4 L 56 -24 C 62 -14 63 18 54 27 L 8 11 Z" fill="${MANGA_SHADOW_FILL}" fill-opacity="0.18"/>
+      <rect x="-7.5" y="-7.5" width="19" height="21" rx="5" fill="${MANGA_SHADOW_FILL}" fill-opacity="0.22"/>
     `,
   },
 
@@ -722,6 +726,7 @@ export const ACCESSORY_REGISTRY: Record<AccessoryTypeId, AccessoryDefinition> = 
     `,
   },
 
+  ...RIBBON_CRAFT_ACCESSORIES,
   ...STICKER_EXTRA_ACCESSORIES,
   ...WINGS_HEADWEAR_ACCESSORIES,
   ...FRUITS_SWEETS_ACCESSORIES,
