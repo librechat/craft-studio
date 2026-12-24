@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ACCESSORY_REGISTRY } from '@/data/accessories';
+import { ACCESSORY_LIST, ACCESSORY_REGISTRY } from '@/data/accessories';
+import { BUILTIN_OVERLAY_LIST } from '@/data/overlayPresets';
 import {
   addAccessoryInstance,
   addCustomAccessoryInstance,
@@ -15,6 +16,7 @@ import {
 } from '@/data/templates';
 import { B8_GEOMETRY } from '@/lib/b8Geometry';
 import { generateSupportPalettes } from '@/lib/colorEngine';
+import { MANGA_INK } from '@/lib/mangaVectorStyle';
 import type { CustomAccessoryAsset } from '@/types/canvas';
 import { buildTwoLayerSvgStrings, DEFAULT_EXPORT_BLEED } from './svgRenderer';
 
@@ -123,25 +125,129 @@ describe('M2 two-layer SVG templates and modular accessories', () => {
   });
 
   it('cycles through multiple instances of the same accessory type in order', () => {
-    const design = createTemplateDesign('ribbon_ita');
-    // ribbon_ita 預設有 4 個 pearl_corner
-    const first = getNextCyclingInstanceId(design.decorItems, 'pearl_corner', null);
-    expect(first).toBe('pearl_corner-1');
+    let design = createTemplateDesign('ribbon_ita');
+    // ribbon_ita 預設有 2 個 chain_draped，再新增 1 個驗證 3 件循環輪替
+    design = addAccessoryInstance(design, 'chain_draped', '#FFFFFF').design;
+    const first = getNextCyclingInstanceId(design.decorItems, 'chain_draped', null);
+    expect(first).toBe('chain_draped-1');
 
-    const second = getNextCyclingInstanceId(design.decorItems, 'pearl_corner', first);
-    expect(second).toBe('pearl_corner-2');
+    const second = getNextCyclingInstanceId(design.decorItems, 'chain_draped', first);
+    expect(second).toBe('chain_draped-2');
 
-    const third = getNextCyclingInstanceId(design.decorItems, 'pearl_corner', second);
-    expect(third).toBe('pearl_corner-3');
+    const third = getNextCyclingInstanceId(design.decorItems, 'chain_draped', second);
+    expect(third).toBe('chain_draped-3');
 
-    const fourth = getNextCyclingInstanceId(design.decorItems, 'pearl_corner', third);
-    expect(fourth).toBe('pearl_corner-4');
-
-    const wrapped = getNextCyclingInstanceId(design.decorItems, 'pearl_corner', fourth);
-    expect(wrapped).toBe('pearl_corner-1');
+    const wrapped = getNextCyclingInstanceId(design.decorItems, 'chain_draped', third);
+    expect(wrapped).toBe('chain_draped-1');
 
     // 不存在的類型回傳 null
     expect(getNextCyclingInstanceId(design.decorItems, 'cream_crown', null)).toBeNull();
+  });
+
+  it('M6.5 manga vector standard: renders crisp black-outline white-fill when uncolored, supports dual-color bow, replaces corner chain, and ships 3 built-in overlays', () => {
+    // 1. 所有 3 套邊框在純白未上色狀態下皆須為黑邊（MANGA_INK）+ 白底（#FFFFFF），且零 <text> / <filter>
+    for (const tpl of TEMPLATE_LIST) {
+      const whiteDesign = createTemplateDesign(tpl.id, ['#FFFFFF', '#FFFFFF', '#FFFFFF']);
+      whiteDesign.borderSegments = whiteDesign.borderSegments.map((s) => ({
+        ...s,
+        color: '#FFFFFF',
+      }));
+      whiteDesign.decorItems = whiteDesign.decorItems.map((i) => ({
+        ...i,
+        color: '#FFFFFF',
+        accentColor: '#FFFFFF',
+      }));
+
+      const { decorSvg, shadowSvg } = buildTwoLayerSvgStrings(whiteDesign);
+      expect(decorSvg).toContain(MANGA_INK);
+      expect(decorSvg).toContain('#FFFFFF');
+      expect(decorSvg).not.toContain('<text');
+      expect(decorSvg).not.toContain('<filter');
+      expect(shadowSvg).not.toContain('<filter');
+    }
+
+    // 2. 雙層蝴蝶結支援外層主色與內層輔色獨立渲染
+    expect(ACCESSORY_REGISTRY.bow.dualColor).toBeDefined();
+    const bowMarkup = ACCESSORY_REGISTRY.bow.renderDecor({
+      instanceId: 'bow-dual-test',
+      typeId: 'bow',
+      label: '雙層蝴蝶結 #1',
+      x: 190,
+      y: 34,
+      scale: 1,
+      rotation: 0,
+      color: '#E87996',
+      accentColor: '#D4AF37',
+    });
+    expect(bowMarkup).toContain('#E87996');
+    expect(bowMarkup).toContain('#D4AF37');
+    expect(bowMarkup).toContain(MANGA_INK);
+
+    // 3. 配件庫改提供「垂墜長鍊條」、「縱向雙掛鍊（U型）」與「橫向鍊條」，隱藏舊版四角珠鍊但保留相容渲染
+    const visibleIds = ACCESSORY_LIST.map((d) => d.typeId);
+    expect(visibleIds).toContain('chain_draped');
+    expect(visibleIds).toContain('chain_vertical_u');
+    expect(visibleIds).toContain('chain_horizontal');
+    expect(visibleIds).not.toContain('pearl_corner');
+
+    // 所有配件點選新增至畫板時一律預設保持水平（rotation: 0），與配件庫圖示方向一致；
+    // 且全數配件在未上色（#FFFFFF）狀態下皆須為黑邊（MANGA_INK）＋純白填充，零 <text> / <filter> / NaN
+    expect(ACCESSORY_LIST.length).toBeGreaterThanOrEqual(43);
+    for (const def of ACCESSORY_LIST) {
+      const emptyDesign = {
+        ...createTemplateDesign('ribbon_ita'),
+        decorItems: [],
+      };
+      const added = addAccessoryInstance(emptyDesign, def.typeId, '#FFFFFF');
+      expect(added.addedItem?.rotation, `${def.typeId} should spawn at 0 deg`).toBe(0);
+
+      const whiteMarkup = def.renderDecor(added.addedItem!);
+      const coloredMarkup = def.renderDecor({
+        ...added.addedItem!,
+        color: '#E87996',
+        accentColor: '#D4AF37',
+      });
+      const shadowMarkup = def.renderShadow(added.addedItem!);
+
+      expect(whiteMarkup, `${def.typeId} uncolored ink`).toContain(MANGA_INK);
+      expect(whiteMarkup, `${def.typeId} uncolored white fill`).toContain('#FFFFFF');
+      expect(coloredMarkup, `${def.typeId} colored fill`).toContain('#E87996');
+      expect(whiteMarkup).not.toContain('<text');
+      expect(whiteMarkup).not.toContain('<filter');
+      expect(whiteMarkup).not.toContain('foreignObject');
+      expect(whiteMarkup).not.toContain('NaN');
+      expect(whiteMarkup).not.toContain('undefined');
+      expect(shadowMarkup).not.toContain('<filter');
+      expect(shadowMarkup).not.toContain('NaN');
+    }
+
+    expect(
+      ACCESSORY_REGISTRY.pearl_corner.renderDecor({
+        instanceId: 'legacy-1',
+        typeId: 'pearl_corner',
+        label: '舊版',
+        x: 40,
+        y: 44,
+        scale: 1,
+        rotation: 0,
+        color: '#FFFFFF',
+      })
+    ).toContain(MANGA_INK);
+
+    // 4. 3 款內建透明片（拍立得白邊／蕾絲窗框／星幻閃膜）皆符合 690x980 與零 WebKit 禁用標籤規範
+    expect(BUILTIN_OVERLAY_LIST.map((p) => p.id)).toEqual([
+      'polaroid_frame',
+      'lace_window',
+      'holo_sparkle',
+    ]);
+    for (const preset of BUILTIN_OVERLAY_LIST) {
+      expect(preset.naturalWidth).toBe(690);
+      expect(preset.naturalHeight).toBe(980);
+      expect(preset.dataUrl.startsWith('data:image/svg+xml;charset=utf-8,')).toBe(true);
+      expect(preset.svgString).not.toContain('<text');
+      expect(preset.svgString).not.toContain('<filter');
+      expect(preset.svgString).not.toContain('foreignObject');
+    }
   });
 
   it('tracks up to 5 deduplicated recently used custom colors (MRU order)', () => {

@@ -1,90 +1,406 @@
-import type { AccessoryDefinition, AccessoryTypeId } from '@/types/canvas';
+import { FRUITS_SWEETS_ACCESSORIES } from '@/data/accessoryPacks/fruitsSweets';
+import { NATURE_CHARM_ACCESSORIES } from '@/data/accessoryPacks/natureCharms';
+import { STICKER_EXTRA_ACCESSORIES } from '@/data/accessoryPacks/stickerExtras';
+import { WINGS_HEADWEAR_ACCESSORIES } from '@/data/accessoryPacks/wingsHeadwear';
+import {
+  buildMangaTokens,
+  MANGA_SHADOW_FILL,
+  sanitizeHex,
+  shiftHexBrightness,
+} from '@/lib/mangaVectorStyle';
+import type {
+  AccessoryDefinition,
+  AccessoryGroupId,
+  AccessoryTypeId,
+} from '@/types/canvas';
 
-/** 嚴格校驗 Hex 色碼，避免非預期字串進入 SVG 標記 */
-export function sanitizeHex(hex: string, fallback = '#E87996'): string {
-  return /^#[0-9A-Fa-f]{6}$/.test(hex) ? hex.toUpperCase() : fallback;
+export { sanitizeHex, shiftHexBrightness };
+
+export interface AccessoryGroupDefinition {
+  id: AccessoryGroupId;
+  label: string;
+  shortLabel: string;
 }
 
-/** 簡易色彩微調（純位移明暗，用於同色系立體層次高光／深緣） */
-export function shiftHexBrightness(hex: string, delta: number): string {
-  const safe = sanitizeHex(hex);
-  const r = Math.max(0, Math.min(255, Number.parseInt(safe.slice(1, 3), 16) + delta));
-  const g = Math.max(0, Math.min(255, Number.parseInt(safe.slice(3, 5), 16) + delta));
-  const b = Math.max(0, Math.min(255, Number.parseInt(safe.slice(5, 7), 16) + delta));
-  const toHex = (n: number) => n.toString(16).padStart(2, '0').toUpperCase();
-  return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
-}
+/** 配件庫可摺疊分類定義（涵蓋批次 1 既有配件與批次 2 全部 14 大熱門配件類） */
+export const ACCESSORY_GROUPS: AccessoryGroupDefinition[] = [
+  { id: 'ribbons_chains', label: '蝴蝶結與鍊條', shortLabel: '緞帶鍊條' },
+  { id: 'gems_pearls', label: '珍珠、水鑽與皇冠', shortLabel: '珠鑽皇冠' },
+  { id: 'wings_headwear', label: '翅膀與頭飾', shortLabel: '翅膀頭飾' },
+  { id: 'fruits_sweets', label: '水果與甜點', shortLabel: '水果甜點' },
+  { id: 'nature_transparent', label: '花卉、貝殼與透明件', shortLabel: '花貝透明' },
+  { id: 'charms_metals', label: '愛心、星星與金屬吊飾', shortLabel: '吊飾金屬' },
+  { id: 'stickers_deco', label: '貼紙與應援文字', shortLabel: '貼紙文字' },
+];
 
 /**
  * 模組化裝飾配件登錄檔（Accessory Registry）
- * 所有可互動裝飾部件皆集中於此註冊：款式、幾何向量（主色層 + multiply 光影層）、
- * 數量上限與預設安全落點皆可於單一處管理與擴充。
+ *
+ * Milestone 6.5 日系向量插畫／黑白漫畫線稿標準：
+ * - 所有配件未上色（#FFFFFF）時皆為「俐落黑邊（#1F1A22）＋ 純白填充 ＋ 細緻漫畫摺線」；
+ * - 雙色配件（如雙層蝴蝶結）支援外層主色（color）與內層輔色（accentColor）獨立換色；
+ * - 零 <text> / <filter> / <foreignObject>，確保 50%～300% 縮放與 iOS Safari PNG 匯出 100% 銳利。
  */
 export const ACCESSORY_REGISTRY: Record<AccessoryTypeId, AccessoryDefinition> = {
+  /** 1. 雙層蝴蝶結（支援外層主色 + 內層輔色雙色換色） */
   bow: {
     typeId: 'bow',
-    name: '蝴蝶結',
+    name: '雙層蝴蝶結',
+    shortName: '雙層結',
+    group: 'ribbons_chains',
     category: 'ribbon_ita',
     materialCategory: 'ribbon_lace',
     defaultScale: 1,
     maxCount: 6,
-    hitRadius: 42,
+    hitRadius: 44,
+    previewViewBox: '-58 -40 116 98',
+    dualColor: {
+      primaryLabel: '外層主色',
+      accentLabel: '內層輔色',
+      defaultAccentColor: '#FFFFFF',
+    },
     spawnSlots: [
       { x: 190, y: 34, rotation: 0 },
       { x: 190, y: 474, rotation: 0 },
-      { x: 60, y: 52, rotation: -22 },
-      { x: 320, y: 52, rotation: 22 },
-      { x: 60, y: 454, rotation: 20 },
-      { x: 320, y: 454, rotation: -20 },
+      { x: 58, y: 52, rotation: -22 },
+      { x: 322, y: 52, rotation: 22 },
+      { x: 58, y: 454, rotation: 20 },
+      { x: 322, y: 454, rotation: -20 },
     ],
     renderDecor: (item) => {
-      const c = sanitizeHex(item.color);
-      const light = shiftHexBrightness(c, 36);
-      const deep = shiftHexBrightness(c, -34);
-      const pearl = sanitizeHex(item.accentColor ?? '#FFF9F2', '#FFF9F2');
+      const p = buildMangaTokens(item.color, '#FFFFFF');
+      const a = buildMangaTokens(item.accentColor ?? '#FFFFFF', '#FFFFFF');
       return `
-        <path d="M-12 6 L-34 46 L-18 39 L-8 49 L-2 8 Z" fill="${deep}" stroke="#FFFFFF" stroke-opacity="0.45" stroke-width="1"/>
-        <path d="M12 6 L34 46 L18 39 L8 49 L2 8 Z" fill="${deep}" stroke="#FFFFFF" stroke-opacity="0.45" stroke-width="1"/>
-        <path d="M-4 -4 C-22 -28 -54 -22 -52 2 C-50 22 -20 20 -4 6 Z" fill="${c}" stroke="${deep}" stroke-width="1.3"/>
-        <path d="M4 -4 C22 -28 54 -22 52 2 C50 22 20 20 4 6 Z" fill="${c}" stroke="${deep}" stroke-width="1.3"/>
-        <path d="M-10 -2 C-24 -16 -42 -12 -40 1 C-38 11 -22 10 -10 3 Z" fill="${light}" fill-opacity="0.55"/>
-        <path d="M10 -2 C24 -16 42 -12 40 1 C38 11 22 10 10 3 Z" fill="${light}" fill-opacity="0.55"/>
-        <path d="M-14 -1 C-26 -5 -38 -2 -44 3 M14 -1 C26 -5 38 -2 44 3" fill="none" stroke="${deep}" stroke-opacity="0.45" stroke-width="1.4" stroke-linecap="round"/>
-        <rect x="-11" y="-10" width="22" height="20" rx="8" fill="${c}" stroke="${deep}" stroke-width="1.4"/>
-        <circle cx="0" cy="0" r="6" fill="${pearl}" stroke="#E5D5C5" stroke-width="1.2"/>
-        <circle cx="-2" cy="-2" r="2" fill="#FFFFFF" fill-opacity="0.9"/>
+        <!-- 外層長飄帶（主色） -->
+        <path d="M -9 6 C -18 22 -27 36 -37 49 L -22 42 L -14 52 C -8 37 -4 22 -2 8 Z" fill="${p.fill}" stroke="${p.ink}" stroke-width="1.65" stroke-linejoin="round"/>
+        <path d="M 9 6 C 18 22 27 36 37 49 L 22 42 L 14 52 C 8 37 4 22 2 8 Z" fill="${p.fill}" stroke="${p.ink}" stroke-width="1.65" stroke-linejoin="round"/>
+        <!-- 內層輔色飄帶細滾邊線 -->
+        <path d="M -8 12 C -14 24 -20 34 -26 42 M 8 12 C 14 24 20 34 26 42" fill="none" stroke="${p.detailInk}" stroke-opacity="${(p.detailInkOpacity * 0.62).toFixed(2)}" stroke-width="1.05" stroke-linecap="round"/>
+
+        <!-- 外層大蝴蝶結耳（主色＋漫畫摺線） -->
+        <path d="M -5 -4 C -20 -29 -53 -26 -54 -1 C -55 20 -24 24 -5 8 Z" fill="${p.fill}" stroke="${p.ink}" stroke-width="1.75" stroke-linejoin="round"/>
+        <path d="M 5 -4 C 20 -29 53 -26 54 -1 C 55 20 24 24 5 8 Z" fill="${p.fill}" stroke="${p.ink}" stroke-width="1.75" stroke-linejoin="round"/>
+        ${
+          !p.isUncoloredWhite
+            ? `<path d="M -9 5 C -24 18 -46 16 -51 2 C -46 19 -22 22 -6 8 Z" fill="${p.shade}" fill-opacity="${p.shadeOpacity.toFixed(2)}"/>
+               <path d="M 9 5 C 24 18 46 16 51 2 C 46 19 22 22 6 8 Z" fill="${p.shade}" fill-opacity="${p.shadeOpacity.toFixed(2)}"/>`
+            : ''
+        }
+        ${
+          p.glintOpacity > 0
+            ? `<path d="M -17 -14 C -28 -18 -40 -14 -45 -6 M 17 -14 C 28 -18 40 -14 45 -6" fill="none" stroke="#FFFFFF" stroke-opacity="${(p.glintOpacity * 0.82).toFixed(2)}" stroke-width="2.6" stroke-linecap="round"/>`
+            : ''
+        }
+        <path d="M -14 -3 C -26 -9 -38 -8 -46 -3 M -13 4 C -25 7 -36 8 -44 5" fill="none" stroke="${p.detailInk}" stroke-opacity="${(p.detailInkOpacity * 0.65).toFixed(2)}" stroke-width="1.05" stroke-linecap="round"/>
+        <path d="M 14 -3 C 26 -9 38 -8 46 -3 M 13 4 C 25 7 36 8 44 5" fill="none" stroke="${p.detailInk}" stroke-opacity="${(p.detailInkOpacity * 0.65).toFixed(2)}" stroke-width="1.05" stroke-linecap="round"/>
+
+        <!-- 內層重疊小蝴蝶結耳（輔色：可獨立選第二種顏色！） -->
+        <path d="M -4 -3 C -14 -19 -37 -17 -37 0 C -37 14 -16 16 -4 6 Z" fill="${a.fill}" stroke="${a.ink}" stroke-width="1.55" stroke-linejoin="round"/>
+        <path d="M 4 -3 C 14 -19 37 -17 37 0 C 37 14 16 16 4 6 Z" fill="${a.fill}" stroke="${a.ink}" stroke-width="1.55" stroke-linejoin="round"/>
+        ${
+          !a.isUncoloredWhite
+            ? `<path d="M -8 4 C -18 11 -31 10 -34 2 C -31 12 -16 14 -5 6 Z" fill="${a.shade}" fill-opacity="${a.shadeOpacity.toFixed(2)}"/>
+               <path d="M 8 4 C 18 11 31 10 34 2 C 31 12 16 14 5 6 Z" fill="${a.shade}" fill-opacity="${a.shadeOpacity.toFixed(2)}"/>`
+            : ''
+        }
+        <path d="M -11 -1 C -19 -4 -27 -3 -31 1 M 11 -1 C 19 -4 27 -3 31 1" fill="none" stroke="${a.detailInk}" stroke-opacity="${(a.detailInkOpacity * 0.72).toFixed(2)}" stroke-width="1.1" stroke-linecap="round"/>
+        ${
+          a.glintOpacity > 0
+            ? `<path d="M -14 -9 C -21 -11 -28 -9 -31 -4 M 14 -9 C 21 -11 28 -9 31 -4" fill="none" stroke="#FFFFFF" stroke-opacity="${(a.glintOpacity * 0.85).toFixed(2)}" stroke-width="2" stroke-linecap="round"/>`
+            : ''
+        }
+
+        <!-- 中央蝴蝶結結心（外層主色束帶 + 內層輔色珍珠寶石扣） -->
+        <rect x="-10" y="-10" width="20" height="20" rx="7.5" fill="${p.fill}" stroke="${p.ink}" stroke-width="1.65"/>
+        <path d="M -7 -5 Q 0 -7 7 -5 M -7 5 Q 0 7 7 5" fill="none" stroke="${p.detailInk}" stroke-opacity="${(p.detailInkOpacity * 0.55).toFixed(2)}" stroke-width="0.95" stroke-linecap="round"/>
+        <circle cx="0" cy="0" r="6" fill="${a.fill}" stroke="${a.ink}" stroke-width="1.45"/>
+        <circle cx="-1.8" cy="-1.8" r="2" fill="#FFFFFF" fill-opacity="0.92"/>
       `;
     },
     renderShadow: () => `
-      <path d="M-12 10 L-33 49 L-17 42 L-7 52 L-1 11 Z" fill="#2A1B2E" fill-opacity="0.22"/>
-      <path d="M12 10 L33 49 L17 42 L7 52 L1 11 Z" fill="#2A1B2E" fill-opacity="0.22"/>
-      <ellipse cx="-26" cy="9" rx="24" ry="12" fill="#2A1B2E" fill-opacity="0.18"/>
-      <ellipse cx="26" cy="9" rx="24" ry="12" fill="#2A1B2E" fill-opacity="0.18"/>
-      <path d="M-9 -6 L-28 -2 M-9 4 L-26 7 M9 -6 L28 -2 M9 4 L26 7" stroke="#2A1B2E" stroke-opacity="0.22" stroke-width="2" stroke-linecap="round"/>
-      <circle cx="1" cy="3" r="8" fill="#2A1B2E" fill-opacity="0.2"/>
+      <path d="M -8 10 C -17 26 -26 40 -35 52 L -20 45 L -12 55 C -6 40 -2 25 0 11 Z" fill="${MANGA_SHADOW_FILL}" fill-opacity="0.2"/>
+      <path d="M 10 10 C 19 26 28 40 38 52 L 23 45 L 15 55 C 9 40 5 25 3 11 Z" fill="${MANGA_SHADOW_FILL}" fill-opacity="0.2"/>
+      <ellipse cx="-27" cy="7" rx="26" ry="15" fill="${MANGA_SHADOW_FILL}" fill-opacity="0.18"/>
+      <ellipse cx="29" cy="7" rx="26" ry="15" fill="${MANGA_SHADOW_FILL}" fill-opacity="0.18"/>
+      <circle cx="1.5" cy="4" r="9.5" fill="${MANGA_SHADOW_FILL}" fill-opacity="0.22"/>
     `,
   },
 
-  pearl_corner: {
-    typeId: 'pearl_corner',
-    name: '珍珠轉角鏈',
+  /** 2. 垂墜長鍊條（直向流蘇珠鍊，適合掛在卡套兩側或蝴蝶結下方） */
+  chain_draped: {
+    typeId: 'chain_draped',
+    name: '垂墜長鍊條',
+    shortName: '垂墜鍊',
+    group: 'ribbons_chains',
     category: 'ribbon_ita',
     materialCategory: 'pearl_chain',
     defaultScale: 1,
     maxCount: 6,
     hitRadius: 34,
+    previewViewBox: '-36 -66 72 132',
+    spawnSlots: [
+      { x: 22, y: 176, rotation: 0 },
+      { x: 358, y: 176, rotation: 0 },
+      { x: 22, y: 344, rotation: 0 },
+      { x: 358, y: 344, rotation: 0 },
+      { x: 54, y: 118, rotation: -8 },
+      { x: 326, y: 118, rotation: 8 },
+    ],
+    renderDecor: (item) => {
+      const t = buildMangaTokens(item.color, '#FFFFFF');
+      const beads = [
+        { cx: 0, cy: -48, r: 4.2 },
+        { cx: -2.2, cy: -34, r: 4.8 },
+        { cx: -3.2, cy: -19, r: 5.2 },
+        { cx: -1.5, cy: -3, r: 5.8 },
+        { cx: 1.8, cy: 13, r: 5.4 },
+        { cx: 2.6, cy: 28, r: 4.8 },
+        { cx: 0.4, cy: 42, r: 4.4 },
+      ];
+      // 串接金屬細鍊環
+      const chainSpine = `<path d="M 0 -58 Q -5 -26 0 -2 Q 5 22 0 54" fill="none" stroke="${t.ink}" stroke-width="2.1" stroke-linecap="round"/>
+        <path d="M 0 -58 Q -5 -26 0 -2 Q 5 22 0 54" fill="none" stroke="${t.fill}" stroke-width="0.9" stroke-linecap="round"/>`;
+      // 頂部掛扣圓環
+      const topClasp = `<circle cx="0" cy="-58" r="3.4" fill="none" stroke="${t.ink}" stroke-width="1.6"/>`;
+      // 每顆珍珠（黑邊 + 填色 + 賽璐璐下緣陰影 + 漫畫高光點）
+      const beadMarkup = beads
+        .map(
+          (b) => `
+          <circle cx="${b.cx}" cy="${b.cy}" r="${b.r}" fill="${t.fill}" stroke="${t.ink}" stroke-width="1.45"/>
+          ${
+            !t.isUncoloredWhite
+              ? `<path d="M ${(b.cx - b.r * 0.65).toFixed(1)} ${(b.cy + b.r * 0.35).toFixed(1)} A ${b.r} ${b.r} 0 0 0 ${(b.cx + b.r * 0.72).toFixed(1)} ${(b.cy + b.r * 0.15).toFixed(1)}" fill="none" stroke="${t.shade}" stroke-opacity="${(t.shadeOpacity * 0.9).toFixed(2)}" stroke-width="1.5" stroke-linecap="round"/>`
+              : ''
+          }
+          <circle cx="${(b.cx - b.r * 0.32).toFixed(1)}" cy="${(b.cy - b.r * 0.32).toFixed(1)}" r="${(b.r * 0.3).toFixed(1)}" fill="#FFFFFF" fill-opacity="0.95"/>
+        `
+        )
+        .join('');
+      // 底部垂墜水滴珍珠尾飾
+      const dropTip = `
+        <path d="M 0 49 C -5 54 -5.8 60.5 0 62 C 5.8 60.5 5 54 0 49 Z" fill="${t.fill}" stroke="${t.ink}" stroke-width="1.45" stroke-linejoin="round"/>
+        <circle cx="-1.3" cy="56.2" r="1.3" fill="#FFFFFF" fill-opacity="0.95"/>
+      `;
+      return `${chainSpine}${topClasp}${beadMarkup}${dropTip}`;
+    },
+    renderShadow: () => {
+      const beads = [
+        { cx: 1.8, cy: -46, r: 4.1 },
+        { cx: -0.4, cy: -32, r: 4.7 },
+        { cx: -1.4, cy: -17, r: 5.1 },
+        { cx: 0.3, cy: -1, r: 5.7 },
+        { cx: 3.6, cy: 15, r: 5.3 },
+        { cx: 4.4, cy: 30, r: 4.7 },
+        { cx: 2.2, cy: 44, r: 4.3 },
+        { cx: 1.8, cy: 57, r: 4.4 },
+      ];
+      return beads
+        .map(
+          (b) =>
+            `<circle cx="${b.cx}" cy="${b.cy}" r="${b.r}" fill="${MANGA_SHADOW_FILL}" fill-opacity="0.17"/>`
+        )
+        .join('');
+    },
+  },
+
+  /** 3. 縱向 U 型雙掛鍊（上下雙端向上懸吊之縱向深 U 字珠鍊，適合掛於蝴蝶結下方或卡套兩側） */
+  chain_vertical_u: {
+    typeId: 'chain_vertical_u',
+    name: '縱向雙掛鍊',
+    shortName: 'U型鍊',
+    group: 'ribbons_chains',
+    category: 'ribbon_ita',
+    materialCategory: 'pearl_chain',
+    defaultScale: 1,
+    maxCount: 6,
+    hitRadius: 38,
+    previewViewBox: '-40 -68 80 136',
+    spawnSlots: [
+      { x: 46, y: 152, rotation: 0 },
+      { x: 334, y: 152, rotation: 0 },
+      { x: 190, y: 92, rotation: 0 },
+      { x: 46, y: 368, rotation: 0 },
+      { x: 334, y: 368, rotation: 0 },
+      { x: 190, y: 446, rotation: 0 },
+    ],
+    renderDecor: (item) => {
+      const t = buildMangaTokens(item.color, '#FFFFFF');
+      // 雙邊頂端懸吊、深 U 字垂掛之對稱珠串座標
+      const beads = [
+        { cx: -24, cy: -44, r: 3.9 },
+        { cx: -24.5, cy: -30, r: 4.2 },
+        { cx: -24, cy: -15, r: 4.5 },
+        { cx: -22.5, cy: 0, r: 4.8 },
+        { cx: -19.5, cy: 15, r: 5.1 },
+        { cx: -14, cy: 29, r: 5.4 },
+        { cx: -6.8, cy: 40, r: 5.6 },
+        { cx: 0, cy: 44.5, r: 6.1 },
+        { cx: 6.8, cy: 40, r: 5.6 },
+        { cx: 14, cy: 29, r: 5.4 },
+        { cx: 19.5, cy: 15, r: 5.1 },
+        { cx: 22.5, cy: 0, r: 4.8 },
+        { cx: 24, cy: -15, r: 4.5 },
+        { cx: 24.5, cy: -30, r: 4.2 },
+        { cx: 24, cy: -44, r: 3.9 },
+      ];
+      // 雙端向上懸吊之深 U 字鍊骨與左右頂端掛扣環
+      const uChain = `
+        <path d="M -24 -54 C -25 -10 -24 44.5 0 44.5 C 24 44.5 25 -10 24 -54" fill="none" stroke="${t.ink}" stroke-width="2.1" stroke-linecap="round"/>
+        <path d="M -24 -54 C -25 -10 -24 44.5 0 44.5 C 24 44.5 25 -10 24 -54" fill="none" stroke="${t.fill}" stroke-width="0.9" stroke-linecap="round"/>
+        <circle cx="-24" cy="-55.5" r="3.1" fill="none" stroke="${t.ink}" stroke-width="1.5"/>
+        <circle cx="24" cy="-55.5" r="3.1" fill="none" stroke="${t.ink}" stroke-width="1.5"/>
+      `;
+      const beadMarkup = beads
+        .map(
+          (b) => `
+          <circle cx="${b.cx}" cy="${b.cy}" r="${b.r}" fill="${t.fill}" stroke="${t.ink}" stroke-width="1.4"/>
+          ${
+            !t.isUncoloredWhite
+              ? `<path d="M ${(b.cx - b.r * 0.62).toFixed(1)} ${(b.cy + b.r * 0.35).toFixed(1)} A ${b.r} ${b.r} 0 0 0 ${(b.cx + b.r * 0.68).toFixed(1)} ${(b.cy + b.r * 0.16).toFixed(1)}" fill="none" stroke="${t.shade}" stroke-opacity="${(t.shadeOpacity * 0.88).toFixed(2)}" stroke-width="1.4" stroke-linecap="round"/>`
+              : ''
+          }
+          <circle cx="${(b.cx - b.r * 0.32).toFixed(1)}" cy="${(b.cy - b.r * 0.32).toFixed(1)}" r="${(b.r * 0.3).toFixed(1)}" fill="#FFFFFF" fill-opacity="0.95"/>
+        `
+        )
+        .join('');
+      // U 字底端正中水滴珍珠小吊飾
+      const bottomDrop = `
+        <line x1="0" y1="50.5" x2="0" y2="54.2" stroke="${t.ink}" stroke-width="1.35"/>
+        <path d="M 0 53.5 C -4 57.5 -4.4 62.6 0 64 C 4.4 62.6 4 57.5 0 53.5 Z" fill="${t.fill}" stroke="${t.ink}" stroke-width="1.35" stroke-linejoin="round"/>
+        <circle cx="-1" cy="59.3" r="1.05" fill="#FFFFFF" fill-opacity="0.95"/>
+      `;
+      return `${uChain}${beadMarkup}${bottomDrop}`;
+    },
+    renderShadow: () => {
+      const beads = [
+        { cx: -22.2, cy: -42, r: 3.8 },
+        { cx: -22.7, cy: -28, r: 4.1 },
+        { cx: -22.2, cy: -13, r: 4.4 },
+        { cx: -20.7, cy: 2, r: 4.7 },
+        { cx: -17.7, cy: 17, r: 5 },
+        { cx: -12.2, cy: 31, r: 5.3 },
+        { cx: -5, cy: 42, r: 5.5 },
+        { cx: 1.8, cy: 46.5, r: 6 },
+        { cx: 8.6, cy: 42, r: 5.5 },
+        { cx: 15.8, cy: 31, r: 5.3 },
+        { cx: 21.3, cy: 17, r: 5 },
+        { cx: 24.3, cy: 2, r: 4.7 },
+        { cx: 25.8, cy: -13, r: 4.4 },
+        { cx: 26.3, cy: -28, r: 4.1 },
+        { cx: 25.8, cy: -42, r: 3.8 },
+        { cx: 1.8, cy: 60, r: 3.6 },
+      ];
+      return beads
+        .map(
+          (b) =>
+            `<circle cx="${b.cx}" cy="${b.cy}" r="${b.r}" fill="${MANGA_SHADOW_FILL}" fill-opacity="0.16"/>`
+        )
+        .join('');
+    },
+  },
+
+  /** 4. 橫向鍊條（橫跨頂端／底端或斜掛之弧形垂墜珠鍊） */
+  chain_horizontal: {
+    typeId: 'chain_horizontal',
+    name: '橫向鍊條',
+    shortName: '橫向鍊',
+    group: 'ribbons_chains',
+    category: 'ribbon_ita',
+    materialCategory: 'pearl_chain',
+    defaultScale: 1,
+    maxCount: 6,
+    hitRadius: 34,
+    previewViewBox: '-68 -36 136 72',
+    spawnSlots: [
+      { x: 190, y: 478, rotation: 0 },
+      { x: 190, y: 26, rotation: 0 },
+      { x: 102, y: 42, rotation: -16 },
+      { x: 278, y: 42, rotation: 16 },
+      { x: 102, y: 462, rotation: 16 },
+      { x: 278, y: 462, rotation: -16 },
+    ],
+    renderDecor: (item) => {
+      const t = buildMangaTokens(item.color, '#FFFFFF');
+      const beads = [
+        { cx: -56, cy: -10, r: 4.1 },
+        { cx: -43, cy: -3.5, r: 4.6 },
+        { cx: -29, cy: 1.8, r: 5.1 },
+        { cx: -14.5, cy: 5.2, r: 5.6 },
+        { cx: 0, cy: 6.4, r: 6.2 },
+        { cx: 14.5, cy: 5.2, r: 5.6 },
+        { cx: 29, cy: 1.8, r: 5.1 },
+        { cx: 43, cy: -3.5, r: 4.6 },
+        { cx: 56, cy: -10, r: 4.1 },
+      ];
+      // 柔和垂弧主鏈線 + 雙端扣環
+      const arcChain = `
+        <path d="M -62 -13 Q 0 18 62 -13" fill="none" stroke="${t.ink}" stroke-width="2.1" stroke-linecap="round"/>
+        <path d="M -62 -13 Q 0 18 62 -13" fill="none" stroke="${t.fill}" stroke-width="0.9" stroke-linecap="round"/>
+        <circle cx="-63" cy="-13.5" r="2.8" fill="none" stroke="${t.ink}" stroke-width="1.45"/>
+        <circle cx="63" cy="-13.5" r="2.8" fill="none" stroke="${t.ink}" stroke-width="1.45"/>
+      `;
+      const beadMarkup = beads
+        .map(
+          (b) => `
+          <circle cx="${b.cx}" cy="${b.cy}" r="${b.r}" fill="${t.fill}" stroke="${t.ink}" stroke-width="1.45"/>
+          ${
+            !t.isUncoloredWhite
+              ? `<path d="M ${(b.cx - b.r * 0.62).toFixed(1)} ${(b.cy + b.r * 0.36).toFixed(1)} A ${b.r} ${b.r} 0 0 0 ${(b.cx + b.r * 0.68).toFixed(1)} ${(b.cy + b.r * 0.16).toFixed(1)}" fill="none" stroke="${t.shade}" stroke-opacity="${(t.shadeOpacity * 0.88).toFixed(2)}" stroke-width="1.45" stroke-linecap="round"/>`
+              : ''
+          }
+          <circle cx="${(b.cx - b.r * 0.32).toFixed(1)}" cy="${(b.cy - b.r * 0.32).toFixed(1)}" r="${(b.r * 0.3).toFixed(1)}" fill="#FFFFFF" fill-opacity="0.95"/>
+        `
+        )
+        .join('');
+      // 正中央迷你小垂墜珠
+      const centerDrop = `
+        <line x1="0" y1="12.6" x2="0" y2="17" stroke="${t.ink}" stroke-width="1.35"/>
+        <path d="M 0 16.5 C -4 20.5 -4.4 25.5 0 26.8 C 4.4 25.5 4 20.5 0 16.5 Z" fill="${t.fill}" stroke="${t.ink}" stroke-width="1.35" stroke-linejoin="round"/>
+        <circle cx="-1" cy="22.2" r="1" fill="#FFFFFF" fill-opacity="0.95"/>
+      `;
+      return `${arcChain}${beadMarkup}${centerDrop}`;
+    },
+    renderShadow: () => {
+      const beads = [
+        { cx: -54, cy: -7.5, r: 4 },
+        { cx: -41, cy: -1, r: 4.5 },
+        { cx: -27, cy: 4.3, r: 5 },
+        { cx: -12.5, cy: 7.7, r: 5.5 },
+        { cx: 2, cy: 8.9, r: 6.1 },
+        { cx: 16.5, cy: 7.7, r: 5.5 },
+        { cx: 31, cy: 4.3, r: 5 },
+        { cx: 45, cy: -1, r: 4.5 },
+        { cx: 58, cy: -7.5, r: 4 },
+      ];
+      return beads
+        .map(
+          (b) =>
+            `<circle cx="${b.cx}" cy="${b.cy}" r="${b.r}" fill="${MANGA_SHADOW_FILL}" fill-opacity="0.17"/>`
+        )
+        .join('');
+    },
+  },
+
+  /** 舊版相容停用項目（確保既有 M7 分享連結與舊快取正常渲染，但不在新配件庫顯示） */
+  pearl_corner: {
+    typeId: 'pearl_corner',
+    name: '珍珠轉角鏈（舊版）',
+    shortName: '轉角鏈',
+    group: 'ribbons_chains',
+    category: 'ribbon_ita',
+    materialCategory: 'pearl_chain',
+    defaultScale: 1,
+    maxCount: 6,
+    hitRadius: 34,
+    deprecated: true,
     spawnSlots: [
       { x: 40, y: 44, rotation: 0 },
       { x: 340, y: 44, rotation: 90 },
       { x: 340, y: 461, rotation: 180 },
       { x: 40, y: 461, rotation: 270 },
-      { x: 36, y: 252, rotation: -45 },
-      { x: 344, y: 252, rotation: 135 },
     ],
     renderDecor: (item) => {
-      const c = sanitizeHex(item.color);
-      const deep = shiftHexBrightness(c, -28);
-      // L 型弧形串珠鏈條（默認貼合左上轉角，旋轉 90/180/270 貼合其餘三角）
+      const t = buildMangaTokens(item.color, '#FFFFFF');
       const beads = [
         { cx: -18, cy: 26, r: 4.5 },
         { cx: -17, cy: 14, r: 5 },
@@ -94,12 +410,12 @@ export const ACCESSORY_REGISTRY: Record<AccessoryTypeId, AccessoryDefinition> = 
         { cx: 16, cy: -17, r: 5 },
         { cx: 28, cy: -18, r: 4.5 },
       ];
-      const chainLine = `<path d="M-18 26 Q-16 -16 28 -18" fill="none" stroke="${deep}" stroke-opacity="0.55" stroke-width="1.8" stroke-linecap="round"/>`;
+      const chainLine = `<path d="M-18 26 Q-16 -16 28 -18" fill="none" stroke="${t.ink}" stroke-width="2" stroke-linecap="round"/>`;
       const dots = beads
         .map(
           (b) => `
-          <circle cx="${b.cx}" cy="${b.cy}" r="${b.r}" fill="${c}" stroke="${deep}" stroke-opacity="0.5" stroke-width="0.9"/>
-          <circle cx="${(b.cx - b.r * 0.32).toFixed(1)}" cy="${(b.cy - b.r * 0.32).toFixed(1)}" r="${(b.r * 0.34).toFixed(1)}" fill="#FFFFFF" fill-opacity="0.92"/>
+          <circle cx="${b.cx}" cy="${b.cy}" r="${b.r}" fill="${t.fill}" stroke="${t.ink}" stroke-width="1.4"/>
+          <circle cx="${(b.cx - b.r * 0.32).toFixed(1)}" cy="${(b.cy - b.r * 0.32).toFixed(1)}" r="${(b.r * 0.32).toFixed(1)}" fill="#FFFFFF" fill-opacity="0.92"/>
         `
         )
         .join('');
@@ -118,118 +434,167 @@ export const ACCESSORY_REGISTRY: Record<AccessoryTypeId, AccessoryDefinition> = 
       return beads
         .map(
           (b) =>
-            `<circle cx="${b.cx}" cy="${b.cy}" r="${b.r}" fill="#2A1B2E" fill-opacity="0.18"/>`
+            `<circle cx="${b.cx}" cy="${b.cy}" r="${b.r}" fill="${MANGA_SHADOW_FILL}" fill-opacity="0.18"/>`
         )
         .join('');
     },
   },
 
+  /** 4. 立體愛心配件（日系漫畫澎澎果凍愛心） */
   cream_heart: {
     typeId: 'cream_heart',
-    name: '立體愛心配件',
+    name: '立體愛心',
+    shortName: '立體愛心',
+    group: 'charms_metals',
     category: 'cream_glue',
     materialCategory: 'resin_charms',
     defaultScale: 1,
-    maxCount: 5,
+    maxCount: 6,
     hitRadius: 30,
+    previewViewBox: '-36 -34 72 68',
     spawnSlots: [
       { x: 320, y: 112, rotation: 14 },
       { x: 60, y: 394, rotation: -14 },
       { x: 324, y: 438, rotation: 10 },
       { x: 58, y: 118, rotation: -12 },
       { x: 190, y: 472, rotation: 0 },
+      { x: 190, y: 34, rotation: 0 },
     ],
     renderDecor: (item) => {
-      const c = sanitizeHex(item.color);
-      const light = shiftHexBrightness(c, 42);
-      const deep = shiftHexBrightness(c, -28);
+      const t = buildMangaTokens(item.color, '#FFFFFF');
       return `
-        <path d="M0 24 C-4 20 -26 5 -26 -9 C-26 -20 -17 -26 -8 -26 C-2 -26 0 -20 0 -17 C0 -20 2 -26 8 -26 C17 -26 26 -20 26 -9 C26 5 4 20 0 24 Z" fill="${c}" stroke="#FFFFFF" stroke-width="2.6" stroke-linejoin="round"/>
-        <path d="M0 24 C-4 20 -26 5 -26 -9 C-26 -20 -17 -26 -8 -26 C-2 -26 0 -20 0 -17 C0 -20 2 -26 8 -26 C17 -26 26 -20 26 -9 C26 5 4 20 0 24 Z" fill="none" stroke="${deep}" stroke-opacity="0.45" stroke-width="1"/>
-        <path d="M-16 -14 C-19 -9 -18 -2 -12 3" fill="none" stroke="#FFFFFF" stroke-opacity="0.88" stroke-width="4" stroke-linecap="round"/>
-        <circle cx="-11" cy="-18" r="2.6" fill="#FFFFFF" fill-opacity="0.92"/>
-        <ellipse cx="10" cy="-9" rx="6" ry="4" transform="rotate(-24 10 -9)" fill="${light}" fill-opacity="0.45"/>
+        <!-- 愛心澎澎主體（未上色為俐落黑邊＋純白填充） -->
+        <path d="M 0 24 C -5 19.5 -27 5.5 -27 -9.5 C -27 -20.8 -17.8 -26.5 -8.5 -26.5 C -2.8 -26.5 0 -21 0 -17.2 C 0 -21 2.8 -26.5 8.5 -26.5 C 17.8 -26.5 27 -20.8 27 -9.5 C 27 5.5 5 19.5 0 24 Z" fill="${t.fill}" stroke="${t.ink}" stroke-width="1.8" stroke-linejoin="round"/>
+        <!-- 右下賽璐璐立體暗月牙 -->
+        ${
+          !t.isUncoloredWhite
+            ? `<path d="M 21.5 -10 C 22 3 6 15.5 0 20.8 C 7 15 24.5 4.5 24.5 -9.5 C 24.5 -15 21.5 -19 17.2 -21.2 C 20.2 -18.2 21.5 -14.2 21.5 -10 Z" fill="${t.shade}" fill-opacity="${t.shadeOpacity.toFixed(2)}"/>`
+            : ''
+        }
+        <!-- 內輪廓細漫畫線（增加立體鼓脹感） -->
+        <path d="M 18 -13 C 20 -5 14 6 4 14.5" fill="none" stroke="${t.detailInk}" stroke-opacity="${(t.detailInkOpacity * 0.42).toFixed(2)}" stroke-width="1" stroke-linecap="round"/>
+        <!-- 左上漫畫光澤反光條 + 亮點 -->
+        <path d="M -18 -12.5 C -20.5 -7 -19 0.5 -13 5.5" fill="none" stroke="${t.isUncoloredWhite ? t.ink : '#FFFFFF'}" stroke-opacity="${t.isUncoloredWhite ? '0.62' : t.glintOpacity.toFixed(2)}" stroke-width="${t.isUncoloredWhite ? '1.35' : '3.4'}" stroke-linecap="round"/>
+        <circle cx="-12.5" cy="-18.2" r="${t.isUncoloredWhite ? '1.8' : '2.5'}" fill="${t.isUncoloredWhite ? t.ink : '#FFFFFF'}" fill-opacity="${t.isUncoloredWhite ? '0.62' : '0.95'}"/>
       `;
     },
     renderShadow: () => `
-      <path d="M2 28 C-2 24 -24 9 -24 -5 C-24 -16 -15 -22 -6 -22 C0 -22 2 -16 2 -13 C2 -16 4 -22 10 -22 C19 -22 28 -16 28 -5 C28 9 6 24 2 28 Z" fill="#2A1B2E" fill-opacity="0.22"/>
+      <path d="M 2 28 C -3 23.5 -25 9.5 -25 -5.5 C -25 -16.8 -15.8 -22.5 -6.5 -22.5 C -0.8 -22.5 2 -17 2 -13.2 C 2 -17 4.8 -22.5 10.5 -22.5 C 19.8 -22.5 29 -16.8 29 -5.5 C 29 9.5 7 23.5 2 28 Z" fill="${MANGA_SHADOW_FILL}" fill-opacity="0.2"/>
     `,
   },
 
+  /** 5. 立體星星配件（日系漫畫圓潤五角星） */
   cream_star: {
     typeId: 'cream_star',
-    name: '澎澎星星配件',
+    name: '立體星星',
+    shortName: '立體星星',
+    group: 'charms_metals',
     category: 'cream_glue',
     materialCategory: 'resin_charms',
     defaultScale: 1,
-    maxCount: 5,
+    maxCount: 6,
     hitRadius: 30,
+    previewViewBox: '-36 -36 72 72',
     spawnSlots: [
       { x: 64, y: 438, rotation: -12 },
       { x: 320, y: 438, rotation: 16 },
       { x: 320, y: 66, rotation: 12 },
       { x: 56, y: 260, rotation: -16 },
       { x: 324, y: 260, rotation: 14 },
+      { x: 62, y: 68, rotation: -10 },
     ],
     renderDecor: (item) => {
-      const c = sanitizeHex(item.color);
-      const deep = shiftHexBrightness(c, -28);
+      const t = buildMangaTokens(item.color, '#FFFFFF');
       return `
-        <path d="M0 -27 L7.5 -9.5 L26.5 -7.5 L12 5.5 L16 24.5 L0 14.5 L-16 24.5 L-12 5.5 L-26.5 -7.5 L-7.5 -9.5 Z" fill="${c}" stroke="#FFFFFF" stroke-width="2.6" stroke-linejoin="round"/>
-        <path d="M0 -27 L7.5 -9.5 L26.5 -7.5 L12 5.5 L16 24.5 L0 14.5 L-16 24.5 L-12 5.5 L-26.5 -7.5 L-7.5 -9.5 Z" fill="none" stroke="${deep}" stroke-opacity="0.45" stroke-width="1"/>
-        <path d="M-3 -17 L-6 -7 M-15 -5 L-7 -2" fill="none" stroke="#FFFFFF" stroke-opacity="0.85" stroke-width="3.2" stroke-linecap="round"/>
-        <circle cx="0" cy="0" r="4.5" fill="#FFFFFF" fill-opacity="0.4"/>
+        <!-- 圓潤澎澎五角星主體 -->
+        <path d="M 0 -27 C 2.4 -27 6.8 -13.8 8.6 -10.8 C 10.6 -9.4 25.4 -9.4 26.4 -6.8 C 27.4 -4.2 15.8 3.6 13.8 6.4 C 13.2 9.4 17.8 22.8 15.4 24.6 C 13 26.4 3.4 17.6 0 16.8 C -3.4 17.6 -13 26.4 -15.4 24.6 C -17.8 22.8 -13.2 9.4 -13.8 6.4 C -15.8 3.6 -27.4 -4.2 -26.4 -6.8 C -25.4 -9.4 -10.6 -9.4 -8.6 -10.8 C -6.8 -13.8 -2.4 -27 0 -27 Z" fill="${t.fill}" stroke="${t.ink}" stroke-width="1.8" stroke-linejoin="round"/>
+        <!-- 右下賽璐璐暗稜 -->
+        ${
+          !t.isUncoloredWhite
+            ? `<path d="M 0 15.2 C 3.4 16 11.4 23.2 14.2 22.4 C 15.4 19.6 11.2 9.4 12.2 5.6 C 14.4 2.8 23.2 -3.6 23.8 -6 C 18.8 -2 10.4 3.2 8.2 5.8 C 7.4 9.6 10.2 16 8.2 17.4 C 5.8 18.2 2.4 13.4 0 13.2 Z" fill="${t.shade}" fill-opacity="${t.shadeOpacity.toFixed(2)}"/>`
+            : ''
+        }
+        <!-- 中心立體星稜細線（強化漫畫立體折面感） -->
+        <path d="M 0 -17 L 0 -5 M 15 -4.8 L 4.5 -1.4 M 9.5 14 L 2.8 4.6 M -9.5 14 L -2.8 4.6 M -15 -4.8 L -4.5 -1.4" fill="none" stroke="${t.detailInk}" stroke-opacity="${(t.detailInkOpacity * 0.45).toFixed(2)}" stroke-width="1" stroke-linecap="round"/>
+        <!-- 左上漫畫反光條 -->
+        <path d="M -3.5 -17.5 L -6.8 -9.5 M -15.5 -5.8 L -9.5 -3.5" fill="none" stroke="${t.isUncoloredWhite ? t.ink : '#FFFFFF'}" stroke-opacity="${t.isUncoloredWhite ? '0.58' : t.glintOpacity.toFixed(2)}" stroke-width="${t.isUncoloredWhite ? '1.3' : '2.8'}" stroke-linecap="round"/>
       `;
     },
     renderShadow: () => `
-      <path d="M2 -23 L9.5 -5.5 L28.5 -3.5 L14 9.5 L18 28.5 L2 18.5 L-14 28.5 L-10 9.5 L-24.5 -3.5 L-5.5 -5.5 Z" fill="#2A1B2E" fill-opacity="0.22"/>
+      <path d="M 2 -23 C 4.4 -23 8.8 -9.8 10.6 -6.8 C 12.6 -5.4 27.4 -5.4 28.4 -2.8 C 29.4 -0.2 17.8 7.6 15.8 10.4 C 15.2 13.4 19.8 26.8 17.4 28.6 C 15 30.4 5.4 21.6 2 20.8 C -1.4 21.6 -11 30.4 -13.4 28.6 C -15.8 26.8 -11.2 13.4 -11.8 10.4 C -13.8 7.6 -25.4 -0.2 -24.4 -2.8 C -23.4 -5.4 -8.6 -5.4 -6.6 -6.8 C -4.8 -9.8 -0.4 -23 2 -23 Z" fill="${MANGA_SHADOW_FILL}" fill-opacity="0.2"/>
     `,
   },
 
+  /** 6. 閃亮皇冠配件（精緻日系王子／公主冠冕，支援皇冠主色＋寶石點綴雙色） */
   cream_crown: {
     typeId: 'cream_crown',
-    name: '閃亮皇冠配件',
+    name: '閃亮皇冠',
+    shortName: '皇冠',
+    group: 'gems_pearls',
     category: 'cream_glue',
     materialCategory: 'resin_charms',
     defaultScale: 1,
     maxCount: 3,
-    hitRadius: 32,
+    hitRadius: 34,
+    previewViewBox: '-42 -36 84 68',
+    dualColor: {
+      primaryLabel: '皇冠主色',
+      accentLabel: '寶石點綴',
+      defaultAccentColor: '#FFFFFF',
+    },
     spawnSlots: [
-      { x: 70, y: 46, rotation: -16 },
-      { x: 190, y: 30, rotation: 0 },
-      { x: 310, y: 46, rotation: 16 },
+      { x: 70, y: 44, rotation: -16 },
+      { x: 190, y: 28, rotation: 0 },
+      { x: 310, y: 44, rotation: 16 },
     ],
     renderDecor: (item) => {
-      const c = sanitizeHex(item.color);
-      const light = shiftHexBrightness(c, 42);
-      const deep = shiftHexBrightness(c, -30);
-      const gem = sanitizeHex(item.accentColor ?? '#FFF8E8', '#FFF8E8');
+      const t = buildMangaTokens(item.color, '#FFFFFF');
+      const g = buildMangaTokens(item.accentColor ?? '#FFFFFF', '#FFFFFF');
       return `
-        <path d="M-24 14 L-28 -11 L-11 0 L0 -19 L11 0 L28 -11 L24 14 Z" fill="${c}" stroke="#FFFFFF" stroke-width="2.4" stroke-linejoin="round"/>
-        <path d="M-24 14 L-28 -11 L-11 0 L0 -19 L11 0 L28 -11 L24 14 Z" fill="none" stroke="${deep}" stroke-opacity="0.5" stroke-width="1"/>
-        <rect x="-25" y="10" width="50" height="8" rx="4" fill="${deep}" stroke="#FFFFFF" stroke-width="1.5"/>
-        <circle cx="-28" cy="-13" r="4" fill="${light}" stroke="#FFFFFF" stroke-width="1.2"/>
-        <circle cx="0" cy="-21" r="4.8" fill="${light}" stroke="#FFFFFF" stroke-width="1.3"/>
-        <circle cx="28" cy="-13" r="4" fill="${light}" stroke="#FFFFFF" stroke-width="1.2"/>
-        <circle cx="0" cy="4" r="4.5" fill="${gem}" stroke="${deep}" stroke-width="1"/>
-        <circle cx="-13" cy="5" r="2.6" fill="#FFFFFF" fill-opacity="0.88"/>
-        <circle cx="13" cy="5" r="2.6" fill="#FFFFFF" fill-opacity="0.88"/>
+        <!-- 皇冠後層拱弧（營造立體冠身） -->
+        <path d="M -21 10 L -15 -9 L -4 2 L 4 2 L 15 -9 L 21 10 Z" fill="${t.isUncoloredWhite ? '#F4F2F7' : t.shade}" stroke="${t.ink}" stroke-width="1.45" stroke-linejoin="round"/>
+        <!-- 皇冠前層三尖王冠主體 -->
+        <path d="M -25 13 C -27 2 -30 -8 -31 -12 C -22 -4 -14 -1 -11 -1 C -7 -6 -3 -15 0 -22 C 3 -15 7 -6 11 -1 C 14 -1 22 -4 31 -12 C 30 -8 27 2 25 13 Z" fill="${t.fill}" stroke="${t.ink}" stroke-width="1.7" stroke-linejoin="round"/>
+        <!-- 底座裝飾束帶 -->
+        <rect x="-26.5" y="10.5" width="53" height="8.5" rx="4.2" fill="${t.fill}" stroke="${t.ink}" stroke-width="1.65"/>
+        <line x1="-22" y1="14.7" x2="22" y2="14.7" stroke="${t.detailInk}" stroke-opacity="${(t.detailInkOpacity * 0.55).toFixed(2)}" stroke-width="0.95" stroke-dasharray="3 3"/>
+        <!-- 頂部三顆圓珠冠尖＋十字小飾 -->
+        <circle cx="-31" cy="-14.5" r="3.8" fill="${t.fill}" stroke="${t.ink}" stroke-width="1.45"/>
+        <circle cx="0" cy="-24.8" r="4.6" fill="${t.fill}" stroke="${t.ink}" stroke-width="1.5"/>
+        <circle cx="31" cy="-14.5" r="3.8" fill="${t.fill}" stroke="${t.ink}" stroke-width="1.45"/>
+        <circle cx="-1.2" cy="-26" r="1.4" fill="#FFFFFF" fill-opacity="0.95"/>
+        <!-- 中央切面稜形寶石（可獨立換色） -->
+        <polygon points="0,-6 6.2,1.5 0,9 -6.2,1.5" fill="${g.fill}" stroke="${g.ink}" stroke-width="1.45" stroke-linejoin="round"/>
+        <polygon points="0,-2.5 2.8,1.5 0,5.5 -2.8,1.5" fill="${g.tint}" fill-opacity="${g.isUncoloredWhite ? '0' : '0.5'}" stroke="${g.detailInk}" stroke-opacity="0.55" stroke-width="0.7"/>
+        <!-- 兩側迷你寶石點 -->
+        <circle cx="-14.5" cy="4.2" r="2.7" fill="${g.fill}" stroke="${g.ink}" stroke-width="1.2"/>
+        <circle cx="14.5" cy="4.2" r="2.7" fill="${g.fill}" stroke="${g.ink}" stroke-width="1.2"/>
+        <!-- 金屬斜向漫畫反光 -->
+        ${
+          t.glintOpacity > 0
+            ? `<path d="M -21 6 L -17 -3 M -4 -14 L -2 -9" fill="none" stroke="#FFFFFF" stroke-opacity="${(t.glintOpacity * 0.85).toFixed(2)}" stroke-width="2" stroke-linecap="round"/>`
+            : ''
+        }
       `;
     },
     renderShadow: () => `
-      <path d="M-22 18 L-26 -7 L-9 4 L2 -15 L13 4 L30 -7 L26 18 Z" fill="#2A1B2E" fill-opacity="0.22"/>
-      <rect x="-23" y="14" width="50" height="8" rx="4" fill="#2A1B2E" fill-opacity="0.22"/>
+      <path d="M -23 17 L -29 -8 L -9 3 L 2 -18 L 13 3 L 33 -8 L 27 17 Z" fill="${MANGA_SHADOW_FILL}" fill-opacity="0.2"/>
+      <rect x="-24.5" y="14.5" width="53" height="8.5" rx="4.2" fill="${MANGA_SHADOW_FILL}" fill-opacity="0.22"/>
     `,
   },
 
+  /** 7. 星芒貼紙組（日系少女漫閃耀四芒星群） */
   sticker_sparkle: {
     typeId: 'sticker_sparkle',
-    name: '星芒貼紙組',
+    name: '星芒貼紙',
+    shortName: '星芒',
+    group: 'stickers_deco',
     category: 'korean_guka',
     materialCategory: 'deco_stickers',
     defaultScale: 1,
     maxCount: 8,
     hitRadius: 28,
+    previewViewBox: '-34 -34 68 68',
     spawnSlots: [
       { x: 326, y: 66, rotation: 8 },
       { x: 54, y: 424, rotation: -10 },
@@ -241,28 +606,38 @@ export const ACCESSORY_REGISTRY: Record<AccessoryTypeId, AccessoryDefinition> = 
       { x: 54, y: 312, rotation: 10 },
     ],
     renderDecor: (item) => {
-      const c = sanitizeHex(item.color);
-      const light = shiftHexBrightness(c, 52);
+      const t = buildMangaTokens(item.color, '#FFFFFF');
       return `
-        <path d="M0 -24 C2 -8 8 -2 24 0 C8 2 2 8 0 24 C-2 8 -8 2 -24 0 C-8 -2 -2 -8 0 -24 Z" fill="${c}" stroke="#FFFFFF" stroke-width="2.4" stroke-linejoin="round"/>
-        <path d="M0 -13 C1 -4 4 -1 13 0 C4 1 1 4 0 13 C-1 4 -4 1 -13 0 C-4 -1 -1 -4 0 -13 Z" fill="${light}" fill-opacity="0.72"/>
-        <path d="M18 -20 C19 -14 21 -12 27 -11 C21 -10 19 -8 18 -2 C17 -8 15 -10 9 -11 C15 -12 17 -14 18 -20 Z" fill="${c}" stroke="#FFFFFF" stroke-width="1.6"/>
-        <circle cx="-16" cy="16" r="3.6" fill="${c}" stroke="#FFFFFF" stroke-width="1.4"/>
+        <!-- 主修長少女漫四芒星 -->
+        <path d="M 0 -27 C 2.2 -9 7.8 -2.2 24 0 C 7.8 2.2 2.2 9 0 27 C -2.2 9 -7.8 2.2 -24 0 C -7.8 -2.2 -2.2 -9 0 -27 Z" fill="${t.fill}" stroke="${t.ink}" stroke-width="1.65" stroke-linejoin="round"/>
+        <!-- 內部細十字光軸線 -->
+        <path d="M 0 -15 L 0 15 M -12 0 L 12 0" stroke="${t.detailInk}" stroke-opacity="${(t.detailInkOpacity * 0.45).toFixed(2)}" stroke-width="0.9" stroke-linecap="round"/>
+        <circle cx="0" cy="0" r="3.4" fill="#FFFFFF" fill-opacity="${t.isUncoloredWhite ? '0' : '0.82'}"/>
+        <!-- 右上伴生小四芒星 -->
+        <path d="M 18 -23 C 19 -16 21.5 -13.5 28 -12.5 C 21.5 -11.5 19 -9 18 -2 C 17 -9 14.5 -11.5 8 -12.5 C 14.5 -13.5 17 -16 18 -23 Z" fill="${t.fill}" stroke="${t.ink}" stroke-width="1.4" stroke-linejoin="round"/>
+        <!-- 左下空心菱形閃光＋圓光點 -->
+        <polygon points="-16,10 -12,15 -16,20 -20,15" fill="${t.fill}" stroke="${t.ink}" stroke-width="1.35" stroke-linejoin="round"/>
+        <circle cx="-18" cy="-14" r="2.6" fill="${t.fill}" stroke="${t.ink}" stroke-width="1.25"/>
+        <circle cx="15" cy="18" r="2.1" fill="${t.fill}" stroke="${t.ink}" stroke-width="1.2"/>
       `;
     },
     renderShadow: () => `
-      <path d="M2 -22 C4 -6 10 0 26 2 C10 4 4 10 2 26 C0 10 -6 4 -22 2 C-6 0 0 -6 2 -22 Z" fill="#2A1B2E" fill-opacity="0.16"/>
+      <path d="M 2 -25 C 4.2 -7 9.8 -0.2 26 2 C 9.8 4.2 4.2 11 2 29 C -0.2 11 -5.8 4.2 -22 2 C -5.8 -0.2 -0.2 -7 2 -25 Z" fill="${MANGA_SHADOW_FILL}" fill-opacity="0.16"/>
     `,
   },
 
+  /** 8. 精緻蝴蝶貼紙（日系插畫鳳蝶線稿） */
   sticker_butterfly: {
     typeId: 'sticker_butterfly',
-    name: '透明感蝴蝶貼紙',
+    name: '精緻蝴蝶',
+    shortName: '蝴蝶',
+    group: 'stickers_deco',
     category: 'korean_guka',
     materialCategory: 'deco_stickers',
     defaultScale: 1,
     maxCount: 6,
-    hitRadius: 30,
+    hitRadius: 32,
+    previewViewBox: '-38 -32 76 64',
     spawnSlots: [
       { x: 58, y: 74, rotation: -18 },
       { x: 322, y: 416, rotation: 16 },
@@ -272,59 +647,92 @@ export const ACCESSORY_REGISTRY: Record<AccessoryTypeId, AccessoryDefinition> = 
       { x: 108, y: 464, rotation: -14 },
     ],
     renderDecor: (item) => {
-      const c = sanitizeHex(item.color);
-      const light = shiftHexBrightness(c, 55);
-      const deep = shiftHexBrightness(c, -26);
+      const t = buildMangaTokens(item.color, '#FFFFFF');
       return `
-        <path d="M-2 -2 C-12 -24 -32 -20 -28 -2 C-26 6 -14 6 -3 2 Z" fill="${c}" fill-opacity="0.88" stroke="#FFFFFF" stroke-width="2.2"/>
-        <path d="M2 -2 C12 -24 32 -20 28 -2 C26 6 14 6 3 2 Z" fill="${c}" fill-opacity="0.88" stroke="#FFFFFF" stroke-width="2.2"/>
-        <path d="M-2 3 C-16 4 -25 18 -14 23 C-6 26 -1 14 -1 6 Z" fill="${c}" fill-opacity="0.8" stroke="#FFFFFF" stroke-width="2"/>
-        <path d="M2 3 C16 4 25 18 14 23 C6 26 1 14 1 6 Z" fill="${c}" fill-opacity="0.8" stroke="#FFFFFF" stroke-width="2"/>
-        <circle cx="-15" cy="-6" r="4.2" fill="${light}" fill-opacity="0.72"/>
-        <circle cx="15" cy="-6" r="4.2" fill="${light}" fill-opacity="0.72"/>
-        <ellipse cx="0" cy="2" rx="2.4" ry="11" fill="${deep}"/>
-        <path d="M-1 -8 Q-6 -18 -10 -19 M1 -8 Q6 -18 10 -19" fill="none" stroke="${deep}" stroke-width="1.3" stroke-linecap="round"/>
+        <!-- 上翅（左右對稱帶優雅波浪翼緣） -->
+        <path d="M -2 -3 C -10 -24 -32 -25 -32 -7 C -32 3 -22 7 -15 6 C -9 6 -4 4 -2 1 Z" fill="${t.fill}" fill-opacity="0.95" stroke="${t.ink}" stroke-width="1.65" stroke-linejoin="round"/>
+        <path d="M 2 -3 C 10 -24 32 -25 32 -7 C 32 3 22 7 15 6 C 9 6 4 4 2 1 Z" fill="${t.fill}" fill-opacity="0.95" stroke="${t.ink}" stroke-width="1.65" stroke-linejoin="round"/>
+        <!-- 下翅（帶鳳蝶燕尾弧線） -->
+        <path d="M -2 2 C -14 4 -26 11 -22 20 C -19 26 -13 22 -12 27 C -9 22 -3 16 -1 7 Z" fill="${t.fill}" fill-opacity="0.92" stroke="${t.ink}" stroke-width="1.55" stroke-linejoin="round"/>
+        <path d="M 2 2 C 14 4 26 11 22 20 C 19 26 13 22 12 27 C 9 22 3 16 1 7 Z" fill="${t.fill}" fill-opacity="0.92" stroke="${t.ink}" stroke-width="1.55" stroke-linejoin="round"/>
+        <!-- 精緻蝶翅翅脈與眼斑點綴（日系插畫細線） -->
+        <path d="M -4 -3 C -13 -12 -22 -14 -27 -8 M -4 0 C -14 -4 -22 -3 -26 1 M -3 5 C -11 9 -16 14 -18 18" fill="none" stroke="${t.detailInk}" stroke-opacity="${(t.detailInkOpacity * 0.65).toFixed(2)}" stroke-width="0.95" stroke-linecap="round"/>
+        <path d="M 4 -3 C 13 -12 22 -14 27 -8 M 4 0 C 14 -4 22 -3 26 1 M 3 5 C 11 9 16 14 18 18" fill="none" stroke="${t.detailInk}" stroke-opacity="${(t.detailInkOpacity * 0.65).toFixed(2)}" stroke-width="0.95" stroke-linecap="round"/>
+        <ellipse cx="-18" cy="-8" rx="4.2" ry="2.8" transform="rotate(-20 -18 -8)" fill="#FFFFFF" fill-opacity="0.82" stroke="${t.detailInk}" stroke-opacity="0.55" stroke-width="0.8"/>
+        <ellipse cx="18" cy="-8" rx="4.2" ry="2.8" transform="rotate(20 18 -8)" fill="#FFFFFF" fill-opacity="0.82" stroke="${t.detailInk}" stroke-opacity="0.55" stroke-width="0.8"/>
+        <circle cx="-13" cy="14" r="2.2" fill="#FFFFFF" fill-opacity="0.82" stroke="${t.detailInk}" stroke-opacity="0.5" stroke-width="0.75"/>
+        <circle cx="13" cy="14" r="2.2" fill="#FFFFFF" fill-opacity="0.82" stroke="${t.detailInk}" stroke-opacity="0.5" stroke-width="0.75"/>
+        <!-- 蝶身與捲曲觸角 -->
+        <ellipse cx="0" cy="3" rx="2.4" ry="12" fill="${t.ink}"/>
+        <circle cx="0" cy="-9.5" r="2.3" fill="${t.ink}"/>
+        <path d="M -1 -11 C -4 -19 -9 -22 -13 -19 M 1 -11 C 4 -19 9 -22 13 -19" fill="none" stroke="${t.ink}" stroke-width="1.35" stroke-linecap="round"/>
+        <circle cx="-13.5" cy="-18.8" r="1.3" fill="${t.ink}"/>
+        <circle cx="13.5" cy="-18.8" r="1.3" fill="${t.ink}"/>
       `;
     },
     renderShadow: () => `
-      <ellipse cx="-14" cy="2" rx="14" ry="12" fill="#2A1B2E" fill-opacity="0.14"/>
-      <ellipse cx="14" cy="2" rx="14" ry="12" fill="#2A1B2E" fill-opacity="0.14"/>
+      <ellipse cx="-15" cy="3" rx="16" ry="14" fill="${MANGA_SHADOW_FILL}" fill-opacity="0.14"/>
+      <ellipse cx="17" cy="3" rx="16" ry="14" fill="${MANGA_SHADOW_FILL}" fill-opacity="0.14"/>
     `,
   },
 
+  /** 9. 應援短字標籤（100% 純向量路徑文字 LOVE，零 <text> 跨裝置零跑版） */
   sticker_letter_tag: {
     typeId: 'sticker_letter_tag',
-    name: '字母貼留白標籤',
+    name: '應援短字標',
+    shortName: '短字標',
+    group: 'stickers_deco',
     category: 'korean_guka',
     materialCategory: 'deco_stickers',
     defaultScale: 1,
     maxCount: 3,
     hitRadius: 36,
+    previewViewBox: '-68 -30 136 60',
     spawnSlots: [
       { x: 190, y: 466, rotation: 0 },
       { x: 190, y: 36, rotation: 0 },
       { x: 190, y: 432, rotation: -3 },
     ],
     renderDecor: (item) => {
-      const c = sanitizeHex(item.color);
-      const deep = shiftHexBrightness(c, -35);
+      const t = buildMangaTokens(item.color, '#FFFFFF');
+      const letterInk = t.isVeryDark ? '#FFFFFF' : t.ink;
+      const heartFill = t.isUncoloredWhite ? '#FFFFFF' : t.fill;
       return `
-        <rect x="-64" y="-17" width="128" height="34" rx="17" fill="#FFFFFF" fill-opacity="0.92" stroke="${c}" stroke-width="2.4"/>
-        <rect x="-58" y="-12" width="116" height="24" rx="12" fill="none" stroke="${c}" stroke-opacity="0.55" stroke-width="1.2" stroke-dasharray="4 3"/>
-        <path d="M-45 0 C-45 -4 -41 -6 -39 -3 C-37 -6 -33 -4 -33 0 C-33 4 -39 7 -39 7 C-39 7 -45 4 -45 0 Z" fill="${c}"/>
-        <path d="M33 0 C33 -4 37 -6 39 -3 C41 -6 45 -4 45 0 C45 4 39 7 39 7 C39 7 33 4 33 0 Z" fill="${c}"/>
-        <text x="0" y="4.5" text-anchor="middle" fill="${deep}" font-family="sans-serif" font-size="11.5" font-weight="700" letter-spacing="2.2">MY BIAS</text>
+        <!-- 漫畫貼紙膠囊外框（未上色時為純白底＋黑框；上色時套色並保留清爽閱讀對比） -->
+        <rect x="-60" y="-16.5" width="120" height="33" rx="16.5" fill="${t.fill}" fill-opacity="0.96" stroke="${t.ink}" stroke-width="1.8"/>
+        <rect x="-54" y="-11.5" width="108" height="23" rx="11.5" fill="#FFFFFF" fill-opacity="${t.isVeryDark ? '0.14' : '0.82'}" stroke="${t.detailInk}" stroke-opacity="${(t.detailInkOpacity * 0.55).toFixed(2)}" stroke-width="1" stroke-dasharray="3.5 2.5"/>
+        <!-- 左右小愛心裝飾 -->
+        <path d="M -43 0.5 C -43 -3.2 -39.5 -5 -37.5 -2.2 C -35.5 -5 -32 -3.2 -32 0.5 C -32 4.2 -37.5 7.2 -37.5 7.2 C -37.5 7.2 -43 4.2 -43 0.5 Z" fill="${heartFill}" stroke="${t.ink}" stroke-width="1.25" stroke-linejoin="round"/>
+        <path d="M 32 0.5 C 32 -3.2 35.5 -5 37.5 -2.2 C 39.5 -5 43 -3.2 43 0.5 C 43 4.2 37.5 7.2 37.5 7.2 C 37.5 7.2 32 4.2 32 0.5 Z" fill="${heartFill}" stroke="${t.ink}" stroke-width="1.25" stroke-linejoin="round"/>
+        <!-- 純向量路徑手寫感字體 LOVE（不使用文字標籤，iOS Safari / Canvas 匯出 100% 一致） -->
+        <g fill="none" stroke="${letterInk}" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round">
+          <!-- L -->
+          <path d="M -23 -6 L -23 6 L -15.5 6"/>
+          <!-- O -->
+          <ellipse cx="-6.5" cy="0" rx="4.8" ry="6"/>
+          <!-- V -->
+          <path d="M 3 -6 L 7.8 6 L 12.6 -6"/>
+          <!-- E -->
+          <path d="M 24.5 -6 L 17.5 -6 L 17.5 6 L 24.5 6 M 17.5 0 L 23 0"/>
+        </g>
       `;
     },
     renderShadow: () => `
-      <rect x="-62" y="-14" width="128" height="34" rx="17" fill="#2A1B2E" fill-opacity="0.16"/>
+      <rect x="-58" y="-13.5" width="120" height="33" rx="16.5" fill="${MANGA_SHADOW_FILL}" fill-opacity="0.16"/>
     `,
   },
+
+  ...STICKER_EXTRA_ACCESSORIES,
+  ...WINGS_HEADWEAR_ACCESSORIES,
+  ...FRUITS_SWEETS_ACCESSORIES,
+  ...NATURE_CHARM_ACCESSORIES,
 
   /** 使用者本機上傳之自定義配件圖片（由獨立點陣圖層與離屏偏色引擎渲染） */
   custom_image: {
     typeId: 'custom_image',
     name: '自定義配件',
+    shortName: '自訂圖',
+    group: 'stickers_deco',
     category: 'universal',
     materialCategory: 'deco_stickers',
     defaultScale: 1,
@@ -343,7 +751,7 @@ export const ACCESSORY_REGISTRY: Record<AccessoryTypeId, AccessoryDefinition> = 
   },
 };
 
-/** 內建向量配件清單（不含使用者臨時上傳之 custom_image） */
+/** 內建可選用向量配件清單（自動排除 custom_image 與舊版停用項目） */
 export const ACCESSORY_LIST: AccessoryDefinition[] = Object.values(
   ACCESSORY_REGISTRY
-).filter((def) => def.typeId !== 'custom_image');
+).filter((def) => def.typeId !== 'custom_image' && !def.deprecated);

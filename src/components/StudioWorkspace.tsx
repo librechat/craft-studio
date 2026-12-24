@@ -14,7 +14,9 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
+import { ACCESSORY_REGISTRY } from '@/data/accessories';
 import { getCuratedPaletteById } from '@/data/curatedPalettes';
+import { createBuiltinOverlayState } from '@/data/overlayPresets';
 import {
   addAccessoryInstance,
   addCustomAccessoryInstance,
@@ -65,6 +67,7 @@ import {
   countNonShareableCustomLayers,
   decodeRecipeFromParam,
   extractRecipeParamFromSearch,
+  hydrateSharedBuiltinOverlay,
   loadRecipeFromStorage,
   RECIPE_QUERY_PARAM,
   saveRecipeToStorage,
@@ -77,9 +80,11 @@ import {
 } from '@/lib/stencilExport';
 import type {
   AccessoryTypeId,
+  BuiltinOverlayPresetId,
   CardDesignState,
   CustomAccessoryAsset,
   CustomOverlayState,
+  DecorColorChannel,
   InnerLayerControlMode,
   PhotoTransform,
   SelectedTarget,
@@ -180,6 +185,8 @@ export function StudioWorkspace({
     );
   });
   const [selectedTarget, setSelectedTarget] = useState<SelectedTarget>(null);
+  const [selectedColorChannel, setSelectedColorChannel] =
+    useState<DecorColorChannel>('primary');
 
   // Milestone 6：自定義配件（本機臨時資產庫）＋ 自定義全版透明片（塞於卡套內、底圖之上）
   const [customAssets, setCustomAssets] = useState<
@@ -262,6 +269,12 @@ export function StudioWorkspace({
         setSupportSeedHex(decoded.recipe.supportSeedHex);
         setSupportSeedSource(decoded.recipe.supportSeedSource);
         setActivePaletteStyleId(decoded.recipe.activePaletteStyleId);
+        const restoredBuiltinOverlay = hydrateSharedBuiltinOverlay(
+          decoded.recipe.builtinOverlay
+        );
+        if (restoredBuiltinOverlay) {
+          setCustomOverlay(restoredBuiltinOverlay);
+        }
         setRecipeBanner({
           kind: 'shared',
           message:
@@ -333,22 +346,38 @@ export function StudioWorkspace({
         }
 
         if (restored.customOverlay) {
-          const overlayUrl = URL.createObjectURL(restored.customOverlay.blob);
-          if (customOverlayUrlRef.current) {
-            purgeTintCacheForUrl(customOverlayUrlRef.current);
-            URL.revokeObjectURL(customOverlayUrlRef.current);
+          if (restored.customOverlay.presetId) {
+            if (customOverlayUrlRef.current) {
+              purgeTintCacheForUrl(customOverlayUrlRef.current);
+              URL.revokeObjectURL(customOverlayUrlRef.current);
+              customOverlayUrlRef.current = null;
+            }
+            setCustomOverlay(
+              createBuiltinOverlayState(restored.customOverlay.presetId, {
+                opacity: restored.customOverlay.opacity,
+                tintColor: restored.customOverlay.tintColor,
+                tintStrength: restored.customOverlay.tintStrength,
+                transform: restored.customOverlay.transform,
+              })
+            );
+          } else if (restored.customOverlay.blob) {
+            const overlayUrl = URL.createObjectURL(restored.customOverlay.blob);
+            if (customOverlayUrlRef.current) {
+              purgeTintCacheForUrl(customOverlayUrlRef.current);
+              URL.revokeObjectURL(customOverlayUrlRef.current);
+            }
+            customOverlayUrlRef.current = overlayUrl;
+            setCustomOverlay({
+              objectUrl: overlayUrl,
+              fileName: restored.customOverlay.fileName,
+              naturalWidth: restored.customOverlay.naturalWidth,
+              naturalHeight: restored.customOverlay.naturalHeight,
+              opacity: restored.customOverlay.opacity,
+              tintColor: restored.customOverlay.tintColor,
+              tintStrength: restored.customOverlay.tintStrength,
+              transform: restored.customOverlay.transform,
+            });
           }
-          customOverlayUrlRef.current = overlayUrl;
-          setCustomOverlay({
-            objectUrl: overlayUrl,
-            fileName: restored.customOverlay.fileName,
-            naturalWidth: restored.customOverlay.naturalWidth,
-            naturalHeight: restored.customOverlay.naturalHeight,
-            opacity: restored.customOverlay.opacity,
-            tintColor: restored.customOverlay.tintColor,
-            tintStrength: restored.customOverlay.tintStrength,
-            transform: restored.customOverlay.transform,
-          });
         }
 
         setDesign(restored.design);
@@ -380,6 +409,12 @@ export function StudioWorkspace({
         setSupportSeedHex(saved.supportSeedHex);
         setSupportSeedSource(saved.supportSeedSource);
         setActivePaletteStyleId(saved.activePaletteStyleId);
+        const restoredBuiltinOverlay = hydrateSharedBuiltinOverlay(
+          saved.builtinOverlay
+        );
+        if (restoredBuiltinOverlay) {
+          setCustomOverlay(restoredBuiltinOverlay);
+        }
         if (saved.recentCustomColors && saved.recentCustomColors.length > 0) {
           setRecentCustomColors(saved.recentCustomColors);
         }
@@ -407,6 +442,14 @@ export function StudioWorkspace({
         supportSeedHex,
         supportSeedSource,
         activePaletteStyleId,
+        builtinOverlay: customOverlay?.presetId
+          ? {
+              presetId: customOverlay.presetId,
+              opacity: customOverlay.opacity,
+              tintColor: customOverlay.tintColor,
+              tintStrength: customOverlay.tintStrength,
+            }
+          : null,
         recentCustomColors,
       });
 
@@ -435,6 +478,7 @@ export function StudioWorkspace({
         })),
         customOverlayMeta: customOverlay
           ? {
+              presetId: customOverlay.presetId,
               fileName: customOverlay.fileName,
               naturalWidth: customOverlay.naturalWidth,
               naturalHeight: customOverlay.naturalHeight,
@@ -549,13 +593,15 @@ export function StudioWorkspace({
       return {
         label: null,
         color: null,
+        dualColor: undefined,
         tintInfo: undefined,
       };
     }
     if (effectiveTarget.kind === 'custom_overlay') {
       return {
-        label: customOverlay ? `全版透明片（${customOverlay.fileName}）` : null,
+        label: customOverlay ? `卡套透明片（${customOverlay.fileName}）` : null,
         color: customOverlay?.tintColor ?? null,
+        dualColor: undefined,
         tintInfo: customOverlay
           ? {
               isTintable: true,
@@ -572,6 +618,7 @@ export function StudioWorkspace({
       return {
         label: seg?.label ?? null,
         color: seg?.color ?? null,
+        dualColor: undefined,
         tintInfo: undefined,
       };
     }
@@ -579,9 +626,30 @@ export function StudioWorkspace({
       (i) => i.instanceId === effectiveTarget.instanceId
     );
     const isCustom = item?.typeId === 'custom_image';
+    const def = item ? ACCESSORY_REGISTRY[item.typeId] : undefined;
+    const dualSpec = def?.dualColor;
+    const activeChannel: DecorColorChannel = dualSpec ? selectedColorChannel : 'primary';
+    const accentHex =
+      item?.accentColor ?? dualSpec?.defaultAccentColor ?? '#FFFFFF';
+    const activeColor = item
+      ? activeChannel === 'accent'
+        ? accentHex
+        : item.color
+      : null;
+
     return {
       label: item?.label ?? null,
-      color: item?.color ?? null,
+      color: activeColor,
+      dualColor:
+        item && dualSpec
+          ? {
+              primaryLabel: dualSpec.primaryLabel,
+              accentLabel: dualSpec.accentLabel,
+              primaryHex: item.color,
+              accentHex,
+              activeChannel,
+            }
+          : undefined,
       tintInfo: isCustom
         ? {
             isTintable: true,
@@ -590,7 +658,13 @@ export function StudioWorkspace({
           }
         : undefined,
     };
-  }, [customOverlay, design.borderSegments, design.decorItems, effectiveTarget]);
+  }, [
+    customOverlay,
+    design.borderSegments,
+    design.decorItems,
+    effectiveTarget,
+    selectedColorChannel,
+  ]);
 
   const flushPendingCustomColor = () => {
     const pending = pendingAppliedCustomHexRef.current;
@@ -622,13 +696,17 @@ export function StudioWorkspace({
 
     setDesign((prev) => ({
       ...prev,
-      decorItems: prev.decorItems.map((item) =>
-        item.instanceId === effectiveTarget.instanceId
-          ? item.typeId === 'custom_image'
-            ? { ...item, color: upper, tintEnabled: true }
-            : { ...item, color: upper }
-          : item
-      ),
+      decorItems: prev.decorItems.map((item) => {
+        if (item.instanceId !== effectiveTarget.instanceId) return item;
+        if (item.typeId === 'custom_image') {
+          return { ...item, color: upper, tintEnabled: true };
+        }
+        const hasDual = Boolean(ACCESSORY_REGISTRY[item.typeId].dualColor);
+        if (hasDual && selectedColorChannel === 'accent') {
+          return { ...item, accentColor: upper };
+        }
+        return { ...item, color: upper };
+      }),
     }));
     return true;
   };
@@ -679,6 +757,13 @@ export function StudioWorkspace({
 
   const handleSelectTarget = (target: SelectedTarget) => {
     flushPendingCustomColor();
+    const isSameDecorItem =
+      target?.kind === 'decor_item' &&
+      selectedTarget?.kind === 'decor_item' &&
+      target.instanceId === selectedTarget.instanceId;
+    if (!isSameDecorItem) {
+      setSelectedColorChannel('primary');
+    }
     setSelectedTarget(target);
     // 點擊畫布配件或邊框時自動切到「單件換色」分頁；取消選取時若正處於「控制透明片」則停留在單件換色以供透明片直接偏色
     if (target || (customOverlay && innerControlMode === 'overlay')) {
@@ -1074,6 +1159,7 @@ export function StudioWorkspace({
     const result = addAccessoryInstance(design, typeId, defaultNewColor);
     if (!result.addedItem) return;
     setDesign(result.design);
+    setSelectedColorChannel('primary');
     setSelectedTarget({
       kind: 'decor_item',
       instanceId: result.addedItem.instanceId,
@@ -1120,6 +1206,7 @@ export function StudioWorkspace({
             ? {
                 ...item,
                 scale: sourceItem.scale,
+                rotation: sourceItem.rotation,
                 tintEnabled: sourceItem.tintEnabled,
                 tintStrength: sourceItem.tintStrength,
               }
@@ -1141,11 +1228,19 @@ export function StudioWorkspace({
       ...result.design,
       decorItems: result.design.decorItems.map((item) =>
         item.instanceId === result.addedItem?.instanceId
-          ? { ...item, scale: sourceItem.scale }
+          ? {
+              ...item,
+              scale: sourceItem.scale,
+              rotation: sourceItem.rotation,
+              ...(sourceItem.accentColor
+                ? { accentColor: sourceItem.accentColor }
+                : {}),
+            }
           : item
       ),
     };
     setDesign(clonedWithScale);
+    setSelectedColorChannel('primary');
     setSelectedTarget({
       kind: 'decor_item',
       instanceId: result.addedItem.instanceId,
@@ -1265,7 +1360,29 @@ export function StudioWorkspace({
     void deleteCachedMediaBlob(buildCustomAssetMediaKey(assetId));
   };
 
-  // --- Milestone 6：自定義全版透明片上傳與控制 ---
+  // --- Milestone 6 & 6.5：內建 3 款透明片切換 ＋ 自定義全版透明片上傳與控制 ---
+  const handleSelectBuiltinOverlay = (presetId: BuiltinOverlayPresetId) => {
+    flushPendingCustomColor();
+    // 再次點選已啟用之內建透明片即快速卸除
+    if (customOverlay?.presetId === presetId) {
+      handleRemoveCustomOverlay();
+      return;
+    }
+
+    if (customOverlayUrlRef.current) {
+      purgeTintCacheForUrl(customOverlayUrlRef.current);
+      URL.revokeObjectURL(customOverlayUrlRef.current);
+      customOverlayUrlRef.current = null;
+    }
+    void deleteCachedMediaBlob(MEDIA_KEY_OVERLAY);
+
+    setCustomOverlay(createBuiltinOverlayState(presetId));
+    setSelectedTarget(null);
+    setInnerControlMode('overlay');
+    setColorPanelTab('part_color');
+    setErrorMessage(null);
+  };
+
   const handleUploadCustomOverlay = async (file: File) => {
     if (!file.type.startsWith('image/')) {
       setErrorMessage('全版透明片僅支援圖片檔（推薦透明背景 PNG / WebP / SVG）');
@@ -1290,10 +1407,10 @@ export function StudioWorkspace({
         fileName: file.name,
         naturalWidth,
         naturalHeight,
-        // 上傳預設 100% 沿用透明片原本透明度，使用者可依需求再用透明度滑桿調低
-        opacity: prev?.opacity ?? 1,
-        tintColor: prev?.tintColor ?? null,
-        tintStrength: prev?.tintStrength ?? 0.78,
+        // 上傳預設 100% 沿用透明片原本透明度（若先前為內建預設透明片則重設為 100% 原色）
+        opacity: prev && !prev.presetId ? prev.opacity : 1,
+        tintColor: prev && !prev.presetId ? prev.tintColor : null,
+        tintStrength: prev && !prev.presetId ? prev.tintStrength : 0.78,
         transform: DEFAULT_OVERLAY_TRANSFORM,
       }));
       // 上傳後自動切到「控制透明片」並開啟右側單件換色，立即可以拖移對位與點色偏色
@@ -1437,9 +1554,18 @@ export function StudioWorkspace({
         supportSeedHex,
         supportSeedSource,
         activePaletteStyleId,
+        builtinOverlay: customOverlay?.presetId
+          ? {
+              presetId: customOverlay.presetId,
+              opacity: customOverlay.opacity,
+              tintColor: customOverlay.tintColor,
+              tintStrength: customOverlay.tintStrength,
+            }
+          : null,
       }),
     [
       activePaletteStyleId,
+      customOverlay,
       design,
       shareBaseUrl,
       supportSeedHex,
@@ -1652,6 +1778,7 @@ export function StudioWorkspace({
             onAddCustomAccessoryInstance={handleAddCustomAccessoryInstance}
             onCycleSelectCustomAsset={handleCycleSelectCustomAsset}
             onDeleteCustomAsset={handleDeleteCustomAsset}
+            onSelectBuiltinOverlay={handleSelectBuiltinOverlay}
             onUploadCustomOverlay={(file) => {
               void handleUploadCustomOverlay(file);
             }}
@@ -1730,6 +1857,8 @@ export function StudioWorkspace({
             selectedTarget={effectiveTarget}
             selectedTargetLabel={selectedTargetInfo.label}
             selectedTargetColor={selectedTargetInfo.color}
+            selectedTargetDualColor={selectedTargetInfo.dualColor}
+            onChangeColorChannel={setSelectedColorChannel}
             selectedTargetTintInfo={selectedTargetInfo.tintInfo}
             recentCustomColors={recentCustomColors}
             onSelectBorderSegment={(segmentId) =>

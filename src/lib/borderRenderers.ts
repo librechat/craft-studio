@@ -1,5 +1,9 @@
-import { sanitizeHex, shiftHexBrightness } from '@/data/accessories';
 import { B8_GEOMETRY } from '@/lib/b8Geometry';
+import {
+  buildMangaTokens,
+  MANGA_SHADOW_FILL,
+  sanitizeHex,
+} from '@/lib/mangaVectorStyle';
 import type { BorderSegmentState, TemplateStyleId } from '@/types/canvas';
 
 export interface RenderedBorderSegment {
@@ -15,119 +19,284 @@ export interface RenderedBorderSegment {
 const W = B8_GEOMETRY.viewBoxWidth; // 380
 const H = B8_GEOMETRY.viewBoxHeight; // 505
 
-/** 沿四周邊緣等距採樣點位（供蕾絲花邊、奶油膠擠花、細鑽排列共用） */
-function samplePerimeterPoints(
+interface PerimeterSample {
+  x: number;
+  y: number;
+  /** 切線方向角（度）：0° 朝右（頂邊）、90° 朝下（右邊）、180° 朝左（底邊）、270° 朝上（左邊）；局部座標 +Y 恆指向卡片中央 */
+  angle: number;
+  edge: 'top' | 'right' | 'bottom' | 'left';
+  isCorner: boolean;
+  index: number;
+}
+
+/** 沿 B8 四周等距採樣點位與邊緣切線方向（供蕾絲花邊、荷葉邊奶油擠花、細鑽爪鑲共用） */
+function sampleOrientedPerimeter(
   insetX: number,
   insetY: number,
   topCount: number,
   sideCount: number
-): Array<{ x: number; y: number; edge: 'top' | 'right' | 'bottom' | 'left'; index: number }> {
+): PerimeterSample[] {
   const left = insetX;
   const right = W - insetX;
   const top = insetY;
   const bottom = H - insetY;
-  const pts: Array<{ x: number; y: number; edge: 'top' | 'right' | 'bottom' | 'left'; index: number }> = [];
+  const pts: PerimeterSample[] = [];
   let idx = 0;
 
-  // 頂邊（左 -> 右）
+  // 頂邊（左 -> 右，切線 0°，轉角點位朝 -45° 自然包覆左上角）
   for (let i = 0; i < topCount; i++) {
     const t = i / topCount;
-    pts.push({ x: left + (right - left) * t, y: top, edge: 'top', index: idx++ });
+    pts.push({
+      x: left + (right - left) * t,
+      y: top,
+      angle: i === 0 ? -45 : 0,
+      edge: 'top',
+      isCorner: i === 0,
+      index: idx++,
+    });
   }
-  // 右邊（上 -> 下）
+  // 右邊（上 -> 下，切線 90°，轉角點位朝 45° 自然包覆右上角）
   for (let i = 0; i < sideCount; i++) {
     const t = i / sideCount;
-    pts.push({ x: right, y: top + (bottom - top) * t, edge: 'right', index: idx++ });
+    pts.push({
+      x: right,
+      y: top + (bottom - top) * t,
+      angle: i === 0 ? 45 : 90,
+      edge: 'right',
+      isCorner: i === 0,
+      index: idx++,
+    });
   }
-  // 底邊（右 -> 左）
+  // 底邊（右 -> 左，切線 180°，轉角點位朝 135° 自然包覆右下角）
   for (let i = 0; i < topCount; i++) {
     const t = i / topCount;
-    pts.push({ x: right - (right - left) * t, y: bottom, edge: 'bottom', index: idx++ });
+    pts.push({
+      x: right - (right - left) * t,
+      y: bottom,
+      angle: i === 0 ? 135 : 180,
+      edge: 'bottom',
+      isCorner: i === 0,
+      index: idx++,
+    });
   }
-  // 左邊（下 -> 上）
+  // 左邊（下 -> 上，切線 270°，轉角點位朝 225° 自然包覆左下角）
   for (let i = 0; i < sideCount; i++) {
     const t = i / sideCount;
-    pts.push({ x: left, y: bottom - (bottom - top) * t, edge: 'left', index: idx++ });
+    pts.push({
+      x: left,
+      y: bottom - (bottom - top) * t,
+      angle: i === 0 ? 225 : 270,
+      edge: 'left',
+      isCorner: i === 0,
+      index: idx++,
+    });
   }
 
   return pts;
 }
 
-/** 風格 A｜絲帶痛卡套風：外層半透明緞帶包邊 + 內層蕾絲滾邊（雙層分區換色） */
+/** 產生波浪打褶外緣的連續封閉路徑（用於日系打褶緞帶外輪廓） */
+function buildGatheredOuterPath(
+  pad: number,
+  cornerR: number,
+  waveAmp: number,
+  topWaves: number,
+  sideWaves: number
+): string {
+  const x0 = pad;
+  const x1 = W - pad;
+  const y0 = pad;
+  const y1 = H - pad;
+  const segs: string[] = [`M ${(x0 + cornerR).toFixed(1)} ${y0.toFixed(1)}`];
+
+  // 頂邊波浪
+  const topStart = x0 + cornerR;
+  const topSpan = x1 - cornerR - topStart;
+  for (let i = 0; i < topWaves; i++) {
+    const xa = topStart + (topSpan * i) / topWaves;
+    const xb = topStart + (topSpan * (i + 1)) / topWaves;
+    const xm = (xa + xb) * 0.5;
+    segs.push(`Q ${xm.toFixed(1)} ${(y0 - waveAmp).toFixed(1)} ${xb.toFixed(1)} ${y0.toFixed(1)}`);
+  }
+  // 右上圓角
+  segs.push(`Q ${x1.toFixed(1)} ${y0.toFixed(1)} ${x1.toFixed(1)} ${(y0 + cornerR).toFixed(1)}`);
+
+  // 右邊波浪
+  const sideStart = y0 + cornerR;
+  const sideSpan = y1 - cornerR - sideStart;
+  for (let i = 0; i < sideWaves; i++) {
+    const ya = sideStart + (sideSpan * i) / sideWaves;
+    const yb = sideStart + (sideSpan * (i + 1)) / sideWaves;
+    const ym = (ya + yb) * 0.5;
+    segs.push(`Q ${(x1 + waveAmp).toFixed(1)} ${ym.toFixed(1)} ${x1.toFixed(1)} ${yb.toFixed(1)}`);
+  }
+  // 右下圓角
+  segs.push(`Q ${x1.toFixed(1)} ${y1.toFixed(1)} ${(x1 - cornerR).toFixed(1)} ${y1.toFixed(1)}`);
+
+  // 底邊波浪
+  for (let i = 0; i < topWaves; i++) {
+    const xa = x1 - cornerR - (topSpan * i) / topWaves;
+    const xb = x1 - cornerR - (topSpan * (i + 1)) / topWaves;
+    const xm = (xa + xb) * 0.5;
+    segs.push(`Q ${xm.toFixed(1)} ${(y1 + waveAmp).toFixed(1)} ${xb.toFixed(1)} ${y1.toFixed(1)}`);
+  }
+  // 左下圓角
+  segs.push(`Q ${x0.toFixed(1)} ${y1.toFixed(1)} ${x0.toFixed(1)} ${(y1 - cornerR).toFixed(1)}`);
+
+  // 左邊波浪
+  for (let i = 0; i < sideWaves; i++) {
+    const ya = y1 - cornerR - (sideSpan * i) / sideWaves;
+    const yb = y1 - cornerR - (sideSpan * (i + 1)) / sideWaves;
+    const ym = (ya + yb) * 0.5;
+    segs.push(`Q ${(x0 - waveAmp).toFixed(1)} ${ym.toFixed(1)} ${x0.toFixed(1)} ${yb.toFixed(1)}`);
+  }
+  // 左上圓角
+  segs.push(`Q ${x0.toFixed(1)} ${y0.toFixed(1)} ${(x0 + cornerR).toFixed(1)} ${y0.toFixed(1)} Z`);
+
+  return segs.join(' ');
+}
+
+/**
+ * 風格 A｜絲帶痛卡套風（日系向量插畫／漫畫線稿版）：
+ * - 外層：打褶雪紡緞帶（波浪褶緣＋放射細摺線＋絲光反光＋俐落黑描邊）
+ * - 內層：透空花瓣蕾絲（連續弧形花邊＋水滴鏤空紋＋迷你珠點＋俐落黑描邊）
+ */
 function renderRibbonItaBorders(segments: BorderSegmentState[]): RenderedBorderSegment[] {
   const outerSeg = segments.find((s) => s.id === 'ribbon_outer') ?? {
     id: 'ribbon_outer',
-    label: '外層半透明緞帶',
+    label: '外層打褶緞帶',
     color: '#E87996',
   };
   const innerSeg = segments.find((s) => s.id === 'ribbon_inner') ?? {
     id: 'ribbon_inner',
-    label: '內層蕾絲滾邊',
-    color: '#FFF6F8',
+    label: '內層花瓣蕾絲',
+    color: '#FFFFFF',
   };
 
-  const outerColor = sanitizeHex(outerSeg.color);
-  const outerLight = shiftHexBrightness(outerColor, 34);
-  const outerDeep = shiftHexBrightness(outerColor, -34);
+  const outerColor = sanitizeHex(outerSeg.color, '#FFFFFF');
+  const ot = buildMangaTokens(outerColor);
+  const innerColor = sanitizeHex(innerSeg.color, '#FFFFFF');
+  const it = buildMangaTokens(innerColor);
 
-  const innerColor = sanitizeHex(innerSeg.color, '#FFF6F8');
-  const innerDeep = shiftHexBrightness(innerColor, -26);
+  const outerWavePath = buildGatheredOuterPath(5, 16, 3.2, 16, 22);
+  const innerCutoutPath = `M 27 27 L 27 ${H - 27} L ${W - 27} ${H - 27} L ${W - 27} 27 Z`;
 
-  // 緞帶外框：evenodd 中空框體（寬 24px，嚴格位於中央 65% 安全區外）
-  const outerFramePath = `M 4 18 Q 4 4 18 4 L ${W - 18} 4 Q ${W - 4} 4 ${W - 4} 18 L ${W - 4} ${H - 18} Q ${W - 4} ${H - 4} ${W - 18} ${H - 4} L 18 ${H - 4} Q 4 ${H - 4} 4 ${H - 18} Z M 28 28 L 28 ${H - 28} L ${W - 28} ${H - 28} L ${W - 28} 28 Z`;
+  // 緞帶四邊打褶放射紋＋高光摺面（每一個褶波配對細摺線與絲光弧線）
+  const topSpan = W - 42;
+  const sideSpan = H - 42;
+  const pleatDetails: string[] = [];
 
-  // 緞帶細摺皺壓線
-  const pleatLines = [
-    ...Array.from({ length: 13 }, (_, i) => {
-      const x = 36 + i * 26;
-      return `<line x1="${x}" y1="6" x2="${x}" y2="27" stroke="${outerDeep}" stroke-opacity="0.28" stroke-width="1.2"/><line x1="${x}" y1="${H - 27}" x2="${x}" y2="${H - 6}" stroke="${outerDeep}" stroke-opacity="0.28" stroke-width="1.2"/>`;
-    }),
-    ...Array.from({ length: 17 }, (_, i) => {
-      const y = 38 + i * 26.5;
-      return `<line x1="6" y1="${y}" x2="27" y2="${y}" stroke="${outerDeep}" stroke-opacity="0.28" stroke-width="1.2"/><line x1="${W - 27}" y1="${y}" x2="${W - 6}" y2="${y}" stroke="${outerDeep}" stroke-opacity="0.28" stroke-width="1.2"/>`;
-    }),
-  ].join('');
+  for (let i = 0; i <= 16; i++) {
+    const x = 21 + (topSpan * i) / 16;
+    const tilt = i % 2 === 0 ? -1.8 : 1.8;
+    // 頂邊褶線 + 暗折面
+    pleatDetails.push(
+      `<path d="M ${x.toFixed(1)} 25.5 Q ${(x + tilt).toFixed(1)} 14.5 ${x.toFixed(1)} 5.8" fill="none" stroke="${ot.detailInk}" stroke-opacity="${(ot.detailInkOpacity * 0.72).toFixed(2)}" stroke-width="1.15" stroke-linecap="round"/>`,
+      `<path d="M ${x.toFixed(1)} ${H - 25.5} Q ${(x + tilt).toFixed(1)} ${H - 14.5} ${x.toFixed(1)} ${H - 5.8}" fill="none" stroke="${ot.detailInk}" stroke-opacity="${(ot.detailInkOpacity * 0.72).toFixed(2)}" stroke-width="1.15" stroke-linecap="round"/>`
+    );
+    if (i < 16) {
+      const xm = x + topSpan / 32;
+      if (ot.glintOpacity > 0) {
+        pleatDetails.push(
+          `<path d="M ${(xm - 5).toFixed(1)} 11.5 Q ${xm.toFixed(1)} 8.6 ${(xm + 5).toFixed(1)} 11.5" fill="none" stroke="#FFFFFF" stroke-opacity="${(ot.glintOpacity * 0.72).toFixed(2)}" stroke-width="2" stroke-linecap="round"/>`,
+          `<path d="M ${(xm - 5).toFixed(1)} ${H - 11.5} Q ${xm.toFixed(1)} ${H - 8.6} ${(xm + 5).toFixed(1)} ${H - 11.5}" fill="none" stroke="#FFFFFF" stroke-opacity="${(ot.glintOpacity * 0.72).toFixed(2)}" stroke-width="2" stroke-linecap="round"/>`
+        );
+      }
+      if (!ot.isUncoloredWhite) {
+        pleatDetails.push(
+          `<path d="M ${(xm - 3).toFixed(1)} 24.5 L ${(xm + 3).toFixed(1)} 24.5 L ${(xm + 1.5).toFixed(1)} 17 L ${(xm - 1.5).toFixed(1)} 17 Z" fill="${ot.shade}" fill-opacity="${(ot.shadeOpacity * 0.65).toFixed(2)}"/>`,
+          `<path d="M ${(xm - 3).toFixed(1)} ${H - 24.5} L ${(xm + 3).toFixed(1)} ${H - 24.5} L ${(xm + 1.5).toFixed(1)} ${H - 17} L ${(xm - 1.5).toFixed(1)} ${H - 17} Z" fill="${ot.shade}" fill-opacity="${(ot.shadeOpacity * 0.65).toFixed(2)}"/>`
+        );
+      }
+    }
+  }
+
+  for (let i = 0; i <= 22; i++) {
+    const y = 21 + (sideSpan * i) / 22;
+    const tilt = i % 2 === 0 ? -1.8 : 1.8;
+    pleatDetails.push(
+      `<path d="M 25.5 ${y.toFixed(1)} Q 14.5 ${(y + tilt).toFixed(1)} 5.8 ${y.toFixed(1)}" fill="none" stroke="${ot.detailInk}" stroke-opacity="${(ot.detailInkOpacity * 0.72).toFixed(2)}" stroke-width="1.15" stroke-linecap="round"/>`,
+      `<path d="M ${W - 25.5} ${y.toFixed(1)} Q ${W - 14.5} ${(y + tilt).toFixed(1)} ${W - 5.8} ${y.toFixed(1)}" fill="none" stroke="${ot.detailInk}" stroke-opacity="${(ot.detailInkOpacity * 0.72).toFixed(2)}" stroke-width="1.15" stroke-linecap="round"/>`
+    );
+    if (i < 22) {
+      const ym = y + sideSpan / 44;
+      if (ot.glintOpacity > 0) {
+        pleatDetails.push(
+          `<path d="M 11.5 ${(ym - 5).toFixed(1)} Q 8.6 ${ym.toFixed(1)} 11.5 ${(ym + 5).toFixed(1)}" fill="none" stroke="#FFFFFF" stroke-opacity="${(ot.glintOpacity * 0.72).toFixed(2)}" stroke-width="2" stroke-linecap="round"/>`,
+          `<path d="M ${W - 11.5} ${(ym - 5).toFixed(1)} Q ${W - 8.6} ${ym.toFixed(1)} ${W - 11.5} ${(ym + 5).toFixed(1)}" fill="none" stroke="#FFFFFF" stroke-opacity="${(ot.glintOpacity * 0.72).toFixed(2)}" stroke-width="2" stroke-linecap="round"/>`
+        );
+      }
+      if (!ot.isUncoloredWhite) {
+        pleatDetails.push(
+          `<path d="M 24.5 ${(ym - 3).toFixed(1)} L 24.5 ${(ym + 3).toFixed(1)} L 17 ${(ym + 1.5).toFixed(1)} L 17 ${(ym - 1.5).toFixed(1)} Z" fill="${ot.shade}" fill-opacity="${(ot.shadeOpacity * 0.65).toFixed(2)}"/>`,
+          `<path d="M ${W - 24.5} ${(ym - 3).toFixed(1)} L ${W - 24.5} ${(ym + 3).toFixed(1)} L ${W - 17} ${(ym + 1.5).toFixed(1)} L ${W - 17} ${(ym - 1.5).toFixed(1)} Z" fill="${ot.shade}" fill-opacity="${(ot.shadeOpacity * 0.65).toFixed(2)}"/>`
+        );
+      }
+    }
+  }
+
+  // 四角緞帶放射收褶線
+  const cornerPleats = `
+    <path d="M 26 26 L 10 10 M 26 26 L 16 7 M 26 26 L 7 16" stroke="${ot.detailInk}" stroke-opacity="${(ot.detailInkOpacity * 0.8).toFixed(2)}" stroke-width="1.15" stroke-linecap="round"/>
+    <path d="M ${W - 26} 26 L ${W - 10} 10 M ${W - 26} 26 L ${W - 16} 7 M ${W - 26} 26 L ${W - 7} 16" stroke="${ot.detailInk}" stroke-opacity="${(ot.detailInkOpacity * 0.8).toFixed(2)}" stroke-width="1.15" stroke-linecap="round"/>
+    <path d="M 26 ${H - 26} L 10 ${H - 10} M 26 ${H - 26} L 16 ${H - 7} M 26 ${H - 26} L 7 ${H - 16}" stroke="${ot.detailInk}" stroke-opacity="${(ot.detailInkOpacity * 0.8).toFixed(2)}" stroke-width="1.15" stroke-linecap="round"/>
+    <path d="M ${W - 26} ${H - 26} L ${W - 10} ${H - 10} M ${W - 26} ${H - 26} L ${W - 16} ${H - 7} M ${W - 26} ${H - 26} L ${W - 7} ${H - 16}" stroke="${ot.detailInk}" stroke-opacity="${(ot.detailInkOpacity * 0.8).toFixed(2)}" stroke-width="1.15" stroke-linecap="round"/>
+  `;
 
   const outerDecor = `
-    <path d="${outerFramePath}" fill="${outerColor}" fill-opacity="0.86" fill-rule="evenodd"/>
-    ${pleatLines}
-    <rect x="9" y="9" width="${W - 18}" height="${H - 18}" rx="14" fill="none" stroke="${outerLight}" stroke-opacity="0.72" stroke-width="2"/>
-    <rect x="27" y="27" width="${W - 54}" height="${H - 54}" rx="8" fill="none" stroke="${outerDeep}" stroke-opacity="0.45" stroke-width="1.5"/>
+    <path d="${outerWavePath} ${innerCutoutPath}" fill="${ot.fill}" fill-opacity="0.94" fill-rule="evenodd" stroke="${ot.ink}" stroke-width="1.65" stroke-linejoin="round"/>
+    ${pleatDetails.join('')}
+    ${cornerPleats}
+    <rect x="23.5" y="23.5" width="${W - 47}" height="${H - 47}" rx="5" fill="none" stroke="${ot.detailInk}" stroke-opacity="${(ot.detailInkOpacity * 0.55).toFixed(2)}" stroke-width="0.95" stroke-dasharray="4 3"/>
   `;
 
   const outerShadow = `
-    <rect x="29" y="29" width="${W - 58}" height="${H - 58}" rx="8" fill="none" stroke="#2A1B2E" stroke-opacity="0.2" stroke-width="5"/>
-    <rect x="6" y="6" width="${W - 12}" height="${H - 12}" rx="16" fill="none" stroke="#2A1B2E" stroke-opacity="0.14" stroke-width="3"/>
+    <rect x="29" y="29" width="${W - 58}" height="${H - 58}" rx="6" fill="none" stroke="${MANGA_SHADOW_FILL}" stroke-opacity="0.18" stroke-width="5"/>
+    <rect x="6" y="6" width="${W - 12}" height="${H - 12}" rx="16" fill="none" stroke="${MANGA_SHADOW_FILL}" stroke-opacity="0.12" stroke-width="3"/>
   `;
 
   const outerHighlight = `
-    <rect x="5" y="5" width="${W - 10}" height="${H - 10}" rx="16" fill="none" stroke="#F43F5E" stroke-width="3" stroke-dasharray="8 5"/>
-    <rect x="27" y="27" width="${W - 54}" height="${H - 54}" rx="8" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-dasharray="8 5"/>
+    <rect x="4" y="4" width="${W - 8}" height="${H - 8}" rx="16" fill="none" stroke="#F43F5E" stroke-width="3" stroke-dasharray="8 5"/>
+    <rect x="27" y="27" width="${W - 54}" height="${H - 54}" rx="6" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-dasharray="8 5"/>
   `;
 
-  // 內層蕾絲花邊：緊貼緞帶內側（x=31..349, y=31..474），不進入安全臉部區 x=46..334, y=60..445
-  const lacePoints = samplePerimeterPoints(31, 31, 22, 30);
-  const laceScallops = lacePoints
+  // 內層花瓣蕾絲：沿 x=27..353, y=27..478 向內展開 11px（止於 ~38px，完全不觸碰中央 65% 安全區 x=46..334, y=60..445）
+  const laceSamples = sampleOrientedPerimeter(27, 27, 20, 28);
+  const lacePetals = laceSamples
     .map((p) => {
+      if (p.isCorner) {
+        return `
+          <g transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) rotate(${p.angle})">
+            <path d="M -7 0 C -8 8 -4 12 0 12 C 4 12 8 8 7 0 Z" fill="${it.fill}" stroke="${it.ink}" stroke-width="1.25" stroke-linejoin="round"/>
+            <circle cx="0" cy="6.2" r="2.1" fill="#FFFFFF" fill-opacity="0.88" stroke="${it.detailInk}" stroke-opacity="0.65" stroke-width="0.85"/>
+          </g>
+        `;
+      }
       return `
-        <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="6.8" fill="${innerColor}" fill-opacity="0.95" stroke="${innerDeep}" stroke-opacity="0.35" stroke-width="0.8"/>
-        <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="2.1" fill="#FFFFFF" fill-opacity="0.75"/>
+        <g transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) rotate(${p.angle})">
+          <path d="M -8.6 0 C -8.6 8.2 -4.2 11.4 0 11.4 C 4.2 11.4 8.6 8.2 8.6 0 Z" fill="${it.fill}" fill-opacity="0.96" stroke="${it.ink}" stroke-width="1.25" stroke-linejoin="round"/>
+          <path d="M -4.2 2.2 Q 0 8.2 4.2 2.2" fill="none" stroke="${it.detailInk}" stroke-opacity="${(it.detailInkOpacity * 0.58).toFixed(2)}" stroke-width="0.85" stroke-linecap="round"/>
+          <ellipse cx="0" cy="6.4" rx="2.1" ry="1.6" fill="#FFFFFF" fill-opacity="0.86" stroke="${it.detailInk}" stroke-opacity="0.58" stroke-width="0.75"/>
+          <circle cx="0" cy="12.6" r="1.25" fill="${it.fill}" stroke="${it.ink}" stroke-width="0.8"/>
+        </g>
       `;
     })
     .join('');
 
   const innerDecor = `
-    <rect x="33" y="33" width="${W - 66}" height="${H - 66}" rx="8" fill="none" stroke="transparent" stroke-width="10"/>
-    ${laceScallops}
-    <rect x="29" y="29" width="${W - 58}" height="${H - 58}" rx="7" fill="none" stroke="${innerColor}" stroke-width="3.2"/>
+    <rect x="33" y="33" width="${W - 66}" height="${H - 66}" rx="6" fill="none" stroke="transparent" stroke-width="14"/>
+    ${lacePetals}
+    <rect x="27" y="27" width="${W - 54}" height="${H - 54}" rx="5" fill="none" stroke="${it.fill}" stroke-width="4.2"/>
+    <rect x="25.2" y="25.2" width="${W - 50.4}" height="${H - 50.4}" rx="6" fill="none" stroke="${it.ink}" stroke-width="1.3"/>
+    <rect x="29" y="29" width="${W - 58}" height="${H - 58}" rx="4" fill="none" stroke="${it.detailInk}" stroke-opacity="0.48" stroke-width="0.85" stroke-dasharray="2.5 2.5"/>
   `;
 
   const innerShadow = `
-    <rect x="36" y="36" width="${W - 72}" height="${H - 72}" rx="8" fill="none" stroke="#2A1B2E" stroke-opacity="0.15" stroke-width="4"/>
+    <rect x="36.5" y="36.5" width="${W - 73}" height="${H - 73}" rx="7" fill="none" stroke="${MANGA_SHADOW_FILL}" stroke-opacity="0.14" stroke-width="4"/>
   `;
 
   const innerHighlight = `
-    <rect x="31" y="31" width="${W - 62}" height="${H - 62}" rx="9" fill="none" stroke="#F43F5E" stroke-width="3" stroke-dasharray="6 4"/>
+    <rect x="31" y="31" width="${W - 62}" height="${H - 62}" rx="8" fill="none" stroke="#F43F5E" stroke-width="3" stroke-dasharray="6 4"/>
   `;
 
   return [
@@ -150,71 +319,97 @@ function renderRibbonItaBorders(segments: BorderSegmentState[]): RenderedBorderS
   ];
 }
 
-/** 風格 B｜奶油膠浮雕風：四周連續貝殼擠花邊框，拆分為 A/B 交錯區段（支援單色／雙色交錯） */
+/**
+ * 風格 B｜奶油膠浮雕風（Milestone 6.5 荷葉邊浪花嘴擠花，日系漫畫線稿版）：
+ * 沿 B8 四周連續擠出波浪荷葉褶邊，拆分為 A/B 交錯波段（支援單色連續浪花／雙色交錯浪花）。
+ * 注：貝殼／玫瑰花嘴紋路列為後續擴充款式。
+ */
 function renderCreamGlueBorders(segments: BorderSegmentState[]): RenderedBorderSegment[] {
   const segA = segments.find((s) => s.id === 'cream_odd') ?? {
     id: 'cream_odd',
-    label: '奶油擠花 A 區',
+    label: '荷葉擠花 A 區',
     color: '#F29BB5',
   };
   const segB = segments.find((s) => s.id === 'cream_even') ?? {
     id: 'cream_even',
-    label: '奶油擠花 B 區',
-    color: '#FFF5EB',
+    label: '荷葉擠花 B 區',
+    color: '#FFFFFF',
   };
 
-  const colorA = sanitizeHex(segA.color);
-  const colorB = sanitizeHex(segB.color, '#FFF5EB');
+  const colorA = sanitizeHex(segA.color, '#FFFFFF');
+  const colorB = sanitizeHex(segB.color, '#FFFFFF');
 
-  // 46 朵連續蓬鬆擠花沿外緣排列（中心距邊 21px，半徑 16px，內緣止於 ~37px，完全不擋臉部安全區 46px）
-  const pipingPoints = samplePerimeterPoints(21, 22, 10, 13);
+  // 四周連續荷葉波浪擠花採樣（中心距邊 20px，浪花總厚 ~31px，內緣止於 ~36px，嚴格避開安全區 46px）
+  const ruffleSamples = sampleOrientedPerimeter(20, 20, 12, 16);
 
-  const buildPuffMarkup = (
-    subset: typeof pipingPoints,
+  const buildRuffleMarkup = (
+    subset: PerimeterSample[],
     hex: string
   ): { decor: string; shadow: string; highlight: string } => {
-    const light = shiftHexBrightness(hex, 40);
-    const deep = shiftHexBrightness(hex, -30);
+    const t = buildMangaTokens(hex);
 
     const decor = subset
       .map((p) => {
-        const cx = p.x.toFixed(1);
-        const cy = p.y.toFixed(1);
-        const r = 15.6;
+        // 每組為「荷葉邊浪花嘴」雕塑褶片：外緣束緊、內緣呈自然 S 形雙波浪荷葉捲邊＋花嘴細齒壓紋
+        const scale = p.isCorner ? 1.12 : 1;
         return `
-          <g>
-            <circle cx="${cx}" cy="${cy}" r="${r}" fill="${hex}" stroke="${deep}" stroke-opacity="0.38" stroke-width="1.2"/>
-            <path d="M ${(p.x - 9).toFixed(1)} ${(p.y - 3).toFixed(1)} Q ${cx} ${(p.y - 12).toFixed(1)} ${(p.x + 9).toFixed(1)} ${(p.y - 3).toFixed(1)}" fill="none" stroke="${light}" stroke-opacity="0.78" stroke-width="2.6" stroke-linecap="round"/>
-            <path d="M ${(p.x - 8).toFixed(1)} ${(p.y + 5).toFixed(1)} Q ${cx} ${(p.y + 11).toFixed(1)} ${(p.x + 8).toFixed(1)} ${(p.y + 5).toFixed(1)}" fill="none" stroke="${deep}" stroke-opacity="0.28" stroke-width="2" stroke-linecap="round"/>
-            <circle cx="${(p.x - 4.5).toFixed(1)}" cy="${(p.y - 5.5).toFixed(1)}" r="3.4" fill="#FFFFFF" fill-opacity="0.58"/>
-            <circle cx="${cx}" cy="${cy}" r="3.2" fill="${light}" fill-opacity="0.65"/>
+          <g transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) rotate(${p.angle}) scale(${scale})">
+            <!-- 浪花褶片主體（未上色為俐落黑邊＋純白填充） -->
+            <path d="M -16.5 -9.5 C -14.5 -16 -6 -16.2 0 -13.2 C 6 -16.2 14.5 -16 16.5 -9.5 C 18.4 -3.2 17.6 7.8 12.6 13.6 C 7.8 18.2 2.4 13.8 0 15.8 C -2.4 13.8 -7.8 18.2 -12.6 13.6 C -17.6 7.8 -18.4 -3.2 -16.5 -9.5 Z" fill="${t.fill}" stroke="${t.ink}" stroke-width="1.5" stroke-linejoin="round"/>
+            <!-- 浪花底緣賽璐璐柔和暗面 -->
+            ${
+              !t.isUncoloredWhite
+                ? `<path d="M -13.5 9.2 C -9 14.6 -3.5 11.4 0 13.4 C 3.5 11.4 9 14.6 13.5 9.2 C 11 15.8 5.2 15.6 0 14.8 C -5.2 15.6 -11 15.8 -13.5 9.2 Z" fill="${t.shade}" fill-opacity="${t.shadeOpacity.toFixed(2)}"/>`
+                : ''
+            }
+            <!-- 荷葉邊花嘴細齒放射壓紋（3 條俐落彎折墨線） -->
+            <path d="M -9.2 -11.4 C -10.8 -3 -9.4 5.2 -6.2 11.8" fill="none" stroke="${t.detailInk}" stroke-opacity="${(t.detailInkOpacity * 0.78).toFixed(2)}" stroke-width="1.05" stroke-linecap="round"/>
+            <path d="M 0 -11.2 C 0.8 -2.8 -0.6 5.4 0 12.4" fill="none" stroke="${t.detailInk}" stroke-opacity="${(t.detailInkOpacity * 0.78).toFixed(2)}" stroke-width="1.05" stroke-linecap="round"/>
+            <path d="M 9.2 -11.4 C 10.8 -3 9.4 5.2 6.2 11.8" fill="none" stroke="${t.detailInk}" stroke-opacity="${(t.detailInkOpacity * 0.78).toFixed(2)}" stroke-width="1.05" stroke-linecap="round"/>
+            <!-- 荷葉捲邊反折線 -->
+            <path d="M -11.5 9.6 C -7 12.6 -3 9.6 0 11.2 C 3 9.6 7 12.6 11.5 9.6" fill="none" stroke="${t.detailInk}" stroke-opacity="${(t.detailInkOpacity * 0.52).toFixed(2)}" stroke-width="0.9" stroke-linecap="round"/>
+            <!-- 奶油波峰漫畫亮點高光 -->
+            ${
+              t.glintOpacity > 0
+                ? `<path d="M -10.5 -7.5 C -5.5 -10.8 -1.8 -8.8 1.5 -10.2" fill="none" stroke="#FFFFFF" stroke-opacity="${t.glintOpacity.toFixed(2)}" stroke-width="2.4" stroke-linecap="round"/>
+                   <circle cx="8.2" cy="-7.6" r="1.8" fill="#FFFFFF" fill-opacity="${t.glintOpacity.toFixed(2)}"/>`
+                : ''
+            }
           </g>
         `;
       })
       .join('');
 
     const shadow = subset
-      .map(
-        (p) =>
-          `<circle cx="${(p.x + 2.2).toFixed(1)}" cy="${(p.y + 3.2).toFixed(1)}" r="15.2" fill="#2A1B2E" fill-opacity="0.16"/>`
-      )
+      .map((p) => {
+        const scale = p.isCorner ? 1.12 : 1;
+        return `
+          <g transform="translate(${(p.x + 2).toFixed(1)} ${(p.y + 3).toFixed(1)}) rotate(${p.angle}) scale(${scale})">
+            <path d="M -15.5 -8.5 C -13.5 -15 -5 -15.2 0 -12.4 C 5 -15.2 13.5 -15 15.5 -8.5 C 17.2 -2.4 16.5 7.4 12 13 C 7.4 17.2 2.2 13.2 0 15 C -2.2 13.2 -7.4 17.2 -12 13 C -16.5 7.4 -17.2 -2.4 -15.5 -8.5 Z" fill="${MANGA_SHADOW_FILL}" fill-opacity="0.16"/>
+          </g>
+        `;
+      })
       .join('');
 
     const highlight = subset
-      .map(
-        (p) =>
-          `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="17.2" fill="none" stroke="#F43F5E" stroke-width="2.4" stroke-dasharray="5 3"/>`
-      )
+      .map((p) => {
+        const scale = p.isCorner ? 1.12 : 1;
+        return `
+          <g transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) rotate(${p.angle}) scale(${scale})">
+            <rect x="-17.5" y="-16" width="35" height="33" rx="12" fill="none" stroke="#F43F5E" stroke-width="2.2" stroke-dasharray="5 3"/>
+          </g>
+        `;
+      })
       .join('');
 
     return { decor, shadow, highlight };
   };
 
-  const oddPts = pipingPoints.filter((p) => p.index % 2 === 0);
-  const evenPts = pipingPoints.filter((p) => p.index % 2 === 1);
+  const oddPts = ruffleSamples.filter((p) => p.index % 2 === 0);
+  const evenPts = ruffleSamples.filter((p) => p.index % 2 === 1);
 
-  const oddRender = buildPuffMarkup(oddPts, colorA);
-  const evenRender = buildPuffMarkup(evenPts, colorB);
+  const oddRender = buildRuffleMarkup(oddPts, colorA);
+  const evenRender = buildRuffleMarkup(evenPts, colorB);
 
   return [
     {
@@ -236,62 +431,112 @@ function renderCreamGlueBorders(segments: BorderSegmentState[]): RenderedBorderS
   ];
 }
 
-/** 風格 C｜韓系貼紙咕卡風：細鑽飾條底框 + 交錯水鑽亮片點（雙區獨立換色） */
+/**
+ * 風格 C｜韓系貼紙咕卡風（日系向量插畫／漫畫線稿版）：
+ * - 底框：精緻金屬雙線鑲邊框＋四角漫畫星點角花（俐落黑邊＋金屬反光）
+ * - 水鑽：交錯「四爪八角切面圓鑽」與「菱形馬眼鑽」（清晰台面切線＋漫畫閃點）
+ */
 function renderKoreanGukaBorders(segments: BorderSegmentState[]): RenderedBorderSegment[] {
   const baseSeg = segments.find((s) => s.id === 'rhinestone_base') ?? {
     id: 'rhinestone_base',
-    label: '細鑽飾條底框',
-    color: '#F3C969',
+    label: '細鑽金屬底框',
+    color: '#D4AF37',
   };
   const gemSeg = segments.find((s) => s.id === 'rhinestone_gems') ?? {
     id: 'rhinestone_gems',
-    label: '閃耀水鑽亮片',
+    label: '閃耀爪鑽亮片',
     color: '#FFFFFF',
   };
 
-  const baseColor = sanitizeHex(baseSeg.color);
-  const baseLight = shiftHexBrightness(baseColor, 46);
-  const baseDeep = shiftHexBrightness(baseColor, -30);
+  const baseColor = sanitizeHex(baseSeg.color, '#FFFFFF');
+  const bt = buildMangaTokens(baseColor);
 
   const gemColor = sanitizeHex(gemSeg.color, '#FFFFFF');
-  const gemDeep = shiftHexBrightness(gemColor, -34);
+  const gt = buildMangaTokens(gemColor);
 
-  // 細鑽條金屬底托框（纖細通透，邊緣僅 16px）
+  // 雙重金屬框體（外條寬 8px 帶黑邊外輪廓與內輪廓 + 細內線 + 四角星花角飾）
+  const outerBezelFrame = `M 9 23 Q 9 9 23 9 L ${W - 23} 9 Q ${W - 9} 9 ${W - 9} 23 L ${W - 9} ${H - 23} Q ${W - 9} ${H - 9} ${W - 23} ${H - 9} L 23 ${H - 9} Q 9 ${H - 9} 9 ${H - 23} Z M 17 23 L 17 ${H - 23} Q 17 ${H - 17} 23 ${H - 17} L ${W - 23} ${H - 17} Q ${W - 17} ${H - 17} ${W - 17} ${H - 23} L ${W - 17} 23 Q ${W - 17} 17 ${W - 23} 17 L 23 17 Q 17 17 17 23 Z`;
+
+  const cornerBrackets = [
+    { x: 26, y: 26, sx: 1, sy: 1 },
+    { x: W - 26, y: 26, sx: -1, sy: 1 },
+    { x: W - 26, y: H - 26, sx: -1, sy: -1 },
+    { x: 26, y: H - 26, sx: 1, sy: -1 },
+  ]
+    .map(
+      (c) => `
+      <g transform="translate(${c.x} ${c.y}) scale(${c.sx} ${c.sy})">
+        <path d="M 0 18 L 0 4 Q 0 0 4 0 L 18 0" fill="none" stroke="${bt.ink}" stroke-width="2.8" stroke-linecap="round"/>
+        <path d="M 0 18 L 0 4 Q 0 0 4 0 L 18 0" fill="none" stroke="${bt.fill}" stroke-width="1.3" stroke-linecap="round"/>
+        <path d="M 6 1 L 7.4 4.6 L 11 6 L 7.4 7.4 L 6 11 L 4.6 7.4 L 1 6 L 4.6 4.6 Z" fill="${bt.fill}" stroke="${bt.ink}" stroke-width="1" stroke-linejoin="round"/>
+      </g>
+    `
+    )
+    .join('');
+
   const baseDecor = `
-    <rect x="13" y="13" width="${W - 26}" height="${H - 26}" rx="15" fill="none" stroke="transparent" stroke-width="18"/>
-    <rect x="12" y="12" width="${W - 24}" height="${H - 24}" rx="15" fill="none" stroke="${baseColor}" stroke-width="6.5"/>
-    <rect x="12" y="12" width="${W - 24}" height="${H - 24}" rx="15" fill="none" stroke="${baseLight}" stroke-opacity="0.75" stroke-width="2"/>
-    <rect x="21" y="21" width="${W - 42}" height="${H - 42}" rx="11" fill="none" stroke="${baseColor}" stroke-opacity="0.7" stroke-width="1.6"/>
-    <path d="M27 42 L27 27 L42 27 M${W - 42} 27 L${W - 27} 27 L${W - 27} 42 M27 ${H - 42} L27 ${H - 27} L42 ${H - 27} M${W - 42} ${H - 27} L${W - 27} ${H - 27} L${W - 27} ${H - 42}" fill="none" stroke="${baseDeep}" stroke-opacity="0.65" stroke-width="2" stroke-linecap="round"/>
+    <rect x="13" y="13" width="${W - 26}" height="${H - 26}" rx="14" fill="none" stroke="transparent" stroke-width="20"/>
+    <path d="${outerBezelFrame}" fill="${bt.fill}" fill-rule="evenodd" stroke="${bt.ink}" stroke-width="1.4" stroke-linejoin="round"/>
+    ${
+      bt.glintOpacity > 0
+        ? `<rect x="12.2" y="12.2" width="${W - 24.4}" height="${H - 24.4}" rx="12" fill="none" stroke="#FFFFFF" stroke-opacity="${(bt.glintOpacity * 0.65).toFixed(2)}" stroke-width="1.6"/>`
+        : ''
+    }
+    <rect x="22" y="22" width="${W - 44}" height="${H - 44}" rx="9" fill="none" stroke="${bt.ink}" stroke-opacity="0.72" stroke-width="1.1" stroke-dasharray="6 4"/>
+    ${cornerBrackets}
   `;
 
   const baseShadow = `
-    <rect x="14" y="14" width="${W - 28}" height="${H - 28}" rx="15" fill="none" stroke="#2A1B2E" stroke-opacity="0.18" stroke-width="5"/>
+    <rect x="14.5" y="14.5" width="${W - 29}" height="${H - 29}" rx="13" fill="none" stroke="${MANGA_SHADOW_FILL}" stroke-opacity="0.18" stroke-width="6"/>
   `;
 
   const baseHighlight = `
-    <rect x="10" y="10" width="${W - 20}" height="${H - 20}" rx="16" fill="none" stroke="#F43F5E" stroke-width="3" stroke-dasharray="7 4"/>
+    <rect x="8.5" y="8.5" width="${W - 17}" height="${H - 17}" rx="15" fill="none" stroke="#F43F5E" stroke-width="3" stroke-dasharray="7 4"/>
   `;
 
-  // 沿細框均勻排列的水鑽＋切面亮片點（每顆水鑽自帶點擊熱區，避免遮蓋底框點擊）
-  const gemPoints = samplePerimeterPoints(12, 12, 16, 22);
+  // 沿細框均勻鑲嵌的切面爪鑽（每顆自帶透明熱區，點擊精準不誤觸）
+  const gemPoints = sampleOrientedPerimeter(13, 13, 14, 18);
   const gemDecor = gemPoints
     .map((p, idx) => {
-      const x = p.x.toFixed(1);
-      const y = p.y.toFixed(1);
+      const tx = p.x.toFixed(1);
+      const ty = p.y.toFixed(1);
+
       if (idx % 2 === 0) {
-        // 菱形水鑽
+        // 四爪切面圓鑽（帶內八邊台面與四顆迷你鑲爪）
         return `
-          <circle cx="${x}" cy="${y}" r="7.5" fill="transparent"/>
-          <polygon points="${x},${(p.y - 4.6).toFixed(1)} ${(p.x + 4.6).toFixed(1)},${y} ${x},${(p.y + 4.6).toFixed(1)} ${(p.x - 4.6).toFixed(1)},${y}" fill="${gemColor}" stroke="${gemDeep}" stroke-opacity="0.55" stroke-width="0.8"/>
-          <circle cx="${(p.x - 1).toFixed(1)}" cy="${(p.y - 1).toFixed(1)}" r="1.4" fill="#FFFFFF"/>
+          <g transform="translate(${tx} ${ty})">
+            <circle cx="0" cy="0" r="8" fill="transparent"/>
+            <circle cx="0" cy="0" r="5.2" fill="${gt.fill}" stroke="${gt.ink}" stroke-width="1.25"/>
+            <polygon points="0,-3.2 2.4,-2.2 3.2,0 2.4,2.2 0,3.2 -2.4,2.2 -3.2,0 -2.4,-2.2" fill="${gt.tint}" fill-opacity="${gt.isUncoloredWhite ? '0' : '0.45'}" stroke="${gt.detailInk}" stroke-opacity="${(gt.detailInkOpacity * 0.62).toFixed(2)}" stroke-width="0.7"/>
+            <path d="M 0 -5 L 0 -3.2 M 5 0 L 3.2 0 M 0 5 L 0 3.2 M -5 0 L -3.2 0" stroke="${gt.detailInk}" stroke-opacity="${(gt.detailInkOpacity * 0.52).toFixed(2)}" stroke-width="0.65"/>
+            <!-- 四顆鑲爪圓點 -->
+            <circle cx="-3.6" cy="-3.6" r="1.15" fill="#FFFFFF" stroke="${gt.ink}" stroke-width="0.75"/>
+            <circle cx="3.6" cy="-3.6" r="1.15" fill="#FFFFFF" stroke="${gt.ink}" stroke-width="0.75"/>
+            <circle cx="3.6" cy="3.6" r="1.15" fill="#FFFFFF" stroke="${gt.ink}" stroke-width="0.75"/>
+            <circle cx="-3.6" cy="3.6" r="1.15" fill="#FFFFFF" stroke="${gt.ink}" stroke-width="0.75"/>
+            ${
+              gt.glintOpacity > 0
+                ? `<circle cx="-1.3" cy="-1.3" r="1.35" fill="#FFFFFF" fill-opacity="${gt.glintOpacity.toFixed(2)}"/>`
+                : ''
+            }
+          </g>
         `;
       }
-      // 圓形亮片點
+
+      // 切面菱形馬眼鑽（順著邊框切線方向延展）
       return `
-        <circle cx="${x}" cy="${y}" r="6.5" fill="transparent"/>
-        <circle cx="${x}" cy="${y}" r="3.1" fill="${gemColor}" stroke="${gemDeep}" stroke-opacity="0.45" stroke-width="0.7"/>
-        <circle cx="${(p.x - 0.9).toFixed(1)}" cy="${(p.y - 0.9).toFixed(1)}" r="1.1" fill="#FFFFFF"/>
+        <g transform="translate(${tx} ${ty}) rotate(${p.angle})">
+          <circle cx="0" cy="0" r="7.5" fill="transparent"/>
+          <polygon points="-5.6,0 0,-3.8 5.6,0 0,3.8" fill="${gt.fill}" stroke="${gt.ink}" stroke-width="1.2" stroke-linejoin="round"/>
+          <polygon points="-2.8,0 0,-1.8 2.8,0 0,1.8" fill="${gt.tint}" fill-opacity="${gt.isUncoloredWhite ? '0' : '0.48'}" stroke="${gt.detailInk}" stroke-opacity="${(gt.detailInkOpacity * 0.58).toFixed(2)}" stroke-width="0.65"/>
+          <line x1="-5.2" y1="0" x2="-2.8" y2="0" stroke="${gt.detailInk}" stroke-opacity="0.5" stroke-width="0.65"/>
+          <line x1="2.8" y1="0" x2="5.2" y2="0" stroke="${gt.detailInk}" stroke-opacity="0.5" stroke-width="0.65"/>
+          ${
+            gt.glintOpacity > 0
+              ? `<circle cx="-1.2" cy="-0.8" r="1" fill="#FFFFFF" fill-opacity="${gt.glintOpacity.toFixed(2)}"/>`
+              : ''
+          }
+        </g>
       `;
     })
     .join('');
@@ -299,14 +544,14 @@ function renderKoreanGukaBorders(segments: BorderSegmentState[]): RenderedBorder
   const gemShadow = gemPoints
     .map(
       (p) =>
-        `<circle cx="${(p.x + 1.2).toFixed(1)}" cy="${(p.y + 1.5).toFixed(1)}" r="3.4" fill="#2A1B2E" fill-opacity="0.16"/>`
+        `<circle cx="${(p.x + 1.2).toFixed(1)}" cy="${(p.y + 1.6).toFixed(1)}" r="4.4" fill="${MANGA_SHADOW_FILL}" fill-opacity="0.16"/>`
     )
     .join('');
 
   const gemHighlight = gemPoints
     .map(
       (p) =>
-        `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="6" fill="none" stroke="#F43F5E" stroke-width="1.8"/>`
+        `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="6.8" fill="none" stroke="#F43F5E" stroke-width="1.8"/>`
     )
     .join('');
 

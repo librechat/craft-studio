@@ -35,6 +35,7 @@ import { getContrastingTextHex, hexToRgb } from '@/lib/colorExtractor';
 import { clampTintStrength } from '@/lib/imageTint';
 import type {
   BorderSegmentState,
+  DecorColorChannel,
   SelectedTarget,
   TemplateStyleId,
 } from '@/types/canvas';
@@ -47,12 +48,43 @@ import type {
 
 export type ColorPanelTab = 'global_recipe' | 'part_color';
 
-const CRAFT_NEUTRAL_SWATCHES = [
-  { name: '純白', hex: '#FFFFFF' },
-  { name: '奶油白', hex: '#FFF5EB' },
-  { name: '香檳金', hex: '#ECC978' },
-  { name: '銀灰', hex: '#D4D4D8' },
-  { name: '炭黑', hex: '#26232B' },
+const CRAFT_COMMON_SWATCHES = [
+  {
+    name: '金',
+    shortName: '金',
+    hex: '#D4AF37',
+    sheen: 'linear-gradient(135deg, #F7E5A1 0%, #D4AF37 52%, #A67E1E 100%)',
+  },
+  {
+    name: '銀',
+    shortName: '銀',
+    hex: '#C8D0D8',
+    sheen: 'linear-gradient(135deg, #F5F7FA 0%, #C8D0D8 52%, #8E98A6 100%)',
+  },
+  {
+    name: '玫瑰金',
+    shortName: '玫金',
+    hex: '#E0A29A',
+    sheen: 'linear-gradient(135deg, #F9DAD4 0%, #E0A29A 52%, #B8756E 100%)',
+  },
+  {
+    name: '黑',
+    shortName: '黑',
+    hex: '#1F1D24',
+    sheen: 'linear-gradient(135deg, #484252 0%, #1F1D24 55%, #0E0D12 100%)',
+  },
+  {
+    name: '白',
+    shortName: '白',
+    hex: '#FFFFFF',
+    sheen: 'linear-gradient(135deg, #FFFFFF 0%, #F4F4F6 100%)',
+  },
+  {
+    name: '蕾絲米白',
+    shortName: '米白',
+    hex: '#FAF1E4',
+    sheen: 'linear-gradient(135deg, #FFFDF8 0%, #FAF1E4 55%, #EAD9C2 100%)',
+  },
 ] as const;
 
 const SHORT_STYLE_NAMES: Record<PaletteStyleId, string> = {
@@ -102,6 +134,15 @@ interface SwatchPanelProps {
   selectedTarget: SelectedTarget;
   selectedTargetLabel: string | null;
   selectedTargetColor: string | null;
+  /** 當選取對象為雙色配件（如雙層蝴蝶結／皇冠）時，支援主色與輔色分開選色 */
+  selectedTargetDualColor?: {
+    primaryLabel: string;
+    accentLabel: string;
+    primaryHex: string;
+    accentHex: string;
+    activeChannel: DecorColorChannel;
+  };
+  onChangeColorChannel?: (channel: DecorColorChannel) => void;
   /** 當選取對象為自定義配件或全版透明片時，提供偏色濾鏡狀態與強度控制 */
   selectedTargetTintInfo?: {
     isTintable: boolean;
@@ -146,6 +187,8 @@ export function SwatchPanel({
   selectedTarget,
   selectedTargetLabel,
   selectedTargetColor,
+  selectedTargetDualColor,
+  onChangeColorChannel,
   selectedTargetTintInfo,
   recentCustomColors,
   onSelectBorderSegment,
@@ -943,6 +986,52 @@ export function SwatchPanel({
                 </span>
               </div>
 
+              {/* 雙色配件專屬：外層主色／內層輔色獨立切換列（例：雙層蝴蝶結） */}
+              {selectedTargetDualColor && onChangeColorChannel && (
+                <div
+                  role="group"
+                  aria-label="雙色配件選色部位切換"
+                  className="grid grid-cols-2 gap-1 rounded-lg bg-white/80 p-1 ring-1 ring-rose-200/70"
+                >
+                  <button
+                    type="button"
+                    onClick={() => onChangeColorChannel('primary')}
+                    aria-pressed={selectedTargetDualColor.activeChannel === 'primary'}
+                    className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-md px-2 py-1 text-[11px] font-bold transition ${
+                      selectedTargetDualColor.activeChannel === 'primary'
+                        ? 'bg-rose-500 text-white shadow-2xs'
+                        : 'text-zinc-600 hover:bg-rose-50 hover:text-zinc-900'
+                    }`}
+                  >
+                    <span
+                      className="h-3 w-3 shrink-0 rounded-full border border-black/20"
+                      style={{ backgroundColor: selectedTargetDualColor.primaryHex }}
+                    />
+                    <span className="truncate">
+                      {selectedTargetDualColor.primaryLabel}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onChangeColorChannel('accent')}
+                    aria-pressed={selectedTargetDualColor.activeChannel === 'accent'}
+                    className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-md px-2 py-1 text-[11px] font-bold transition ${
+                      selectedTargetDualColor.activeChannel === 'accent'
+                        ? 'bg-rose-500 text-white shadow-2xs'
+                        : 'text-zinc-600 hover:bg-rose-50 hover:text-zinc-900'
+                    }`}
+                  >
+                    <span
+                      className="h-3 w-3 shrink-0 rounded-full border border-black/20"
+                      style={{ backgroundColor: selectedTargetDualColor.accentHex }}
+                    />
+                    <span className="truncate">
+                      {selectedTargetDualColor.accentLabel}
+                    </span>
+                  </button>
+                </div>
+              )}
+
               {/* 自定義配件／全版透明片專屬：偏色強度滑桿與一鍵恢復原色 */}
               {selectedTargetTintInfo?.isTintable &&
                 selectedTargetTintInfo.tintEnabled && (
@@ -1138,23 +1227,33 @@ export function SwatchPanel({
               </div>
             </div>
 
-            {/* 顏料 3：常用輔料中性色 */}
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-semibold text-zinc-600">
-                常用輔料色
-              </span>
-              <div className="flex items-center gap-1.5">
-                {CRAFT_NEUTRAL_SWATCHES.map((neutral) => (
+            {/* 顏料 3：常用色（6 色精簡並排成一列：金、銀、玫瑰金、黑、白、蕾絲米白） */}
+            <div>
+              <div className="mb-1 flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold text-zinc-600">
+                  常用色
+                </span>
+                <span className="text-[10px] text-zinc-400">點白恢復白底黑邊</span>
+              </div>
+              <div className="grid grid-cols-6 gap-1">
+                {CRAFT_COMMON_SWATCHES.map((swatch) => (
                   <button
-                    key={`paint-neutral-${neutral.hex}`}
+                    key={`paint-common-${swatch.hex}`}
                     type="button"
                     disabled={!hasTarget}
-                    title={`套用${neutral.name} (${neutral.hex})`}
-                    aria-label={`套用${neutral.name} ${neutral.hex}`}
-                    onClick={() => onPaintTargetColor(neutral.hex)}
-                    className="h-6 w-6 cursor-pointer rounded-full border border-zinc-300 transition hover:scale-110 hover:border-zinc-500 active:scale-95"
-                    style={{ backgroundColor: neutral.hex }}
-                  />
+                    title={`套用${swatch.name} (${swatch.hex})`}
+                    aria-label={`套用${swatch.name} ${swatch.hex}`}
+                    onClick={() => onPaintTargetColor(swatch.hex)}
+                    className="group flex cursor-pointer flex-col items-center gap-0.5 rounded-lg py-1 transition hover:bg-zinc-100/80 active:scale-95"
+                  >
+                    <span
+                      className="h-5.5 w-5.5 rounded-full border border-black/20 shadow-inner transition group-hover:scale-110"
+                      style={{ background: swatch.sheen }}
+                    />
+                    <span className="text-[9.5px] leading-tight font-medium text-zinc-600">
+                      {swatch.shortName}
+                    </span>
+                  </button>
                 ))}
               </div>
             </div>

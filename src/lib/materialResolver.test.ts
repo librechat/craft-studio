@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { createBuiltinOverlayState } from '@/data/overlayPresets';
 import {
   addAccessoryInstance,
   addCustomAccessoryInstance,
@@ -20,8 +21,14 @@ describe('materialResolver', () => {
     const bowItem = list.find((item) => item.id === 'mat-decor-bow');
     expect(bowItem?.quantityHint).toBe('共 2 件');
 
-    const pearlItem = list.find((item) => item.id === 'mat-decor-pearl_corner');
-    expect(pearlItem?.quantityHint).toBe('共 4 件');
+    const chainItem = list.find((item) => item.id === 'mat-decor-chain_draped');
+    expect(chainItem?.quantityHint).toBe('共 2 件');
+
+    // 內建透明片應於材料摘要顯示具體款式名稱
+    const builtinOverlay = createBuiltinOverlayState('polaroid_frame');
+    const withOverlayList = resolveMaterialSummary(design, builtinOverlay);
+    const builtinMat = withOverlayList.find((m) => m.id === 'mat-custom-overlay');
+    expect(builtinMat?.itemName).toContain('拍立得白邊');
   });
 
   it('adapts cream glue material entry between single-color and dual-color piping', () => {

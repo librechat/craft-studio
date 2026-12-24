@@ -1,4 +1,8 @@
 import {
+  createBuiltinOverlayState,
+  isBuiltinOverlayPresetId,
+} from '@/data/overlayPresets';
+import {
   clampDecorPosition,
   clampDecorScale,
   createTemplateDesign,
@@ -12,6 +16,7 @@ import {
 } from '@/lib/b8Geometry';
 import { clampOverlayOpacity, clampTintStrength } from '@/lib/imageTint';
 import type {
+  BuiltinOverlayPresetId,
   CardDesignState,
   CustomAccessoryAsset,
   CustomOverlayState,
@@ -42,6 +47,8 @@ export interface PersistedCustomAssetMeta {
 }
 
 export interface PersistedCustomOverlayMeta {
+  /** 若為內建預設透明片則直接記錄 presetId，不需於 IndexedDB 重複存 Blob */
+  presetId?: BuiltinOverlayPresetId;
   fileName: string;
   naturalWidth: number;
   naturalHeight: number;
@@ -93,7 +100,8 @@ export interface RestoredLocalWorkspace {
   >;
   customOverlay:
     | (Omit<CustomOverlayState, 'objectUrl'> & {
-        blob: Blob;
+        /** 本機上傳透明片為 Blob；內建預設透明片為 null（直接由 presetId 還原） */
+        blob: Blob | null;
       })
     | null;
   hasAnyRestoredMedia: boolean;
@@ -420,11 +428,16 @@ export async function loadWorkspaceFromIdb(): Promise<RestoredLocalWorkspace | n
       ? rawSnapshot.customAssetsMeta
       : [];
 
+    const isBuiltinOverlay = Boolean(
+      rawSnapshot.customOverlayMeta &&
+        isBuiltinOverlayPresetId(rawSnapshot.customOverlayMeta.presetId)
+    );
+
     const [photoBlob, overlayBlob, assetBlobEntries] = await Promise.all([
       rawSnapshot.photoMeta?.hasUploadedPhoto
         ? idbGet<Blob>(db, STORE_BLOBS, MEDIA_KEY_PHOTOCARD)
         : Promise.resolve(undefined),
-      rawSnapshot.customOverlayMeta
+      rawSnapshot.customOverlayMeta && !isBuiltinOverlay
         ? idbGet<Blob>(db, STORE_BLOBS, MEDIA_KEY_OVERLAY)
         : Promise.resolve(undefined),
       Promise.all(
@@ -468,7 +481,7 @@ export async function loadWorkspaceFromIdb(): Promise<RestoredLocalWorkspace | n
         : null;
 
     let restoredOverlay: RestoredLocalWorkspace['customOverlay'] = null;
-    if (overlayBlob instanceof Blob && rawSnapshot.customOverlayMeta) {
+    if (rawSnapshot.customOverlayMeta) {
       const om = rawSnapshot.customOverlayMeta;
       const tf =
         om.transform &&
@@ -481,20 +494,44 @@ export async function loadWorkspaceFromIdb(): Promise<RestoredLocalWorkspace | n
               offsetY: om.transform.offsetY,
             }
           : DEFAULT_OVERLAY_TRANSFORM;
-      restoredOverlay = {
-        blob: overlayBlob,
-        fileName: om.fileName || 'overlay.png',
-        naturalWidth: Math.max(1, om.naturalWidth || 345),
-        naturalHeight: Math.max(1, om.naturalHeight || 490),
-        opacity: clampOverlayOpacity(
-          typeof om.opacity === 'number' ? om.opacity : 1
-        ),
-        tintColor: isHex6(om.tintColor) ? om.tintColor.toUpperCase() : null,
-        tintStrength: clampTintStrength(
-          typeof om.tintStrength === 'number' ? om.tintStrength : 0.78
-        ),
-        transform: tf,
-      };
+      const opacity = clampOverlayOpacity(
+        typeof om.opacity === 'number' ? om.opacity : 1
+      );
+      const tintColor = isHex6(om.tintColor) ? om.tintColor.toUpperCase() : null;
+      const tintStrength = clampTintStrength(
+        typeof om.tintStrength === 'number' ? om.tintStrength : 0.78
+      );
+
+      if (isBuiltinOverlayPresetId(om.presetId)) {
+        const presetState = createBuiltinOverlayState(om.presetId, {
+          opacity,
+          tintColor,
+          tintStrength,
+          transform: tf,
+        });
+        restoredOverlay = {
+          presetId: presetState.presetId,
+          fileName: presetState.fileName,
+          naturalWidth: presetState.naturalWidth,
+          naturalHeight: presetState.naturalHeight,
+          opacity: presetState.opacity,
+          tintColor: presetState.tintColor,
+          tintStrength: presetState.tintStrength,
+          transform: presetState.transform,
+          blob: null,
+        };
+      } else if (overlayBlob instanceof Blob) {
+        restoredOverlay = {
+          blob: overlayBlob,
+          fileName: om.fileName || 'overlay.png',
+          naturalWidth: Math.max(1, om.naturalWidth || 345),
+          naturalHeight: Math.max(1, om.naturalHeight || 490),
+          opacity,
+          tintColor,
+          tintStrength,
+          transform: tf,
+        };
+      }
     }
 
     return {
@@ -503,7 +540,9 @@ export async function loadWorkspaceFromIdb(): Promise<RestoredLocalWorkspace | n
       customAssets: restoredAssets,
       customOverlay: restoredOverlay,
       hasAnyRestoredMedia: Boolean(
-        restoredPhoto || restoredAssets.length > 0 || restoredOverlay
+        restoredPhoto ||
+          restoredAssets.length > 0 ||
+          (restoredOverlay && restoredOverlay.blob)
       ),
     };
   } catch {

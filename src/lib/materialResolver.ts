@@ -142,6 +142,9 @@ export function resolveMaterialSummary(
       entry.count += 1;
       if (decor.typeId !== 'custom_image' || decor.tintEnabled) {
         entry.hexes.push(decor.color);
+        if (decor.accentColor && ACCESSORY_REGISTRY[decor.typeId].dualColor) {
+          entry.hexes.push(decor.accentColor);
+        }
       }
       if (decor.typeId === 'custom_image') {
         const cleanName = decor.label.replace(/\s+#\d+$/, '');
@@ -153,7 +156,15 @@ export function resolveMaterialSummary(
       const cleanName = decor.label.replace(/\s+#\d+$/, '');
       grouped.set(decor.typeId, {
         count: 1,
-        hexes: decor.typeId !== 'custom_image' || decor.tintEnabled ? [decor.color] : [],
+        hexes:
+          decor.typeId !== 'custom_image' || decor.tintEnabled
+            ? [
+                decor.color,
+                ...(decor.accentColor && ACCESSORY_REGISTRY[decor.typeId].dualColor
+                  ? [decor.accentColor]
+                  : []),
+              ]
+            : [],
         customLabels: decor.typeId === 'custom_image' ? [cleanName] : [],
       });
     }
@@ -188,17 +199,20 @@ export function resolveMaterialSummary(
     });
   }
 
-  // 3. 若有套用自定義全版透明片，一併列為施工材料備註
+  // 3. 若有套用內建或自定義全版透明片，一併列為施工材料備註
   if (customOverlay) {
     const tintInfo = customOverlay.tintColor
       ? classifyMaterialColor(customOverlay.tintColor)
       : null;
+    const baseLabel = customOverlay.presetId
+      ? `卡套透明片：${customOverlay.fileName}`
+      : '自定義全版透明片';
     items.push({
       id: 'mat-custom-overlay',
       category: 'deco_stickers',
       itemName: tintInfo
-        ? `自定義全版透明片（偏色：${tintInfo.name}）`
-        : '自定義全版透明片（原色）',
+        ? `${baseLabel}（偏色：${tintInfo.name}）`
+        : `${baseLabel}（原色）`,
       quantityHint: `1 張（透明度 ${Math.round(customOverlay.opacity * 100)}%）`,
       suggestedHex: customOverlay.tintColor ?? '#E4E4E7',
       suggestedColorName: tintInfo ? tintInfo.name : '透明原色',
@@ -228,6 +242,9 @@ export function collectExtraBoardHexes(
   for (const item of design.decorItems) {
     if (item.typeId === 'custom_image' && !item.tintEnabled) continue;
     maybeAdd(item.color);
+    if (item.accentColor && ACCESSORY_REGISTRY[item.typeId].dualColor) {
+      maybeAdd(item.accentColor);
+    }
   }
 
   return extras.slice(0, maxCount);

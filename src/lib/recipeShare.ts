@@ -1,12 +1,18 @@
 import { ACCESSORY_REGISTRY } from '@/data/accessories';
 import {
+  createBuiltinOverlayState,
+  isBuiltinOverlayPresetId,
+} from '@/data/overlayPresets';
+import {
   clampDecorPosition,
   clampDecorScale,
   createTemplateDesign,
   pushRecentCustomColor,
 } from '@/data/templates';
+import { clampOverlayOpacity, clampTintStrength } from '@/lib/imageTint';
 import type {
   AccessoryTypeId,
+  BuiltinOverlayPresetId,
   CardDesignState,
   CustomOverlayState,
   DecorItemInstance,
@@ -24,11 +30,20 @@ const RECIPE_FORMAT_PREFIX = 'v1_';
 const MAX_PARAM_LENGTH = 4096;
 const MAX_DECODED_ITEMS = 40;
 
+export interface SharedBuiltinOverlayPayload {
+  presetId: BuiltinOverlayPresetId;
+  opacity: number;
+  tintColor: string | null;
+  tintStrength: number;
+}
+
 export interface SharedRecipePayload {
   design: CardDesignState;
   supportSeedHex: string;
   supportSeedSource: 'extracted' | 'custom';
   activePaletteStyleId: PaletteStyleId;
+  /** 若使用者選用內建 3 款透明片之一，一併編碼進分享連結（本機上傳檔絕不寫入網址） */
+  builtinOverlay?: SharedBuiltinOverlayPayload | null;
   recentCustomColors?: string[];
 }
 
@@ -74,24 +89,68 @@ type ShareableAccessoryTypeId = Exclude<AccessoryTypeId, 'custom_image'>;
 
 const ACCESSORY_TO_CODE: Record<ShareableAccessoryTypeId, string> = {
   bow: 'b',
+  chain_draped: 'cd',
+  chain_vertical_u: 'cu',
+  chain_horizontal: 'ch',
   pearl_corner: 'p',
+  pearl_dot: 'pd',
+  rhinestone_gem: 'rg',
   cream_heart: 'h',
   cream_star: 's',
   cream_crown: 'c',
+  wing_angel: 'wa',
+  wing_devil: 'wd',
+  headwear_cat_ears: 'hc',
+  headwear_bunny_ears: 'hb',
+  headwear_dog_ears: 'hd',
+  headwear_fox_ears: 'hf',
+  headwear_angel_halo: 'ha',
+  headwear_devil_horns: 'hh',
+  fruit_strawberry: 'fs',
+  fruit_cherry: 'fc',
+  fruit_lemon: 'fl',
+  sweet_gummy_bear: 'sg',
+  sweet_candy: 'sc',
+  sweet_lollipop: 'sl',
+  sweet_macaron: 'sm',
+  flower_daisy: 'nd',
+  flower_rose: 'nr',
+  shell_scallop: 'ns',
+  shell_conch: 'nc',
+  clear_bubble: 'tb',
+  clear_ice_cube: 'ti',
+  clear_water_drop: 'tw',
+  charm_cross: 'mx',
+  charm_heart_lock: 'ml',
+  charm_safety_pin: 'mp',
+  charm_button: 'mb',
   sticker_sparkle: 'k',
   sticker_butterfly: 'f',
   sticker_letter_tag: 'l',
+  sticker_doodle_heart: 'kh',
+  sticker_music_note: 'km',
+  sticker_washi_tape: 'kt',
+  sticker_word_cute: 'kc',
+  sticker_word_angel: 'ka',
 };
 
-const CODE_TO_ACCESSORY: Record<string, ShareableAccessoryTypeId> = {
-  b: 'bow',
-  p: 'pearl_corner',
-  h: 'cream_heart',
-  s: 'cream_star',
-  c: 'cream_crown',
-  k: 'sticker_sparkle',
-  f: 'sticker_butterfly',
-  l: 'sticker_letter_tag',
+const CODE_TO_ACCESSORY: Record<string, ShareableAccessoryTypeId> = Object.fromEntries(
+  Object.entries(ACCESSORY_TO_CODE).map(([typeId, code]) => [
+    code,
+    typeId as ShareableAccessoryTypeId,
+  ])
+);
+
+const OVERLAY_PRESET_TO_CODE: Record<BuiltinOverlayPresetId, string> = {
+  polaroid_frame: 'pf',
+  lace_window: 'lw',
+  holo_sparkle: 'hs',
+};
+
+const CODE_TO_OVERLAY_PRESET: Record<string, BuiltinOverlayPresetId> = {
+  pf: 'polaroid_frame',
+  lw: 'lace_window',
+  hs: 'holo_sparkle',
 };
 
 function stripHashHex(hex: string, fallback = 'E87996'): string {
@@ -138,7 +197,7 @@ function decodeAsciiBase64Url(encoded: string): string | null {
   }
 }
 
-/** 統計畫板上無法寫入網址之本機上傳圖片數量（用於分享前友善提醒） */
+/** 統計畫板上無法寫入網址之本機上傳圖片數量（內建透明片可正常隨網址分享，不計入） */
 export function countNonShareableCustomLayers(
   design: CardDesignState,
   customOverlay: CustomOverlayState | null
@@ -146,7 +205,7 @@ export function countNonShareableCustomLayers(
   const customDecorCount = design.decorItems.filter(
     (item) => item.typeId === 'custom_image'
   ).length;
-  const hasCustomOverlay = Boolean(customOverlay);
+  const hasCustomOverlay = Boolean(customOverlay && !customOverlay.presetId);
   return {
     customDecorCount,
     hasCustomOverlay,
@@ -186,8 +245,19 @@ export function encodeRecipeToParam(payload: SharedRecipePayload): string {
     })
     .join(';');
 
-  const compact = `1|${tplCode}|${palCode}|${seedHex}|${seedSrc}|${borderPart}|${itemsPart}`;
-  return `${RECIPE_FORMAT_PREFIX}${encodeAsciiBase64Url(compact)}`;
+  const baseCompact = `1|${tplCode}|${palCode}|${seedHex}|${seedSrc}|${borderPart}|${itemsPart}`;
+  const overlay = payload.builtinOverlay;
+  if (overlay && isBuiltinOverlayPresetId(overlay.presetId)) {
+    const oCode = OVERLAY_PRESET_TO_CODE[overlay.presetId];
+    const oOp = Math.round(clampOverlayOpacity(overlay.opacity) * 100);
+    const oTint = overlay.tintColor ? parseHex6(overlay.tintColor)?.slice(1) ?? '' : '';
+    const oStr = Math.round(clampTintStrength(overlay.tintStrength) * 100);
+    return `${RECIPE_FORMAT_PREFIX}${encodeAsciiBase64Url(
+      `${baseCompact}|${oCode},${oOp},${oTint},${oStr}`
+    )}`;
+  }
+
+  return `${RECIPE_FORMAT_PREFIX}${encodeAsciiBase64Url(baseCompact)}`;
 }
 
 /**
@@ -208,11 +278,11 @@ export function decodeRecipeFromParam(rawParam: string): DecodeRecipeResult {
   }
 
   const parts = decoded.split('|');
-  if (parts.length !== 7 || parts[0] !== '1') {
+  if ((parts.length !== 7 && parts.length !== 8) || parts[0] !== '1') {
     return { ok: false, error: '配方資料欄位不完整' };
   }
 
-  const [, tplCode, palCode, seedRaw, seedSrcRaw, borderRaw, itemsRaw] = parts;
+  const [, tplCode, palCode, seedRaw, seedSrcRaw, borderRaw, itemsRaw, overlayRaw] = parts;
   const templateId = CODE_TO_TEMPLATE[tplCode];
   const activePaletteStyleId = CODE_TO_PALETTE[palCode];
   const supportSeedHex = parseHex6(seedRaw);
@@ -286,6 +356,25 @@ export function decodeRecipeFromParam(rawParam: string): DecodeRecipeResult {
     }
   }
 
+  // 選用第 8 欄：還原內建透明片預設（向後相容舊版 7 欄連結）
+  let builtinOverlay: SharedBuiltinOverlayPayload | null = null;
+  if (overlayRaw) {
+    const [oCode, opStr, tintStr, strStr] = overlayRaw.split(',');
+    const presetId = CODE_TO_OVERLAY_PRESET[oCode];
+    if (presetId) {
+      const opNum = Number(opStr);
+      const strNum = Number(strStr);
+      builtinOverlay = {
+        presetId,
+        opacity: Number.isFinite(opNum) ? clampOverlayOpacity(opNum / 100) : 1,
+        tintColor: parseHex6(tintStr) ?? null,
+        tintStrength: Number.isFinite(strNum)
+          ? clampTintStrength(strNum / 100)
+          : 0.78,
+      };
+    }
+  }
+
   return {
     ok: true,
     recipe: {
@@ -297,8 +386,21 @@ export function decodeRecipeFromParam(rawParam: string): DecodeRecipeResult {
       supportSeedHex,
       supportSeedSource,
       activePaletteStyleId,
+      ...(builtinOverlay ? { builtinOverlay } : {}),
     },
   };
+}
+
+/** 將分享連結還原之內建透明片載荷轉為完整 CustomOverlayState */
+export function hydrateSharedBuiltinOverlay(
+  shared: SharedBuiltinOverlayPayload | null | undefined
+): CustomOverlayState | null {
+  if (!shared || !isBuiltinOverlayPresetId(shared.presetId)) return null;
+  return createBuiltinOverlayState(shared.presetId, {
+    opacity: shared.opacity,
+    tintColor: shared.tintColor,
+    tintStrength: shared.tintStrength,
+  });
 }
 
 /** 組合完整可分享之配方網址（保留原頁路徑，清除舊查詢參數後寫入 ?r=...） */

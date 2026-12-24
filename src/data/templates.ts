@@ -16,15 +16,15 @@ export const TEMPLATE_DEFINITIONS: Record<TemplateStyleId, TemplateDefinition> =
     name: '絲帶痛卡套風',
     shortName: '絲帶痛卡套',
     badge: '風格 A',
-    description: '半透明緞帶包邊＋蕾絲滾邊＋上下蝴蝶結與四角珍珠鏈條，經典日系應援痛套。',
-    featuredAccessories: ['bow', 'pearl_corner'],
+    description: '日系打褶緞帶包邊＋透空花瓣蕾絲＋雙色雙層蝴蝶結與垂墜／橫向珠鍊。',
+    featuredAccessories: ['bow', 'chain_draped', 'chain_vertical_u', 'chain_horizontal'],
   },
   cream_glue: {
     id: 'cream_glue',
     name: '奶油膠浮雕風',
     shortName: '奶油膠浮雕',
     badge: '風格 B',
-    description: '四周蓬鬆貝殼擠花邊框（支援單色／雙色交錯）＋黃金三角立體重心配件。',
+    description: '四周荷葉邊浪花嘴奶油擠花（支援單色／雙色交錯）＋黃金三角立體重心配件。',
     featuredAccessories: ['cream_crown', 'cream_heart', 'cream_star'],
     supportsDualBorderToggle: true,
   },
@@ -33,7 +33,7 @@ export const TEMPLATE_DEFINITIONS: Record<TemplateStyleId, TemplateDefinition> =
     name: '韓系貼紙咕卡風',
     shortName: '韓系貼紙咕卡',
     badge: '風格 C',
-    description: '俐落細鑽亮片邊框條＋對角線蝴蝶／星芒貼紙與底部字母貼留白構圖。',
+    description: '金屬鑲框切面爪鑽邊條＋對角線精緻蝴蝶／少女漫星芒與短字標構圖。',
     featuredAccessories: ['sticker_butterfly', 'sticker_sparkle', 'sticker_letter_tag'],
   },
 };
@@ -75,71 +75,51 @@ export function createTemplateDesign(
     return {
       templateId,
       borderSegments: [
-        { id: 'ribbon_outer', label: '外層半透明緞帶', color: primary, opacity: 0.86 },
-        { id: 'ribbon_inner', label: '內層蕾絲滾邊', color: '#FFF8FA' },
+        { id: 'ribbon_outer', label: '外層打褶緞帶', color: primary, opacity: 0.94 },
+        { id: 'ribbon_inner', label: '內層花瓣蕾絲', color: '#FFFFFF' },
       ],
       decorItems: [
         {
           instanceId: 'bow-1',
           typeId: 'bow',
-          label: '蝴蝶結 #1',
+          label: '雙層蝴蝶結 #1',
           x: 190,
           y: 34,
           scale: 1,
           rotation: 0,
           color: primary,
-          accentColor: '#FFF9F2',
+          accentColor: '#FFFFFF',
         },
         {
           instanceId: 'bow-2',
           typeId: 'bow',
-          label: '蝴蝶結 #2',
+          label: '雙層蝴蝶結 #2',
           x: 190,
           y: 474,
-          scale: 0.65,
+          scale: 0.68,
           rotation: 0,
           color: secondary,
-          accentColor: '#FFF9F2',
+          accentColor: primary,
         },
         {
-          instanceId: 'pearl_corner-1',
-          typeId: 'pearl_corner',
-          label: '左上珍珠鏈',
-          x: 40,
-          y: 44,
-          scale: 1,
+          instanceId: 'chain_draped-1',
+          typeId: 'chain_draped',
+          label: '左側垂墜鍊條',
+          x: 22,
+          y: 176,
+          scale: 0.95,
           rotation: 0,
-          color: '#FFFDF9',
+          color: '#FFFFFF',
         },
         {
-          instanceId: 'pearl_corner-2',
-          typeId: 'pearl_corner',
-          label: '右上珍珠鏈',
-          x: 340,
-          y: 44,
-          scale: 1,
-          rotation: 90,
-          color: '#FFFDF9',
-        },
-        {
-          instanceId: 'pearl_corner-3',
-          typeId: 'pearl_corner',
-          label: '右下珍珠鏈',
-          x: 340,
-          y: 461,
-          scale: 1,
-          rotation: 180,
-          color: '#FFFDF9',
-        },
-        {
-          instanceId: 'pearl_corner-4',
-          typeId: 'pearl_corner',
-          label: '左下珍珠鏈',
-          x: 40,
-          y: 461,
-          scale: 1,
-          rotation: 270,
-          color: '#FFFDF9',
+          instanceId: 'chain_draped-2',
+          typeId: 'chain_draped',
+          label: '右側垂墜鍊條',
+          x: 358,
+          y: 176,
+          scale: 0.95,
+          rotation: 0,
+          color: '#FFFFFF',
         },
       ],
     };
@@ -149,8 +129,8 @@ export function createTemplateDesign(
     return {
       templateId,
       borderSegments: [
-        { id: 'cream_odd', label: '奶油擠花 A 區', color: primary },
-        { id: 'cream_even', label: '奶油擠花 B 區', color: '#FFF5EB' },
+        { id: 'cream_odd', label: '荷葉擠花 A 區', color: primary },
+        { id: 'cream_even', label: '荷葉擠花 B 區', color: '#FFFFFF' },
       ],
       decorItems: [
         {
@@ -296,10 +276,20 @@ export function recolorDesignPreservingLayout(
         return {
           ...item,
           color: seq % 2 === 0 ? primary : secondary,
-          accentColor: '#FFF9F2',
+          accentColor: seq % 2 === 0 ? secondary : accent,
         };
+      case 'chain_draped':
+      case 'chain_vertical_u':
+      case 'chain_horizontal':
       case 'pearl_corner':
-        return { ...item, color: '#FFFDF9' };
+      case 'pearl_dot':
+      case 'clear_bubble':
+      case 'clear_ice_cube':
+      case 'clear_water_drop':
+        return { ...item, color: '#FFFFFF' };
+      case 'rhinestone_gem':
+      case 'headwear_angel_halo':
+        return { ...item, color: accent };
       case 'cream_crown':
         return { ...item, color: accent, accentColor: primary };
       case 'cream_heart':
@@ -400,10 +390,26 @@ export function recolorDesignWithPalette(
                 : seq % 2 === 0
                   ? primary
                   : secondary;
-        return { ...item, color: bowColor, accentColor: accent };
+        const bowAccent = isDark
+          ? accent
+          : seq % 2 === 0
+            ? secondary
+            : accent;
+        return { ...item, color: bowColor, accentColor: bowAccent };
       }
+      case 'chain_draped':
+      case 'chain_vertical_u':
+      case 'chain_horizontal':
       case 'pearl_corner':
+      case 'pearl_dot':
         return { ...item, color: isMorandi || isMacaron ? secondary : accent };
+      case 'clear_bubble':
+      case 'clear_ice_cube':
+      case 'clear_water_drop':
+        return { ...item, color: isDark ? accent : '#FFFFFF' };
+      case 'rhinestone_gem':
+      case 'headwear_angel_halo':
+        return { ...item, color: accent };
       case 'cream_crown':
         return {
           ...item,
@@ -526,7 +532,8 @@ export function addCustomAccessoryInstance(
     x: clamped.x,
     y: clamped.y,
     scale: 1,
-    rotation: chosenSlot.rotation,
+    // 新加入畫板的配件預設一律保持水平（0°），與圖示方向一致
+    rotation: 0,
     color: sanitizeHex(fallbackColor),
     tintEnabled: false,
     tintStrength: 0.8,
@@ -598,8 +605,10 @@ export function addAccessoryInstance(
     x: clamped.x,
     y: clamped.y,
     scale: def.defaultScale,
-    rotation: chosenSlot.rotation,
+    // 新加入畫板的配件預設一律保持水平（0°），與圖示方向一致
+    rotation: 0,
     color: sanitizeHex(color),
+    ...(def.dualColor ? { accentColor: def.dualColor.defaultAccentColor } : {}),
   };
 
   return {

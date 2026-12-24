@@ -1,11 +1,16 @@
 import { describe, expect, it } from 'vitest';
+import { createBuiltinOverlayState } from '@/data/overlayPresets';
 import {
   addAccessoryInstance,
   addCustomAccessoryInstance,
   createTemplateDesign,
 } from '@/data/templates';
 import { DEFAULT_OVERLAY_TRANSFORM } from '@/lib/b8Geometry';
-import type { CustomAccessoryAsset, CustomOverlayState } from '@/types/canvas';
+import type {
+  CardDesignState,
+  CustomAccessoryAsset,
+  CustomOverlayState,
+} from '@/types/canvas';
 import {
   buildRecipeShareUrl,
   clearSavedRecipeFromStorage,
@@ -13,6 +18,7 @@ import {
   decodeRecipeFromParam,
   encodeRecipeToParam,
   extractRecipeParamFromSearch,
+  hydrateSharedBuiltinOverlay,
   loadRecipeFromStorage,
   saveRecipeToStorage,
   type SharedRecipePayload,
@@ -175,5 +181,131 @@ describe('recipeShare (M7 URL recipe codec & localStorage auto-save)', () => {
 
     clearSavedRecipeFromStorage(storage);
     expect(loadRecipeFromStorage(storage)).toBeNull();
+  });
+
+  it('round-trips new chains, dual-color bows, and built-in transparent overlay presets in URL recipes', () => {
+    let design = createTemplateDesign('ribbon_ita', ['#E87996', '#FFF5EB', '#D4AF37']);
+    design = addAccessoryInstance(design, 'chain_horizontal', '#C8D0D8').design;
+    design = addAccessoryInstance(design, 'chain_vertical_u', '#FAF1E4').design;
+    design = {
+      ...design,
+      decorItems: design.decorItems.map((item) =>
+        item.instanceId === 'bow-1'
+          ? { ...item, color: '#E87996', accentColor: '#D4AF37' }
+          : item
+      ),
+    };
+
+    const builtinOverlay = createBuiltinOverlayState('lace_window', {
+      opacity: 0.85,
+      tintColor: '#E0A29A',
+      tintStrength: 0.72,
+    });
+
+    // 內建透明片可透過網址分享，不應被計入「無法隨網址分享的自定義上傳」
+    expect(countNonShareableCustomLayers(design, builtinOverlay)).toEqual({
+      customDecorCount: 0,
+      hasCustomOverlay: false,
+      hasAny: false,
+    });
+
+    const encoded = encodeRecipeToParam({
+      design,
+      supportSeedHex: '#E87996',
+      supportSeedSource: 'extracted',
+      activePaletteStyleId: 'idol_stage',
+      builtinOverlay: {
+        presetId: 'lace_window',
+        opacity: 0.85,
+        tintColor: '#E0A29A',
+        tintStrength: 0.72,
+      },
+    });
+
+    const decoded = decodeRecipeFromParam(encoded);
+    expect(decoded.ok).toBe(true);
+    if (!decoded.ok) return;
+
+    const restoredBow = decoded.recipe.design.decorItems.find(
+      (i) => i.instanceId === 'bow-1'
+    );
+    expect(restoredBow?.color).toBe('#E87996');
+    expect(restoredBow?.accentColor).toBe('#D4AF37');
+    expect(
+      decoded.recipe.design.decorItems.some((i) => i.typeId === 'chain_draped')
+    ).toBe(true);
+    expect(
+      decoded.recipe.design.decorItems.some((i) => i.typeId === 'chain_vertical_u')
+    ).toBe(true);
+    expect(
+      decoded.recipe.design.decorItems.some((i) => i.typeId === 'chain_horizontal')
+    ).toBe(true);
+
+    const hydrated = hydrateSharedBuiltinOverlay(decoded.recipe.builtinOverlay);
+    expect(hydrated?.presetId).toBe('lace_window');
+    expect(hydrated?.opacity).toBe(0.85);
+    expect(hydrated?.tintColor).toBe('#E0A29A');
+    expect(hydrated?.tintStrength).toBe(0.72);
+  });
+
+  it('round-trips all newly added sticker & graphic accessories through compact URL codes with zero collisions', () => {
+    const sampleNewTypes = [
+      'pearl_dot',
+      'rhinestone_gem',
+      'wing_angel',
+      'wing_devil',
+      'headwear_cat_ears',
+      'headwear_bunny_ears',
+      'headwear_dog_ears',
+      'headwear_fox_ears',
+      'headwear_angel_halo',
+      'headwear_devil_horns',
+      'fruit_strawberry',
+      'fruit_cherry',
+      'fruit_lemon',
+      'sweet_gummy_bear',
+      'sweet_candy',
+      'sweet_lollipop',
+      'sweet_macaron',
+      'flower_daisy',
+      'flower_rose',
+      'shell_scallop',
+      'shell_conch',
+      'clear_bubble',
+      'clear_ice_cube',
+      'clear_water_drop',
+      'charm_cross',
+      'charm_heart_lock',
+      'charm_safety_pin',
+      'charm_button',
+      'sticker_doodle_heart',
+      'sticker_music_note',
+      'sticker_washi_tape',
+      'sticker_word_cute',
+      'sticker_word_angel',
+    ] as const;
+
+    let design: CardDesignState = {
+      ...createTemplateDesign('korean_guka'),
+      decorItems: [],
+    };
+    for (const typeId of sampleNewTypes) {
+      design = addAccessoryInstance(design, typeId, '#E87996').design;
+    }
+
+    const encoded = encodeRecipeToParam({
+      design,
+      supportSeedHex: '#E87996',
+      supportSeedSource: 'extracted',
+      activePaletteStyleId: 'idol_stage',
+    });
+
+    const decoded = decodeRecipeFromParam(encoded);
+    expect(decoded.ok).toBe(true);
+    if (!decoded.ok) return;
+
+    expect(decoded.recipe.design.decorItems.map((i) => i.typeId)).toEqual([
+      ...sampleNewTypes,
+    ]);
   });
 });
