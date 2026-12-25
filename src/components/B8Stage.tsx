@@ -13,11 +13,8 @@ import {
   EyeOff,
   Image as ImageIcon,
   Layers,
-  Lock,
-  Move,
   RotateCcw,
   Upload,
-  X,
   ZoomIn,
 } from 'lucide-react';
 import { ACCESSORY_REGISTRY } from '@/data/accessories';
@@ -50,6 +47,8 @@ interface B8StageProps {
   imageUrl: string;
   imageLabel: string;
   isDemo: boolean;
+  /** 手機端收合底部工具抽屜時，畫布放大至滿版方便細調拖拉縮放旋轉 */
+  isToolsCollapsed?: boolean;
   activeColorHex: string;
   design: CardDesignState;
   customAssets: Record<string, CustomAccessoryAsset>;
@@ -58,9 +57,9 @@ interface B8StageProps {
   photoTransform: PhotoTransform;
   photoNaturalSize: { width: number; height: number };
   selectedTarget: SelectedTarget;
-  selectedTargetLabel: string | null;
   showSafeZone: boolean;
   onToggleSafeZone: () => void;
+  onResetToDemo?: () => void;
   onChangeInnerControlMode: (mode: InnerLayerControlMode) => void;
   onPhotoTransformChange: (next: PhotoTransform) => void;
   onPhotoZoomChange: (zoom: number) => void;
@@ -131,6 +130,7 @@ export function B8Stage({
   imageUrl,
   imageLabel,
   isDemo,
+  isToolsCollapsed = false,
   activeColorHex,
   design,
   customAssets,
@@ -139,9 +139,9 @@ export function B8Stage({
   photoTransform,
   photoNaturalSize,
   selectedTarget,
-  selectedTargetLabel,
   showSafeZone,
   onToggleSafeZone,
+  onResetToDemo,
   onChangeInnerControlMode,
   onPhotoTransformChange,
   onPhotoZoomChange,
@@ -550,24 +550,35 @@ export function B8Stage({
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
-      className={`craft-mat-bg relative flex flex-col items-center justify-center rounded-3xl border px-7 py-6 transition-colors sm:px-12 sm:py-8 ${
+      className={`craft-mat-bg relative flex h-full w-full flex-col items-center justify-between overflow-hidden border-b px-3 py-2 transition-colors lg:h-auto lg:justify-center lg:overflow-visible lg:rounded-3xl lg:border lg:px-10 lg:py-7 ${
         isDraggingOver
           ? 'border-rose-400 ring-4 ring-rose-200/70'
           : 'border-[#eee1dc]'
       }`}
     >
-      {/* 頂部工作區狀態列（有透明片時提供一鍵切換控制「底圖」或「透明片」） */}
+      {/* 頂部工作區狀態列（精簡單行：本機／示範切換、底圖↔透明片切換、臉部安全區開關） */}
       <div
         onClick={(e) => e.stopPropagation()}
-        className="mb-2.5 flex w-full max-w-[396px] flex-wrap items-center justify-between gap-2 text-xs"
+        className="flex w-full max-w-[404px] shrink-0 flex-wrap items-center justify-between gap-1.5 text-xs lg:mb-7"
       >
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-white/90 px-3 py-1 font-medium text-zinc-700 shadow-2xs ring-1 ring-zinc-200/70">
+        <div className="inline-flex items-center gap-1 rounded-full bg-white/90 py-0.5 pr-2 pl-2.5 font-medium text-zinc-700 shadow-2xs ring-1 ring-zinc-200/70">
           <span
-            className="h-2.5 w-2.5 rounded-full ring-1 ring-black/10"
+            className="h-2 w-2 rounded-full ring-1 ring-black/10"
             style={{ backgroundColor: activeColorHex }}
           />
-          {isDemo ? '示範小卡' : '本機小卡'}
-        </span>
+          <span className="text-[11px]">{isDemo ? '示範小卡' : '本機小卡'}</span>
+          {!isDemo && onResetToDemo && (
+            <button
+              type="button"
+              onClick={onResetToDemo}
+              title="切回預設無版權示範小卡"
+              className="ml-0.5 inline-flex cursor-pointer items-center gap-0.5 rounded-full bg-zinc-100 px-1.5 py-0.2 text-[10px] font-semibold text-zinc-600 transition hover:bg-zinc-200 hover:text-zinc-900"
+            >
+              <RotateCcw className="h-2.5 w-2.5" />
+              示範圖
+            </button>
+          )}
+        </div>
 
         {customOverlay && (
           <div
@@ -579,27 +590,27 @@ export function B8Stage({
               type="button"
               onClick={() => onChangeInnerControlMode('photo')}
               aria-pressed={!isControllingOverlay}
-              className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold transition ${
+              className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-bold transition ${
                 !isControllingOverlay
                   ? 'bg-rose-500 text-white shadow-2xs'
                   : 'text-zinc-600 hover:text-zinc-900'
               }`}
             >
               <ImageIcon className="h-3 w-3" />
-              控制底圖
+              底圖
             </button>
             <button
               type="button"
               onClick={() => onChangeInnerControlMode('overlay')}
               aria-pressed={isControllingOverlay}
-              className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold transition ${
+              className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-bold transition ${
                 isControllingOverlay
                   ? 'bg-indigo-600 text-white shadow-2xs'
                   : 'text-zinc-600 hover:text-zinc-900'
               }`}
             >
               <Layers className="h-3 w-3" />
-              控制透明片
+              透明片
             </button>
           </div>
         )}
@@ -607,71 +618,32 @@ export function B8Stage({
         <button
           type="button"
           onClick={onToggleSafeZone}
-          className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-white/90 px-2.5 py-1 font-medium text-zinc-600 shadow-2xs ring-1 ring-zinc-200/70 transition hover:bg-white hover:text-zinc-900"
+          className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-white/90 px-2.5 py-0.5 text-[11px] font-medium text-zinc-600 shadow-2xs ring-1 ring-zinc-200/70 transition hover:bg-white hover:text-zinc-900"
         >
           {showSafeZone ? (
             <>
-              <EyeOff className="h-3.5 w-3.5 text-rose-500" />
-              隱藏安全區
+              <EyeOff className="h-3 w-3 text-rose-500" />
+              <span>隱藏安全區</span>
             </>
           ) : (
             <>
-              <Eye className="h-3.5 w-3.5 text-zinc-500" />
-              臉部安全區 65%
+              <Eye className="h-3 w-3 text-zinc-500" />
+              <span className="sm:hidden">安全區</span>
+              <span className="hidden sm:inline">臉部安全區 65%</span>
             </>
           )}
         </button>
       </div>
 
-      {/* 目前操作引導條 */}
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="mb-8 flex min-h-[30px] w-full max-w-[396px] items-center justify-center sm:mb-9"
-      >
-        {selectedTarget && selectedTargetLabel ? (
-          <div className="inline-flex items-center gap-2 rounded-full border border-rose-200 bg-rose-50/95 px-3 py-1 text-xs font-medium text-rose-800 shadow-2xs">
-            {selectedTarget.kind === 'border_segment' ? (
-              <Lock className="h-3.5 w-3.5 shrink-0 text-rose-500" />
-            ) : selectedTarget.kind === 'custom_overlay' ? (
-              <Layers className="h-3.5 w-3.5 shrink-0 text-rose-500" />
-            ) : (
-              <Move className="h-3.5 w-3.5 shrink-0 text-rose-500" />
-            )}
-            <span className="truncate">
-              已選取「{selectedTargetLabel}」·{' '}
-              {selectedTarget.kind === 'border_segment'
-                ? '點色票換色（固定邊框）'
-                : selectedTarget.kind === 'custom_overlay'
-                  ? '點右側色塊套用偏色濾鏡'
-                  : '拖拉移動／縮放／旋轉，點色票換色'}
-            </span>
-            <button
-              type="button"
-              onClick={() => onSelectTarget(null)}
-              aria-label="取消選取部件"
-              className="ml-0.5 cursor-pointer rounded-full p-0.5 text-rose-500 transition hover:bg-rose-200/70 hover:text-rose-800"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        ) : isControllingOverlay ? (
-          <p className="rounded-full border border-indigo-200 bg-indigo-50/90 px-3 py-1 text-[11px] font-semibold text-indigo-700">
-            控制中「全版透明片」· 直接拖移卡面可對位，右側點色塊可直接套用偏色
-          </p>
-        ) : (
-          <p className="rounded-full bg-white/80 px-3 py-1 text-[11px] font-medium text-zinc-500 ring-1 ring-zinc-200/60">
-            點邊框／配件即可編輯換色；直接拖移卡面可微調小卡主角位置
-          </p>
-        )}
-      </div>
-
-      {/* B8 硬卡套外層定位容器（四周保留出血空間，表層配件與控制把手皆可自然超出卡框邊緣） */}
-      <div
-        className="relative my-2 w-full max-w-[262px] sm:max-w-[300px]"
-        style={{
-          aspectRatio: `${B8_GEOMETRY.outerRatio.width} / ${B8_GEOMETRY.outerRatio.height}`,
-        }}
-      >
+      {/* B8 硬卡套置中容器（手機端隨可用高度自動等比縮放並留足配件與裙邊出血；桌機固定寬敞尺寸） */}
+      <div className="flex min-h-0 w-full flex-1 items-center justify-center py-3 lg:flex-none lg:py-4">
+        <div
+          className={`relative aspect-[76/101] lg:h-auto lg:max-h-none lg:w-[296px] lg:max-w-[296px] ${
+            isToolsCollapsed
+              ? 'h-full max-h-[480px] w-auto max-w-[310px]'
+              : 'h-full max-h-[360px] w-auto max-w-[272px] sm:max-h-[410px] sm:max-w-[300px]'
+          }`}
+        >
         {/* 以目前主色渲染柔光底暈 */}
         <div
           aria-hidden="true"
@@ -1321,96 +1293,91 @@ export function B8Stage({
             </g>
           )}
         </svg>
+        </div>
       </div>
 
-      {/* 工作區下方快捷縮放列（有透明片時直接顯示目前控制層的縮放與歸位控制，方便對準位置） */}
-      {customOverlay && overlayLayout ? (
-        <div
-          onClick={(e) => e.stopPropagation()}
-          className="mt-8 flex w-full max-w-[396px] items-center gap-2 rounded-2xl border border-zinc-200/80 bg-white/95 px-3 py-2 text-[11px] shadow-2xs sm:mt-9"
+      {/* 工作區下方常駐精簡縮放列（自動依目前控制目標顯示「底圖縮放」或「透明片縮放」與歸位） */}
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="flex w-full max-w-[404px] shrink-0 items-center gap-2 rounded-xl border border-zinc-200/80 bg-white/95 px-2.5 py-1.5 text-[11px] shadow-2xs lg:mt-8 lg:rounded-2xl lg:px-3 lg:py-2"
+      >
+        <span
+          className={`inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-0.5 font-bold ${
+            isControllingOverlay && overlayLayout
+              ? 'bg-indigo-50 text-indigo-700'
+              : 'bg-rose-50 text-rose-700'
+          }`}
         >
-          <span
-            className={`inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-0.5 font-bold ${
-              isControllingOverlay
-                ? 'bg-indigo-50 text-indigo-700'
-                : 'bg-rose-50 text-rose-700'
-            }`}
-          >
-            <ZoomIn className="h-3 w-3" />
-            {isControllingOverlay ? '透明片縮放' : '底圖縮放'}
-          </span>
+          <ZoomIn className="h-3 w-3" />
+          {isControllingOverlay && overlayLayout ? '透明片' : '底圖縮放'}
+        </span>
 
-          <input
-            type="range"
-            min={isControllingOverlay ? 0.5 : 1}
-            max={3}
-            step={0.05}
-            value={
-              isControllingOverlay
-                ? overlayLayout.transform.zoom
-                : photoLayout.transform.zoom
+        <input
+          type="range"
+          min={isControllingOverlay && overlayLayout ? 0.5 : 1}
+          max={3}
+          step={0.05}
+          value={
+            isControllingOverlay && overlayLayout
+              ? overlayLayout.transform.zoom
+              : photoLayout.transform.zoom
+          }
+          onChange={(e) => {
+            const raw = Number.parseFloat(e.target.value);
+            if (isControllingOverlay && overlayLayout) {
+              onOverlayZoomChange(clampOverlayZoom(raw));
+            } else {
+              onPhotoZoomChange(clampPhotoZoom(raw));
             }
-            onChange={(e) => {
-              const raw = Number.parseFloat(e.target.value);
-              if (isControllingOverlay) {
-                onOverlayZoomChange(clampOverlayZoom(raw));
-              } else {
-                onPhotoZoomChange(clampPhotoZoom(raw));
-              }
-            }}
-            aria-label={isControllingOverlay ? '調整透明片縮放比例' : '調整小卡底圖縮放比例'}
-            className={`h-1.5 min-w-0 flex-1 cursor-pointer ${
-              isControllingOverlay ? 'accent-indigo-600' : 'accent-rose-500'
-            }`}
-          />
+          }}
+          aria-label={
+            isControllingOverlay && overlayLayout
+              ? '調整透明片縮放比例'
+              : '調整小卡底圖縮放比例'
+          }
+          className={`h-1.5 min-w-0 flex-1 cursor-pointer ${
+            isControllingOverlay && overlayLayout
+              ? 'accent-indigo-600'
+              : 'accent-rose-500'
+          }`}
+        />
 
-          <span className="w-9 shrink-0 text-right font-mono text-[10px] font-bold text-zinc-700">
-            {Math.round(
-              (isControllingOverlay
-                ? overlayLayout.transform.zoom
-                : photoLayout.transform.zoom) * 100
-            )}
-            %
-          </span>
+        <span className="w-8 shrink-0 text-right font-mono text-[10px] font-bold text-zinc-700">
+          {Math.round(
+            (isControllingOverlay && overlayLayout
+              ? overlayLayout.transform.zoom
+              : photoLayout.transform.zoom) * 100
+          )}
+          %
+        </span>
 
-          <button
-            type="button"
-            onClick={
-              isControllingOverlay
-                ? onResetOverlayTransform
-                : onResetPhotoTransform
-            }
-            disabled={
-              isControllingOverlay
-                ? Math.abs(overlayLayout.transform.zoom - 1) < 0.01 &&
-                  Math.abs(overlayLayout.transform.offsetX) < 0.5 &&
-                  Math.abs(overlayLayout.transform.offsetY) < 0.5
-                : Math.abs(photoLayout.transform.zoom - 1) < 0.01 &&
-                  Math.abs(photoLayout.transform.offsetX) < 0.5 &&
-                  Math.abs(photoLayout.transform.offsetY) < 0.5
-            }
-            title={
-              isControllingOverlay
-                ? '重設透明片位置與縮放'
-                : '重設底圖位置與縮放'
-            }
-            className="inline-flex shrink-0 cursor-pointer items-center gap-0.5 rounded-lg border border-zinc-200 bg-zinc-50 px-2 py-0.5 text-[10px] font-semibold text-zinc-600 transition hover:bg-zinc-100 hover:text-zinc-900 disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            <RotateCcw className="h-2.5 w-2.5" />
-            歸位
-          </button>
-        </div>
-      ) : (
-        <div className="mt-9 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px] text-zinc-500 sm:mt-10">
-          <span>B8 外框 76:101 · 內框 69:98</span>
-          <span aria-hidden="true">·</span>
-          <span>
-            {photoLayout.transform.zoom > 1.005
-              ? `小卡縮放 ${Math.round(photoLayout.transform.zoom * 100)}%（可直接拖移卡面，調整後可點右側「重新抓色」）`
-              : '直接拖移卡面可移動照片，左欄可縮放比例'}
-          </span>
-        </div>
-      )}
+        <button
+          type="button"
+          onClick={
+            isControllingOverlay && overlayLayout
+              ? onResetOverlayTransform
+              : onResetPhotoTransform
+          }
+          disabled={
+            isControllingOverlay && overlayLayout
+              ? Math.abs(overlayLayout.transform.zoom - 1) < 0.01 &&
+                Math.abs(overlayLayout.transform.offsetX) < 0.5 &&
+                Math.abs(overlayLayout.transform.offsetY) < 0.5
+              : Math.abs(photoLayout.transform.zoom - 1) < 0.01 &&
+                Math.abs(photoLayout.transform.offsetX) < 0.5 &&
+                Math.abs(photoLayout.transform.offsetY) < 0.5
+          }
+          title={
+            isControllingOverlay && overlayLayout
+              ? '重設透明片位置與縮放'
+              : '重設底圖位置與縮放'
+          }
+          className="inline-flex shrink-0 cursor-pointer items-center gap-0.5 rounded-lg border border-zinc-200 bg-zinc-50 px-2 py-0.5 text-[10px] font-semibold text-zinc-600 transition hover:bg-zinc-100 hover:text-zinc-900 disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          <RotateCcw className="h-2.5 w-2.5" />
+          歸位
+        </button>
+      </div>
     </section>
   );
 }

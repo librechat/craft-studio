@@ -1,14 +1,21 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import {
   AlertTriangle,
   Check,
+  ChevronDown,
+  ChevronUp,
   Download,
+  Frame,
   History,
+  ImagePlus,
+  Layers,
   Link2,
+  Palette,
   RotateCcw,
   Ruler,
+  Shapes,
   Share2,
   ShieldCheck,
   Sparkles,
@@ -97,11 +104,13 @@ import type {
   PaletteStyleId,
 } from '@/types/color';
 import { B8Stage } from './B8Stage';
-import { CardUploader } from './CardUploader';
 import { ExportShareModal } from './ExportShareModal';
 import { LayerInspector } from './LayerInspector';
+import { OverlayPanel } from './OverlayPanel';
 import { StencilExportModal } from './StencilExportModal';
 import { SwatchPanel, type ColorPanelTab } from './SwatchPanel';
+
+type MobileToolTab = 'border' | 'accessories' | 'palette' | 'overlay';
 
 const DEMO_CARD_URL = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ''}/demo-card.svg`;
 
@@ -136,9 +145,15 @@ export function StudioWorkspace({
   const [swatches, setSwatches] = useState<ExtractedSwatch[]>([]);
   const [recentCustomColors, setRecentCustomColors] = useState<string[]>([]);
 
-  // 右側面板分頁（全域整卡配方 vs. 單件換色）
+  // 右側面板分頁（全域整卡配方 vs. 單件換色）與手機／窄版 4 格工具抽屜狀態
   const [colorPanelTab, setColorPanelTab] =
     useState<ColorPanelTab>('global_recipe');
+  const [mobileToolTab, setMobileToolTab] = useState<MobileToolTab>('border');
+  const [isMobileToolsCollapsed, setIsMobileToolsCollapsed] =
+    useState<boolean>(false);
+  const [exportMenuOpen, setExportMenuOpen] = useState<boolean>(false);
+  const headerPhotoInputRef = useRef<HTMLInputElement | null>(null);
+  const exportMenuRef = useRef<HTMLDivElement | null>(null);
 
   // OKLCH 應援配色基準色、5 套風格、自訂配方與 Color Hunt 策展備選狀態
   const [supportSeedHex, setSupportSeedHex] = useState<string>('#E87996');
@@ -755,7 +770,42 @@ export function StudioWorkspace({
     }
   };
 
-  const handleSelectTarget = (target: SelectedTarget) => {
+  // 點擊選單外部或按 Esc 關閉頂欄「匯出」下拉選單
+  useEffect(() => {
+    if (!exportMenuOpen) return;
+    const handlePointerDown = (event: MouseEvent) => {
+      if (
+        exportMenuRef.current &&
+        !exportMenuRef.current.contains(event.target as Node)
+      ) {
+        setExportMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setExportMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [exportMenuOpen]);
+
+  const handleHeaderPhotoChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file) {
+      handleSelectFile(file);
+    }
+    event.target.value = '';
+  };
+
+  const handleSelectTarget = (
+    target: SelectedTarget,
+    options?: { source?: 'canvas' | 'panel' }
+  ) => {
     flushPendingCustomColor();
     const isSameDecorItem =
       target?.kind === 'decor_item' &&
@@ -768,6 +818,11 @@ export function StudioWorkspace({
     // 點擊畫布配件或邊框時自動切到「單件換色」分頁；取消選取時若正處於「控制透明片」則停留在單件換色以供透明片直接偏色
     if (target || (customOverlay && innerControlMode === 'overlay')) {
       setColorPanelTab('part_color');
+      // 只有「直接點擊畫板上的配件或邊框」且工具抽屜未收合時，才自動切換底部工具至調色盤；
+      // 若是從配件庫或邊框面板內點選，則保留目前分頁以方便輪替選取多個物件
+      if (target && options?.source === 'canvas' && !isMobileToolsCollapsed) {
+        setMobileToolTab('palette');
+      }
     } else {
       setColorPanelTab('global_recipe');
     }
@@ -1037,40 +1092,10 @@ export function StudioWorkspace({
     });
   };
 
-  /** 主色重配：先依目前小卡可視範圍重新抓色，再以當前 OKLCH 風格套色（保留排版位置與數量） */
-  const handleAutoColorTemplate = async () => {
+  /** 一鍵套色：將目前顯示的 60:30:10 配方（5 風格／自訂配方／靈感庫）重新套色至整張卡套，保留既有排版與數量 */
+  const handleApplyActiveRecipe = () => {
     flushPendingCustomColor();
-    setIsExtracting(true);
-    setErrorMessage(null);
-
-    try {
-      const extracted = await extractSwatchesFromUrl(
-        cardSource.url,
-        colorExtractor,
-        3,
-        photoTransformRef.current
-      );
-      setSwatches(extracted);
-      setIsPhotoCropDirty(false);
-      if (extracted.length > 0) {
-        const nextSeed = extracted[0].hex;
-        setIsCustomRecipeActive(false);
-        setActiveCuratedPaletteId(null);
-        setSupportSeedHex(nextSeed);
-        setSupportSeedSource('extracted');
-        const freshPalettes = generateSupportPaletteList(nextSeed);
-        const targetPalette =
-          freshPalettes.find((p) => p.styleId === activePaletteStyleId) ??
-          freshPalettes[0];
-        setDesign((prev) => recolorDesignWithPalette(prev, targetPalette));
-      }
-    } catch (err: unknown) {
-      setErrorMessage(
-        err instanceof Error ? err.message : '重新抓色失敗，請再試一次'
-      );
-    } finally {
-      setIsExtracting(false);
-    }
+    setDesign((prev) => recolorDesignWithPalette(prev, activePalette));
   };
 
   /** 重置排版：將目前風格恢復為預設位置、大小、角度與預設配件數量，套用目前 OKLCH 配色 */
@@ -1122,17 +1147,6 @@ export function StudioWorkspace({
     }));
   };
 
-  const handleNudgeDecorItem = (instanceId: string, dx: number, dy: number) => {
-    setDesign((prev) => ({
-      ...prev,
-      decorItems: prev.decorItems.map((item) => {
-        if (item.instanceId !== instanceId) return item;
-        const clamped = clampDecorPosition(item.x + dx, item.y + dy);
-        return { ...item, x: clamped.x, y: clamped.y };
-      }),
-    }));
-  };
-
   const handleSetDecorScale = (instanceId: string, scale: number) => {
     const clamped = clampDecorScale(scale);
     setDesign((prev) => ({
@@ -1172,7 +1186,10 @@ export function StudioWorkspace({
       selectedTarget?.kind === 'decor_item' ? selectedTarget.instanceId : null;
     const nextId = getNextCyclingInstanceId(design.decorItems, typeId, currentId);
     if (!nextId) return;
-    handleSelectTarget({ kind: 'decor_item', instanceId: nextId });
+    handleSelectTarget(
+      { kind: 'decor_item', instanceId: nextId },
+      { source: 'panel' }
+    );
   };
 
   const handleRemoveDecorItem = (instanceId: string) => {
@@ -1326,7 +1343,10 @@ export function StudioWorkspace({
       assetId
     );
     if (!nextId) return;
-    handleSelectTarget({ kind: 'decor_item', instanceId: nextId });
+    handleSelectTarget(
+      { kind: 'decor_item', instanceId: nextId },
+      { source: 'panel' }
+    );
   };
 
   const handleDeleteCustomAsset = (assetId: string) => {
@@ -1668,35 +1688,299 @@ export function StudioWorkspace({
     await generateStencil(stencilColorMode, stencilIncludePhoto);
   };
 
+  const mobileTabLabels: Record<MobileToolTab, string> = {
+    border: '卡套邊框風格',
+    accessories: '畫板與配件庫',
+    palette: '調色盤與應援配方',
+    overlay: '卡套內透明片',
+  };
+
+  const handleSelectMobileTab = (tab: MobileToolTab) => {
+    setMobileToolTab(tab);
+    setIsMobileToolsCollapsed(false);
+  };
+
+  const sharedSwatchProps = {
+    activeTab: colorPanelTab,
+    swatches,
+    extractorName: colorExtractor.name,
+    isExtracting,
+    isPhotoCropDirty,
+    palettes,
+    activePalette,
+    activeStyleId: activePaletteStyleId,
+    activeCuratedPaletteId,
+    isCustomRecipeActive,
+    customRecipeHexes,
+    supportSeedHex,
+    supportSeedSource,
+    onTabChange: handleColorPanelTabChange,
+    onReExtractColors: handleReExtractColors,
+    onApplyActiveRecipe: handleApplyActiveRecipe,
+    onSelectExtractedSeed: handleSelectExtractedSeed,
+    onChangeCustomSeed: handleChangeCustomSeed,
+    onSelectPaletteStyle: handleSelectPaletteStyle,
+    onActivateCustomRecipe: handleActivateCustomRecipe,
+    onChangeCustomRecipeColor: handleChangeCustomRecipeColor,
+    onSelectCuratedPalette: handleSelectCuratedPalette,
+    selectedTarget: effectiveTarget,
+    selectedTargetLabel: selectedTargetInfo.label,
+    selectedTargetColor: selectedTargetInfo.color,
+    selectedTargetDualColor: selectedTargetInfo.dualColor,
+    onChangeColorChannel: setSelectedColorChannel,
+    selectedTargetTintInfo: selectedTargetInfo.tintInfo,
+    recentCustomColors,
+    onPaintTargetColor: handlePaintTargetColor,
+    onClearTargetTint: handleClearTargetTint,
+    onChangeTargetTintStrength: handleChangeTargetTintStrength,
+    onPreviewPartCustomColor: handlePreviewPartCustomColor,
+    onCommitPartCustomColor: handleCommitPartCustomColor,
+    onSelectRecentCustomColor: handleSelectRecentCustomColor,
+  };
+
+  const sharedOverlayProps = {
+    customOverlay,
+    isSelected: effectiveTarget?.kind === 'custom_overlay',
+    onSelectBuiltinOverlay: handleSelectBuiltinOverlay,
+    onUploadCustomOverlay: (file: File) => {
+      void handleUploadCustomOverlay(file);
+    },
+    onRemoveCustomOverlay: handleRemoveCustomOverlay,
+    onChangeOverlayOpacity: handleChangeOverlayOpacity,
+    onOverlayZoomChange: handleOverlayZoomChange,
+    onResetOverlayTransform: handleResetOverlayTransform,
+  };
+
+  const sharedLayerProps = {
+    templateId: design.templateId,
+    borderSegments: design.borderSegments,
+    decorItems: design.decorItems,
+    customAssets: Object.values(customAssets),
+    selectedTarget: effectiveTarget,
+    activePalette,
+    onSelectTemplate: handleSelectTemplate,
+    onResetLayout: handleResetLayout,
+    onSelectBorderSegment: (segmentId: string) =>
+      handleSelectTarget(
+        { kind: 'border_segment', segmentId },
+        { source: 'panel' }
+      ),
+    onToggleCreamGlueMode: handleToggleCreamGlueMode,
+    onPaintTargetColor: handlePaintTargetColor,
+    onCycleSelectAccessoryType: handleCycleSelectAccessoryType,
+    onAddAccessory: handleAddAccessory,
+    onUploadCustomAccessory: (file: File) => {
+      void handleUploadCustomAccessory(file);
+    },
+    onAddCustomAccessoryInstance: handleAddCustomAccessoryInstance,
+    onCycleSelectCustomAsset: handleCycleSelectCustomAsset,
+    onDeleteCustomAsset: handleDeleteCustomAsset,
+  };
+
   return (
-    <div className="mx-auto flex min-h-dvh max-w-6xl flex-col px-4 py-4 sm:px-6 sm:py-6">
-      {/* 頁首導覽列 */}
-      <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-rose-500 text-white shadow-sm">
-            <Sparkles className="h-5 w-5" />
+    <div className="mx-auto flex h-dvh max-w-6xl flex-col overflow-hidden lg:h-auto lg:min-h-dvh lg:overflow-visible lg:px-6 lg:py-5">
+      {/* 精簡統一頂欄（桌機＆手機一致：左側品牌＋隱私標章；右側單顆「上傳小卡」＋單顆「匯出」下拉選單） */}
+      <header className="relative z-40 flex shrink-0 items-center justify-between gap-2 border-b border-[#efe2de] bg-white/95 px-3 py-2 backdrop-blur-xs lg:mb-4 lg:rounded-2xl lg:border lg:px-4 lg:py-2.5 lg:shadow-2xs">
+        <div className="flex min-w-0 items-center gap-2">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-rose-500 text-white shadow-2xs lg:h-9 lg:w-9">
+            <Sparkles className="h-4 w-4 lg:h-4.5 lg:w-4.5" />
           </div>
-          <div>
-            <h1 className="text-base font-bold tracking-tight text-zinc-900 sm:text-xl">
-              推活 B8 硬卡套試妝工作室
+          <div className="min-w-0">
+            <h1 className="truncate text-sm font-bold tracking-tight text-zinc-900 lg:text-base">
+              <span className="sm:hidden">B8 硬卡套試妝</span>
+              <span className="hidden sm:inline">推活 B8 硬卡套試妝工作室</span>
             </h1>
-            <p className="text-xs text-zinc-500">
-              上傳小卡 → 應援配色配方 → 兩層 SVG 自由試妝
+            <p className="hidden text-[11px] text-zinc-500 lg:block">
+              選邊框風格 → 上傳小卡 → 自由搭配件調色 → 一鍵匯出施工圖與 1:1 底紙
             </p>
           </div>
+          <span
+            title="所有上傳小卡照片全程僅於本機瀏覽器運算，絕不上傳至任何伺服器"
+            className="hidden items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700 md:inline-flex"
+          >
+            <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+            <span>本機運算不上傳</span>
+          </span>
         </div>
 
-        <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700">
-          <ShieldCheck className="h-3.5 w-3.5" />
-          照片全程僅於裝置本機處理
+        {/* 右側單一動作鈕列：「上傳小卡」在「匯出」左側 */}
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <input
+            ref={headerPhotoInputRef}
+            type="file"
+            accept="image/*"
+            onChange={handleHeaderPhotoChange}
+            className="sr-only"
+            aria-label="選擇本機偶像小卡照片"
+          />
+          <button
+            type="button"
+            onClick={() => headerPhotoInputRef.current?.click()}
+            title="上傳本機偶像小卡照片（全程僅於裝置本機處理，不上傳伺服器）"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 text-xs font-bold text-zinc-800 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 active:scale-[0.98] sm:px-3 sm:py-2"
+          >
+            <ImagePlus className="h-3.5 w-3.5 text-rose-500" />
+            <span>{cardSource.source === 'file' ? '更換小卡' : '上傳小卡'}</span>
+          </button>
+
+          {/* 匯出按鈕＋下拉選單（收納 PNG 施工圖／1:1 描圖底紙／複製配方連結／分享到社群） */}
+          <div ref={exportMenuRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setExportMenuOpen((prev) => !prev)}
+              aria-expanded={exportMenuOpen}
+              aria-haspopup="menu"
+              className="inline-flex cursor-pointer items-center gap-1 rounded-xl bg-rose-500 px-3 py-1.5 text-xs font-bold text-white shadow-2xs transition hover:bg-rose-600 active:scale-[0.98] sm:px-3.5 sm:py-2"
+            >
+              <Download className="h-3.5 w-3.5" />
+              <span>匯出</span>
+              <ChevronDown
+                className={`h-3.5 w-3.5 transition-transform ${
+                  exportMenuOpen ? 'rotate-180' : ''
+                }`}
+              />
+            </button>
+
+            {exportMenuOpen && (
+              <div
+                role="menu"
+                aria-label="匯出與分享功能選單"
+                className="absolute right-0 mt-1.5 w-60 origin-top-right overflow-hidden rounded-2xl border border-[#eee1dc] bg-white p-1.5 shadow-xl ring-1 ring-black/5"
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setExportMenuOpen(false);
+                    void handleOpenExportModal('export');
+                  }}
+                  className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left transition hover:bg-rose-50"
+                >
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-rose-100 text-rose-600">
+                    <Download className="h-4 w-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-zinc-900">
+                      匯出施工圖 (PNG)
+                    </p>
+                    <p className="text-[10px] text-zinc-500">
+                      1080×1350 成品預覽＋色票清單
+                    </p>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setExportMenuOpen(false);
+                    void handleOpenStencilModal();
+                  }}
+                  className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left transition hover:bg-indigo-50"
+                >
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-100 text-indigo-600">
+                    <Ruler className="h-4 w-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-zinc-900">
+                      1:1 描圖底紙 (A4)
+                    </p>
+                    <p className="text-[10px] text-zinc-500">
+                      對照施工圖＋69×98mm 裁剪底紙
+                    </p>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    void handleCopyFooterRecipeLink();
+                  }}
+                  className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left transition hover:bg-zinc-100"
+                >
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-zinc-100 text-zinc-700">
+                    {copiedFooterLink ? (
+                      <Check className="h-4 w-4 text-emerald-600" />
+                    ) : (
+                      <Link2 className="h-4 w-4" />
+                    )}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-zinc-900">
+                      {copiedFooterLink ? '已複製配方連結！' : '複製配方連結'}
+                    </p>
+                    <p className="text-[10px] text-zinc-500">
+                      免上傳照片，讓同擔直接套同款
+                    </p>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setExportMenuOpen(false);
+                    void handleOpenExportModal('share');
+                  }}
+                  className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left transition hover:bg-zinc-100"
+                >
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-zinc-900 text-white">
+                    <Share2 className="h-4 w-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-zinc-900">分享到社群</p>
+                    <p className="text-[10px] text-zinc-500">
+                      帶圖與短文分享至 Threads / IG / X / LINE
+                    </p>
+                  </div>
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </header>
+
+      {/* 精簡錯誤／複製／還原通知條 */}
+      {errorMessage && (
+        <div
+          role="alert"
+          className="flex shrink-0 items-center justify-between gap-2 border-b border-red-200 bg-red-50 px-3 py-1.5 text-[11px] font-medium text-red-700 lg:mb-3 lg:rounded-xl lg:border"
+        >
+          <span className="truncate">{errorMessage}</span>
+          <button
+            type="button"
+            onClick={() => setErrorMessage(null)}
+            aria-label="關閉錯誤提示"
+            className="cursor-pointer rounded-full p-0.5 hover:bg-red-100"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+
+      {footerLinkNote && (
+        <div
+          role="status"
+          className="flex shrink-0 items-center justify-between gap-2 border-b border-emerald-200 bg-emerald-50 px-3 py-1.5 text-[11px] font-medium text-emerald-800 lg:mb-3 lg:rounded-xl lg:border"
+        >
+          <span className="truncate">{footerLinkNote}</span>
+          <button
+            type="button"
+            onClick={() => setFooterLinkNote(null)}
+            aria-label="關閉連結提示"
+            className="cursor-pointer rounded-full p-0.5 hover:bg-emerald-100"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
 
       {/* Milestone 7：分享配方載入／本機自動暫存還原通知條 */}
       {recipeBanner && (
         <div
           role="status"
-          className={`mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-4 py-2.5 text-xs ${
+          className={`flex shrink-0 flex-wrap items-center justify-between gap-2 border-b px-3 py-1.5 text-[11px] lg:mb-3 lg:rounded-2xl lg:border lg:px-4 lg:py-2 lg:text-xs ${
             recipeBanner.kind === 'shared'
               ? 'border-rose-200 bg-rose-50/90 text-rose-900'
               : recipeBanner.kind === 'invalid_url'
@@ -1704,33 +1988,33 @@ export function StudioWorkspace({
                 : 'border-indigo-200 bg-indigo-50/80 text-indigo-900'
           }`}
         >
-          <div className="flex min-w-0 items-center gap-2 font-medium">
+          <div className="flex min-w-0 flex-1 items-center gap-1.5 font-medium">
             {recipeBanner.kind === 'shared' ? (
-              <Link2 className="h-4 w-4 shrink-0 text-rose-500" />
+              <Link2 className="h-3.5 w-3.5 shrink-0 text-rose-500" />
             ) : recipeBanner.kind === 'invalid_url' ? (
-              <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
+              <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-600" />
             ) : (
-              <History className="h-4 w-4 shrink-0 text-indigo-600" />
+              <History className="h-3.5 w-3.5 shrink-0 text-indigo-600" />
             )}
-            <span>{recipeBanner.message}</span>
+            <span className="truncate">{recipeBanner.message}</span>
           </div>
 
-          <div className="flex shrink-0 items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-1">
             {recipeBanner.kind !== 'invalid_url' && (
               <button
                 type="button"
                 onClick={handleClearRestoredRecipe}
-                className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-black/10 bg-white/90 px-2.5 py-1 text-[11px] font-semibold text-zinc-700 transition hover:bg-white hover:text-zinc-950"
+                className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-black/10 bg-white/90 px-2 py-0.5 text-[10.5px] font-semibold text-zinc-700 transition hover:bg-white hover:text-zinc-950"
               >
-                <RotateCcw className="h-3 w-3" />
-                恢復全新預設
+                <RotateCcw className="h-2.5 w-2.5" />
+                恢復預設
               </button>
             )}
             <button
               type="button"
               onClick={() => setRecipeBanner(null)}
               aria-label="關閉提示"
-              className="cursor-pointer rounded-full p-1 text-current opacity-60 transition hover:bg-black/5 hover:opacity-100"
+              className="cursor-pointer rounded-full p-0.5 text-current opacity-60 transition hover:bg-black/5 hover:opacity-100"
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -1738,59 +2022,19 @@ export function StudioWorkspace({
         </div>
       )}
 
-      {/* 主工作區：手機依序「上傳小卡 → 畫布 → 配色 → 風格配件」；桌機左欄「上傳＋風格配件」、中欄「畫布」、右欄「配色」 */}
-      <main className="grid flex-1 grid-cols-1 items-start gap-4 lg:grid-cols-[292px_minmax(0,1fr)_316px] lg:grid-rows-[auto_1fr] lg:gap-5">
-        {/* 第一步：精簡版上傳偶像小卡（手機最頂端、桌機左欄最上方） */}
-        <div className="order-1 lg:col-start-1 lg:row-start-1">
-          <CardUploader
-            source={cardSource.source}
-            fileName={cardSource.fileName}
-            errorMessage={errorMessage}
-            photoTransform={photoTransform}
-            onSelectFile={handleSelectFile}
-            onResetToDemo={handleResetToDemo}
-            onPhotoZoomChange={handlePhotoZoomChange}
-            onResetPhotoTransform={handleResetPhotoTransform}
-          />
+      {/* =====================================================================
+          主工作區：
+          - 手機／窄版 (<1024px)：一屏雙區 App 式佈局（上方固定畫布 ＋ 可收合獨立捲動抽屜 ＋ 底部 4 分頁）
+          - 桌機寬版 (>=1024px)：精簡三欄佈局（左欄風格／配件、中欄固定畫布、右欄調色盤／透明片）
+         ===================================================================== */}
+      <main className="flex min-h-0 flex-1 flex-col overflow-hidden lg:grid lg:grid-cols-[292px_minmax(0,1fr)_316px] lg:items-start lg:gap-5 lg:overflow-visible">
+        {/* 【桌機左欄】風格 / 配件（不含上傳卡、不含透明片） */}
+        <div className="hidden lg:order-1 lg:block">
+          <LayerInspector sectionMode="all" {...sharedLayerProps} />
         </div>
 
-        {/* 左欄下方（手機第四位）：卡套風格與畫板小配件 ＋ 自定義配件／透明片 */}
-        <div className="order-4 lg:col-start-1 lg:row-start-2">
-          <LayerInspector
-            templateId={design.templateId}
-            borderSegments={design.borderSegments}
-            decorItems={design.decorItems}
-            customAssets={Object.values(customAssets)}
-            customOverlay={customOverlay}
-            selectedTarget={effectiveTarget}
-            isReExtracting={isExtracting}
-            onSelectTemplate={handleSelectTemplate}
-            onAutoColorTemplate={() => {
-              void handleAutoColorTemplate();
-            }}
-            onResetLayout={handleResetLayout}
-            onCycleSelectAccessoryType={handleCycleSelectAccessoryType}
-            onAddAccessory={handleAddAccessory}
-            onNudgeDecorItem={handleNudgeDecorItem}
-            onUploadCustomAccessory={(file) => {
-              void handleUploadCustomAccessory(file);
-            }}
-            onAddCustomAccessoryInstance={handleAddCustomAccessoryInstance}
-            onCycleSelectCustomAsset={handleCycleSelectCustomAsset}
-            onDeleteCustomAsset={handleDeleteCustomAsset}
-            onSelectBuiltinOverlay={handleSelectBuiltinOverlay}
-            onUploadCustomOverlay={(file) => {
-              void handleUploadCustomOverlay(file);
-            }}
-            onRemoveCustomOverlay={handleRemoveCustomOverlay}
-            onChangeOverlayOpacity={handleChangeOverlayOpacity}
-            onOverlayZoomChange={handleOverlayZoomChange}
-            onResetOverlayTransform={handleResetOverlayTransform}
-          />
-        </div>
-
-        {/* 中欄：純粹置中 B8 硬卡套雙層 SVG 互動畫布 */}
-        <div className="order-2 lg:sticky lg:top-6 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+        {/* 【共用唯一畫布實例】手機上半部固定可視（佔滿抽屜上方全部空間，收合工具時自動展開滿版）；桌機中欄 Sticky */}
+        <div className="order-1 min-h-0 flex-1 lg:sticky lg:top-5 lg:order-2 lg:h-auto lg:max-h-none lg:flex-none">
           <B8Stage
             imageUrl={cardSource.url}
             imageLabel={
@@ -1799,6 +2043,7 @@ export function StudioWorkspace({
                 : `本機小卡：${cardSource.fileName ?? '未命名圖片'}`
             }
             isDemo={cardSource.source === 'demo'}
+            isToolsCollapsed={isMobileToolsCollapsed}
             activeColorHex={ambientGlowHex}
             design={design}
             customAssets={customAssets}
@@ -1807,9 +2052,9 @@ export function StudioWorkspace({
             photoTransform={photoTransform}
             photoNaturalSize={photoNaturalSize}
             selectedTarget={selectedTarget}
-            selectedTargetLabel={selectedTarget ? selectedTargetInfo.label : null}
             showSafeZone={showSafeZone}
             onToggleSafeZone={() => setShowSafeZone((prev) => !prev)}
+            onResetToDemo={handleResetToDemo}
             onChangeInnerControlMode={handleChangeInnerControlMode}
             onPhotoTransformChange={handlePhotoTransformChange}
             onPhotoZoomChange={handlePhotoZoomChange}
@@ -1818,7 +2063,9 @@ export function StudioWorkspace({
             onOverlayZoomChange={handleOverlayZoomChange}
             onResetOverlayTransform={handleResetOverlayTransform}
             onPhotoNaturalSizeChange={handlePhotoNaturalSizeChange}
-            onSelectTarget={handleSelectTarget}
+            onSelectTarget={(target) =>
+              handleSelectTarget(target, { source: 'canvas' })
+            }
             onMoveDecorItem={handleMoveDecorItem}
             onSetDecorScale={handleSetDecorScale}
             onSetDecorRotation={handleSetDecorRotation}
@@ -1828,119 +2075,165 @@ export function StudioWorkspace({
           />
         </div>
 
-        {/* 右欄：雙分頁配色工作室（「整卡應援配方」vs.「單件換色」） */}
-        <div className="order-3 lg:col-start-3 lg:row-span-2 lg:row-start-1">
-          <SwatchPanel
-            activeTab={colorPanelTab}
-            swatches={swatches}
-            extractorName={colorExtractor.name}
-            isExtracting={isExtracting}
-            isPhotoCropDirty={isPhotoCropDirty}
-            palettes={palettes}
-            activePalette={activePalette}
-            activeStyleId={activePaletteStyleId}
-            activeCuratedPaletteId={activeCuratedPaletteId}
-            isCustomRecipeActive={isCustomRecipeActive}
-            customRecipeHexes={customRecipeHexes}
-            supportSeedHex={supportSeedHex}
-            supportSeedSource={supportSeedSource}
-            onTabChange={handleColorPanelTabChange}
-            onReExtractColors={handleReExtractColors}
-            onSelectExtractedSeed={handleSelectExtractedSeed}
-            onChangeCustomSeed={handleChangeCustomSeed}
-            onSelectPaletteStyle={handleSelectPaletteStyle}
-            onActivateCustomRecipe={handleActivateCustomRecipe}
-            onChangeCustomRecipeColor={handleChangeCustomRecipeColor}
-            onSelectCuratedPalette={handleSelectCuratedPalette}
-            activeTemplateId={design.templateId}
-            borderSegments={design.borderSegments}
-            selectedTarget={effectiveTarget}
-            selectedTargetLabel={selectedTargetInfo.label}
-            selectedTargetColor={selectedTargetInfo.color}
-            selectedTargetDualColor={selectedTargetInfo.dualColor}
-            onChangeColorChannel={setSelectedColorChannel}
-            selectedTargetTintInfo={selectedTargetInfo.tintInfo}
-            recentCustomColors={recentCustomColors}
-            onSelectBorderSegment={(segmentId) =>
-              handleSelectTarget({ kind: 'border_segment', segmentId })
-            }
-            onToggleCreamGlueMode={handleToggleCreamGlueMode}
-            onPaintTargetColor={handlePaintTargetColor}
-            onClearTargetTint={handleClearTargetTint}
-            onChangeTargetTintStrength={handleChangeTargetTintStrength}
-            onPreviewPartCustomColor={handlePreviewPartCustomColor}
-            onCommitPartCustomColor={handleCommitPartCustomColor}
-            onSelectRecentCustomColor={handleSelectRecentCustomColor}
-          />
+        {/* 【桌機右欄】調色盤 / 透明片 */}
+        <div className="hidden lg:order-3 lg:flex lg:flex-col lg:gap-4">
+          <SwatchPanel {...sharedSwatchProps} />
+          <OverlayPanel {...sharedOverlayProps} />
         </div>
-      </main>
 
-      {/* 頁面最底部收尾行動列：完成試妝後匯出彩色施工圖、1:1 實體描圖底紙、複製配方連結與分享到社群 */}
-      <footer className="mt-6 flex flex-col gap-2 rounded-2xl border border-[#f0e4e0] bg-white px-5 py-4 shadow-2xs">
-        <div className="flex flex-col items-center justify-between gap-3 lg:flex-row">
-          <div className="text-center lg:text-left">
-            <p className="text-sm font-bold text-zinc-900">
-              完成你的 B8 硬卡套試妝設計了嗎？
-            </p>
-            <p className="text-xs text-zinc-500">
-              排版與配色會自動暫存在本機瀏覽器，重整不遺失；也能複製配方連結或匯出施工圖分享！
-            </p>
-          </div>
-
-          <div className="flex w-full shrink-0 flex-wrap items-center justify-center gap-2 sm:w-auto lg:justify-end">
+        {/* 【手機／窄版專屬】可收合工具抽屜（高度約 35%，為上方畫板保留寬敞操作空間） */}
+        <div
+          className={`order-2 flex shrink-0 flex-col bg-white lg:hidden ${
+            isMobileToolsCollapsed
+              ? 'h-auto'
+              : 'h-[35dvh] max-h-[38dvh] min-h-[188px]'
+          }`}
+        >
+          {/* 抽屜頂條：目前分頁標題 ＋ 一鍵收合／展開工具鈕 */}
+          <div className="flex shrink-0 items-center justify-between border-b border-[#f0e4e0] bg-zinc-50/90 px-3 py-1.5">
+            <span className="text-[11px] font-bold text-zinc-700">
+              {isMobileToolsCollapsed
+                ? '已收合工具區（可自由拖拉／縮放畫布配件）'
+                : mobileTabLabels[mobileToolTab]}
+            </span>
             <button
               type="button"
-              onClick={() => void handleOpenExportModal('export')}
-              className="flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-rose-500 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-rose-600 active:scale-[0.99] sm:flex-initial"
+              onClick={() => setIsMobileToolsCollapsed((prev) => !prev)}
+              aria-expanded={!isMobileToolsCollapsed}
+              className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-zinc-200 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-zinc-700 shadow-2xs transition hover:border-rose-300 hover:text-rose-600"
             >
-              <Download className="h-4 w-4" />
-              匯出施工圖 (PNG)
-            </button>
-            <button
-              type="button"
-              onClick={() => void handleOpenStencilModal()}
-              className="flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2.5 text-sm font-bold text-indigo-700 shadow-2xs transition hover:border-indigo-300 hover:bg-indigo-100 active:scale-[0.99] sm:flex-initial"
-            >
-              <Ruler className="h-4 w-4" />
-              1:1 描圖底紙
-            </button>
-            <button
-              type="button"
-              onClick={() => void handleCopyFooterRecipeLink()}
-              className="flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2.5 text-sm font-bold text-zinc-800 shadow-2xs transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 active:scale-[0.99] sm:flex-initial"
-            >
-              {copiedFooterLink ? (
+              {isMobileToolsCollapsed ? (
                 <>
-                  <Check className="h-4 w-4 text-emerald-600" />
-                  已複製連結
+                  <ChevronUp className="h-3.5 w-3.5 text-rose-500" />
+                  展開工具
                 </>
               ) : (
                 <>
-                  <Link2 className="h-4 w-4" />
-                  複製配方連結
+                  <ChevronDown className="h-3.5 w-3.5 text-zinc-500" />
+                  收合工具
                 </>
               )}
             </button>
-            <button
-              type="button"
-              onClick={() => void handleOpenExportModal('share')}
-              className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-zinc-900 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-zinc-700 active:scale-[0.99] sm:w-auto"
-            >
-              <Share2 className="h-4 w-4" />
-              分享到社群
-            </button>
           </div>
+
+          {!isMobileToolsCollapsed && (
+            <div className="min-h-0 flex-1 overflow-y-auto px-3.5 py-3">
+              {mobileToolTab === 'border' && (
+                <LayerInspector
+                  sectionMode="border_only"
+                  borderless
+                  {...sharedLayerProps}
+                  onOpenPaletteForTarget={() => {
+                    setColorPanelTab('part_color');
+                    setMobileToolTab('palette');
+                  }}
+                />
+              )}
+              {mobileToolTab === 'overlay' && (
+                <OverlayPanel
+                  borderless
+                  {...sharedOverlayProps}
+                  onOpenTintPalette={() => {
+                    setSelectedTarget(null);
+                    setInnerControlMode('overlay');
+                    setColorPanelTab('part_color');
+                    setMobileToolTab('palette');
+                  }}
+                />
+              )}
+              {mobileToolTab === 'accessories' && (
+                <LayerInspector
+                  sectionMode="accessories_only"
+                  borderless
+                  {...sharedLayerProps}
+                />
+              )}
+              {mobileToolTab === 'palette' && (
+                <SwatchPanel borderless {...sharedSwatchProps} />
+              )}
+            </div>
+          )}
         </div>
 
-        {footerLinkNote && (
-          <p
-            role="status"
-            className="text-center text-[11px] font-medium text-emerald-700 lg:text-right"
-          >
-            {footerLinkNote}
-          </p>
-        )}
-      </footer>
+        {/* 【手機／窄版專屬】底部固定 4 分頁導覽列：邊框 / 配件 / 調色盤 / 透明片 */}
+        <nav
+          aria-label="手機版工作區工具分頁"
+          className="order-3 grid shrink-0 grid-cols-4 border-t border-[#efe2de] bg-white/98 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_-10px_rgba(24,24,27,0.12)] lg:hidden"
+        >
+          {(
+            [
+              {
+                id: 'border' as const,
+                label: '邊框',
+                icon: Frame,
+                badge: null,
+              },
+              {
+                id: 'accessories' as const,
+                label: '配件',
+                icon: Shapes,
+                badge:
+                  design.decorItems.length > 0
+                    ? String(design.decorItems.length)
+                    : null,
+              },
+              {
+                id: 'palette' as const,
+                label: '調色盤',
+                icon: Palette,
+                badge: effectiveTarget ? 'dot-rose' : null,
+              },
+              {
+                id: 'overlay' as const,
+                label: '透明片',
+                icon: Layers,
+                badge: customOverlay ? 'dot-indigo' : null,
+              },
+            ] as const
+          ).map((tab) => {
+            const Icon = tab.icon;
+            const isActive =
+              !isMobileToolsCollapsed && mobileToolTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => handleSelectMobileTab(tab.id)}
+                aria-pressed={isActive}
+                className={`relative flex cursor-pointer flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-bold transition ${
+                  isActive
+                    ? 'text-rose-600'
+                    : 'text-zinc-500 hover:text-zinc-800'
+                }`}
+              >
+                {isActive && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-x-4 top-0 h-0.5 rounded-b-full bg-rose-500"
+                  />
+                )}
+                <span className="relative">
+                  <Icon className="h-4.5 w-4.5" />
+                  {tab.badge === 'dot-indigo' && (
+                    <span className="absolute -top-0.5 -right-1.5 h-2 w-2 rounded-full bg-indigo-500 ring-2 ring-white" />
+                  )}
+                  {tab.badge === 'dot-rose' && (
+                    <span className="absolute -top-0.5 -right-1.5 h-2 w-2 rounded-full bg-rose-500 ring-2 ring-white" />
+                  )}
+                  {tab.badge &&
+                    tab.badge !== 'dot-indigo' &&
+                    tab.badge !== 'dot-rose' && (
+                      <span className="absolute -top-1.5 -right-3 rounded-full bg-zinc-200 px-1 font-mono text-[8.5px] leading-tight font-bold text-zinc-700">
+                        {tab.badge}
+                      </span>
+                    )}
+                </span>
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+      </main>
 
       {/* Milestone 4 & 7：PNG 施工圖匯出、社群分享與配方網址帶入切換彈窗 */}
       <ExportShareModal

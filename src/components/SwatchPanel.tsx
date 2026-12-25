@@ -13,7 +13,6 @@ import {
   ChevronUp,
   Copy,
   History,
-  Lock,
   MousePointerClick,
   Paintbrush,
   Palette,
@@ -22,6 +21,7 @@ import {
   RotateCcw,
   Sparkles,
   Tag,
+  Wand2,
 } from 'lucide-react';
 import {
   CURATED_MOOD_LABELS,
@@ -30,14 +30,11 @@ import {
   pickDefaultCuratedMood,
   type CuratedPaletteMood,
 } from '@/data/curatedPalettes';
-import { TEMPLATE_DEFINITIONS } from '@/data/templates';
 import { getContrastingTextHex, hexToRgb } from '@/lib/colorExtractor';
 import { clampTintStrength } from '@/lib/imageTint';
 import type {
-  BorderSegmentState,
   DecorColorChannel,
   SelectedTarget,
-  TemplateStyleId,
 } from '@/types/canvas';
 import type {
   ColorPalette,
@@ -106,6 +103,8 @@ function shortRoleTag(label: string | undefined, pct: number): string {
 }
 
 interface SwatchPanelProps {
+  /** 手機抽屜內可改為無外框樣式避免雙重邊框 */
+  borderless?: boolean;
   activeTab: ColorPanelTab;
   swatches: ExtractedSwatch[];
   extractorName: string;
@@ -122,15 +121,14 @@ interface SwatchPanelProps {
   supportSeedSource: 'extracted' | 'custom';
   onTabChange: (tab: ColorPanelTab) => void;
   onReExtractColors: () => void;
+  onApplyActiveRecipe: () => void;
   onSelectExtractedSeed: (swatch: ExtractedSwatch) => void;
   onChangeCustomSeed: (hex: string) => void;
   onSelectPaletteStyle: (palette: ColorPalette) => void;
   onActivateCustomRecipe: () => void;
   onChangeCustomRecipeColor: (roleIndex: 0 | 1 | 2, hex: string) => void;
   onSelectCuratedPalette: (palette: ColorPalette) => void;
-  // --- Tab 2：單件換色（局部上色，色塊不做高亮） ---
-  activeTemplateId: TemplateStyleId;
-  borderSegments: BorderSegmentState[];
+  // --- Tab 2：單件換色（局部上色，色塊不做高亮；僅由「正在上色」卡片提示目標，不顯示獨立底層邊框分區列） ---
   selectedTarget: SelectedTarget;
   selectedTargetLabel: string | null;
   selectedTargetColor: string | null;
@@ -150,8 +148,6 @@ interface SwatchPanelProps {
     tintStrength: number;
   };
   recentCustomColors: string[];
-  onSelectBorderSegment: (segmentId: string) => void;
-  onToggleCreamGlueMode: (mode: 'single' | 'dual') => void;
   onPaintTargetColor: (hex: string) => void;
   onClearTargetTint?: () => void;
   onChangeTargetTintStrength?: (strength: number) => void;
@@ -161,6 +157,7 @@ interface SwatchPanelProps {
 }
 
 export function SwatchPanel({
+  borderless = false,
   activeTab,
   swatches,
   extractorName,
@@ -176,14 +173,13 @@ export function SwatchPanel({
   supportSeedSource,
   onTabChange,
   onReExtractColors,
+  onApplyActiveRecipe,
   onSelectExtractedSeed,
   onChangeCustomSeed,
   onSelectPaletteStyle,
   onActivateCustomRecipe,
   onChangeCustomRecipeColor,
   onSelectCuratedPalette,
-  activeTemplateId,
-  borderSegments,
   selectedTarget,
   selectedTargetLabel,
   selectedTargetColor,
@@ -191,8 +187,6 @@ export function SwatchPanel({
   onChangeColorChannel,
   selectedTargetTintInfo,
   recentCustomColors,
-  onSelectBorderSegment,
-  onToggleCreamGlueMode,
   onPaintTargetColor,
   onClearTargetTint,
   onChangeTargetTintStrength,
@@ -201,6 +195,7 @@ export function SwatchPanel({
   onSelectRecentCustomColor,
 }: SwatchPanelProps) {
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [appliedRecipeFlash, setAppliedRecipeFlash] = useState<boolean>(false);
   const [showCustomSeedEditor, setShowCustomSeedEditor] = useState<boolean>(false);
   const [showCuratedDrawer, setShowCuratedDrawer] = useState<boolean>(false);
   const [curatedMood, setCuratedMood] = useState<CuratedPaletteMood>('sweet');
@@ -271,12 +266,6 @@ export function SwatchPanel({
         activePalette.swatches.accent,
       ]
     : [];
-
-  const activeTemplateDef = TEMPLATE_DEFINITIONS[activeTemplateId];
-  const isCreamDual =
-    activeTemplateId === 'cream_glue' &&
-    borderSegments.length >= 2 &&
-    borderSegments[0].color.toUpperCase() !== borderSegments[1].color.toUpperCase();
 
   const hasTarget = Boolean(selectedTarget && selectedTargetLabel);
   const isCustomSeedOpen = showCustomSeedEditor || supportSeedSource === 'custom';
@@ -361,7 +350,13 @@ export function SwatchPanel({
   };
 
   return (
-    <div className="flex flex-col gap-3 rounded-2xl border border-[#f0e4e0] bg-white p-4 shadow-2xs">
+    <div
+      className={
+        borderless
+          ? 'flex flex-col gap-3'
+          : 'flex flex-col gap-3 rounded-2xl border border-[#f0e4e0] bg-white p-4 shadow-2xs'
+      }
+    >
       {/* 頂部雙分頁切換：明確區隔「整卡應援配方（全域）」與「單件換色（局部）」 */}
       <div
         role="tablist"
@@ -576,7 +571,32 @@ export function SwatchPanel({
                 <span className="text-xs font-bold text-zinc-800">
                   2. 套用風格配方
                 </span>
-                <span className="text-[10px] text-zinc-400">點選即套用整卡</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onApplyActiveRecipe();
+                    setAppliedRecipeFlash(true);
+                    window.setTimeout(() => setAppliedRecipeFlash(false), 1200);
+                  }}
+                  title="將目前顯示的 60:30:10 配方重新套用至整張卡套（保留目前配件位置與數量）"
+                  className={`inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2 py-0.5 text-[11px] font-semibold transition ${
+                    appliedRecipeFlash
+                      ? 'border-emerald-300 bg-emerald-50 text-emerald-700'
+                      : 'border-rose-200 bg-rose-50/70 text-rose-700 hover:border-rose-300 hover:bg-rose-100'
+                  }`}
+                >
+                  {appliedRecipeFlash ? (
+                    <>
+                      <Check className="h-3 w-3" />
+                      已套色
+                    </>
+                  ) : (
+                    <>
+                      <Wand2 className="h-3 w-3" />
+                      一鍵套色
+                    </>
+                  )}
+                </button>
               </div>
 
               {/* 區域最上層：目前套用方案的 60 / 30 / 10 當前選色（自訂配方時可直接點色塊／輸入色碼微調） */}
@@ -1072,86 +1092,14 @@ export function SwatchPanel({
             <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2.5 text-[11px] leading-relaxed text-amber-900">
               <MousePointerClick className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
               <span>
-                請先點選下方「<strong>底層邊框分區</strong>」，或直接點擊畫布上的蝴蝶結／貼紙，再點色塊完成換色。
+                請直接點擊畫布上的<strong>底層邊框</strong>或<strong>小配件</strong>，再點下方色塊完成換色。
               </span>
             </div>
           )}
 
-          {/* 底層邊框快速點選（固定不移動 · 分區換色） */}
-          <div>
-            <div className="mb-1.5 flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-zinc-700">
-                <Lock className="h-3 w-3 text-zinc-400" />
-                底層邊框分區（點選目標）
-              </span>
-              <span className="text-[10px] text-zinc-400">不可移動</span>
-            </div>
-
-            <div className="grid grid-cols-2 gap-1.5">
-              {borderSegments.map((seg) => {
-                const isSelected =
-                  selectedTarget?.kind === 'border_segment' &&
-                  selectedTarget.segmentId === seg.id;
-                return (
-                  <button
-                    key={seg.id}
-                    type="button"
-                    onClick={() => onSelectBorderSegment(seg.id)}
-                    aria-pressed={isSelected}
-                    className={`flex cursor-pointer items-center gap-2 rounded-xl border px-2 py-1.5 text-left transition ${
-                      isSelected
-                        ? 'border-rose-500 bg-rose-50/80 ring-2 ring-rose-300/70'
-                        : 'border-zinc-200 bg-zinc-50/60 hover:border-zinc-300 hover:bg-white'
-                    }`}
-                  >
-                    <span
-                      className="h-4.5 w-4.5 shrink-0 rounded-full border border-black/15"
-                      style={{ backgroundColor: seg.color }}
-                    />
-                    <div className="min-w-0">
-                      <p className="truncate text-[11px] font-semibold text-zinc-800">
-                        {seg.label}
-                      </p>
-                      <p className="font-mono text-[10px] text-zinc-500">
-                        {seg.color}
-                      </p>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-
-            {activeTemplateDef.supportsDualBorderToggle && (
-              <div className="mt-2 flex items-center gap-1 rounded-xl bg-zinc-100/80 p-1 text-[11px]">
-                <button
-                  type="button"
-                  onClick={() => onToggleCreamGlueMode('single')}
-                  className={`flex-1 cursor-pointer rounded-lg py-1 font-semibold transition ${
-                    !isCreamDual
-                      ? 'bg-white text-zinc-900 shadow-2xs'
-                      : 'text-zinc-500 hover:text-zinc-800'
-                  }`}
-                >
-                  單色擠花
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onToggleCreamGlueMode('dual')}
-                  className={`flex-1 cursor-pointer rounded-lg py-1 font-semibold transition ${
-                    isCreamDual
-                      ? 'bg-white text-rose-600 shadow-2xs'
-                      : 'text-zinc-500 hover:text-zinc-800'
-                  }`}
-                >
-                  雙色交錯
-                </button>
-              </div>
-            )}
-          </div>
-
           {/* 純顏料盤區塊：點選直接塗色，所有色塊皆不做選中態高亮（避免與全域配方搞混） */}
           <div
-            className={`flex flex-col gap-2.5 border-t border-zinc-100 pt-2.5 transition-opacity ${
+            className={`flex flex-col gap-2.5 transition-opacity ${
               hasTarget ? 'opacity-100' : 'pointer-events-none opacity-45'
             }`}
           >
