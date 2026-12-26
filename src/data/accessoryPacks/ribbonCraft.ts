@@ -2,6 +2,7 @@ import {
   buildMangaTokens,
   MANGA_SHADOW_FILL,
 } from '@/lib/mangaVectorStyle';
+import { resolveRibbonSurface } from '@/lib/ribbonPatterns';
 import type { AccessoryDefinition } from '@/types/canvas';
 
 /**
@@ -114,6 +115,7 @@ export const RIBBON_CRAFT_ACCESSORIES: Record<
     maxCount: 8,
     hitRadius: 38,
     previewViewBox: '-56 -32 112 64',
+    supportsRibbonPattern: true,
     spawnSlots: [
       { x: 304, y: 468, rotation: 0 },
       { x: 76, y: 468, rotation: 0 },
@@ -124,16 +126,27 @@ export const RIBBON_CRAFT_ACCESSORIES: Record<
     ],
     renderDecor: (item) => {
       const t = buildMangaTokens(item.color, '#FFFFFF');
+      const s = resolveRibbonSurface(item.instanceId, item.color, item.pattern);
+      const goldTrim = s.hasGoldEdge
+        ? `
+          <path d="M -8 -4.5 L -42 -19.8 M -8 4.8 L -42 19.8 M 8 -4.5 L 42 -19.8 M 8 4.8 L 42 19.8" fill="none" stroke="${s.goldStroke}" stroke-width="2.2" stroke-linecap="round"/>
+          <path d="M -8 -4.5 L -42 -19.8 M -8 4.8 L -42 19.8 M 8 -4.5 L 42 -19.8 M 8 4.8 L 42 19.8" fill="none" stroke="${s.goldHighlight}" stroke-width="0.8" stroke-dasharray="3 2.5" stroke-linecap="round"/>
+        `
+        : s.isSheer
+          ? `<path d="M -6 -6 L -44 -22 C -49 -15 -50 15 -44 22 L -6 6 Z M 6 -6 L 44 -22 C 49 -15 50 15 44 22 L 6 6 Z" fill="none" stroke="${t.fill}" stroke-opacity="0.82" stroke-width="2.1" stroke-linejoin="round"/>`
+          : '';
       return `
-        <!-- 左右挺括梯形立體結耳（外寬內收，還原實體手作緞帶摺疊厚度） -->
-        <path d="M -6 -6 L -44 -22 C -49 -15 -50 15 -44 22 L -6 6 Z" fill="${t.fill}" stroke="${t.ink}" stroke-width="1.75" stroke-linejoin="round"/>
-        <path d="M 6 -6 L 44 -22 C 49 -15 50 15 44 22 L 6 6 Z" fill="${t.fill}" stroke="${t.ink}" stroke-width="1.75" stroke-linejoin="round"/>
+        ${s.defs}
+        <!-- 左右挺括梯形立體結耳（外寬內收，支援全 6 款緞帶花色） -->
+        <path d="M -6 -6 L -44 -22 C -49 -15 -50 15 -44 22 L -6 6 Z" fill="${s.fill}" fill-opacity="${s.fillOpacity}" stroke="${t.ink}" stroke-width="1.75" stroke-linejoin="round"/>
+        <path d="M 6 -6 L 44 -22 C 49 -15 50 15 44 22 L 6 6 Z" fill="${s.fill}" fill-opacity="${s.fillOpacity}" stroke="${t.ink}" stroke-width="1.75" stroke-linejoin="round"/>
+        ${goldTrim}
         <!-- 內緣立體摺疊厚度邊（呈現實體緞帶對摺後的管狀深度） -->
         <path d="M -42 -18 C -39 -10 -39 10 -42 18 M 42 -18 C 39 -10 39 10 42 18" fill="none" stroke="${t.detailInk}" stroke-opacity="${(t.detailInkOpacity * 0.52).toFixed(2)}" stroke-width="1.1" stroke-linecap="round"/>
         ${
-          !t.isUncoloredWhite
-            ? `<path d="M -9 4 L -43 19 C -45 14 -45 8 -43 4 L -10 1 Z" fill="${t.shade}" fill-opacity="${(t.shadeOpacity * 0.85).toFixed(2)}"/>
-               <path d="M 9 4 L 43 19 C 45 14 45 8 43 4 L 10 1 Z" fill="${t.shade}" fill-opacity="${(t.shadeOpacity * 0.85).toFixed(2)}"/>`
+          !t.isUncoloredWhite && !s.isSheer
+            ? `<path d="M -9 4 L -43 19 C -45 14 -45 8 -43 4 L -10 1 Z" fill="${t.shade}" fill-opacity="${(t.shadeOpacity * 0.72).toFixed(2)}"/>
+               <path d="M 9 4 L 43 19 C 45 14 45 8 43 4 L 10 1 Z" fill="${t.shade}" fill-opacity="${(t.shadeOpacity * 0.72).toFixed(2)}"/>`
             : ''
         }
         <!-- 放射收腰摺皺線（上／中／下三道俐落捏褶） -->
@@ -141,12 +154,12 @@ export const RIBBON_CRAFT_ACCESSORIES: Record<
         <path d="M 9 -3.5 L 33 -11 M 9 0 L 36 0 M 9 3.5 L 33 11" fill="none" stroke="${t.detailInk}" stroke-opacity="${(t.detailInkOpacity * 0.72).toFixed(2)}" stroke-width="1.1" stroke-linecap="round"/>
         <!-- 緞帶絲光亮面 -->
         ${
-          t.glintOpacity > 0
-            ? `<path d="M -16 -9.5 L -36 -15.5 M 16 -9.5 L 36 -15.5" fill="none" stroke="#FFFFFF" stroke-opacity="${(t.glintOpacity * 0.82).toFixed(2)}" stroke-width="2.4" stroke-linecap="round"/>`
+          t.glintOpacity > 0 || s.isSheer
+            ? `<path d="M -16 -9.5 L -36 -15.5 M 16 -9.5 L 36 -15.5" fill="none" stroke="#FFFFFF" stroke-opacity="${s.isSheer ? '0.72' : (t.glintOpacity * 0.8).toFixed(2)}" stroke-width="2.4" stroke-linecap="round"/>`
             : ''
         }
         <!-- 中央緊束緞帶結帶 -->
-        <rect x="-8.5" y="-9.5" width="17" height="19" rx="4.5" fill="${t.fill}" stroke="${t.ink}" stroke-width="1.7"/>
+        <rect x="-8.5" y="-9.5" width="17" height="19" rx="4.5" fill="${s.fill}" fill-opacity="${s.fillOpacity}" stroke="${t.ink}" stroke-width="1.7"/>
         <path d="M -5.5 -4.5 Q 0 -6 5.5 -4.5 M -5.5 4.5 Q 0 6 5.5 4.5" fill="none" stroke="${t.detailInk}" stroke-opacity="${(t.detailInkOpacity * 0.6).toFixed(2)}" stroke-width="0.95" stroke-linecap="round"/>
       `;
     },
@@ -169,6 +182,7 @@ export const RIBBON_CRAFT_ACCESSORIES: Record<
     maxCount: 6,
     hitRadius: 34,
     previewViewBox: '-30 -72 60 144',
+    supportsRibbonPattern: true,
     spawnSlots: [
       { x: 24, y: 252, rotation: 0 },
       { x: 356, y: 252, rotation: 0 },
@@ -179,6 +193,9 @@ export const RIBBON_CRAFT_ACCESSORIES: Record<
     ],
     renderDecor: (item) => {
       const t = buildMangaTokens(item.color, '#FFFFFF');
+      const s = resolveRibbonSurface(item.instanceId, item.color, item.pattern, {
+        patternScale: 0.7,
+      });
       // 4 組連續 X 交叉細帶（總高 124px、寬 30px，適合貼合卡套側邊緞帶，旋轉 90° 可貼上下邊）
       const halfW = 14.5;
       const step = 30;
@@ -193,17 +210,17 @@ export const RIBBON_CRAFT_ACCESSORIES: Record<
         const leftToRightOver = i % 2 === 0;
 
         const strapA = `
-          <polygon points="${(-halfW).toFixed(1)},${(y0 - 3).toFixed(1)} ${(-halfW + 3.2).toFixed(1)},${(y0 - 5).toFixed(1)} ${(halfW + 0.5).toFixed(1)},${(y1 - 1.5).toFixed(1)} ${(halfW - 2.8).toFixed(1)},${(y1 + 2.5).toFixed(1)}" fill="${t.fill}" stroke="${t.ink}" stroke-width="1.35" stroke-linejoin="round"/>
-          <line x1="${(-halfW + 2.5).toFixed(1)}" y1="${(y0 - 1.8).toFixed(1)}" x2="${(halfW - 2.5).toFixed(1)}" y2="${(y1 - 1.2).toFixed(1)}" stroke="${t.detailInk}" stroke-opacity="${(t.detailInkOpacity * 0.35).toFixed(2)}" stroke-width="0.75" stroke-dasharray="3 2.5"/>
+          <polygon points="${(-halfW).toFixed(1)},${(y0 - 3).toFixed(1)} ${(-halfW + 3.2).toFixed(1)},${(y0 - 5).toFixed(1)} ${(halfW + 0.5).toFixed(1)},${(y1 - 1.5).toFixed(1)} ${(halfW - 2.8).toFixed(1)},${(y1 + 2.5).toFixed(1)}" fill="${s.fill}" fill-opacity="${s.fillOpacity}" stroke="${t.ink}" stroke-width="1.35" stroke-linejoin="round"/>
+          <line x1="${(-halfW + 2.5).toFixed(1)}" y1="${(y0 - 1.8).toFixed(1)}" x2="${(halfW - 2.5).toFixed(1)}" y2="${(y1 - 1.2).toFixed(1)}" stroke="${s.hasGoldEdge ? s.goldStroke : t.detailInk}" stroke-opacity="${s.hasGoldEdge ? '0.95' : (t.detailInkOpacity * 0.35).toFixed(2)}" stroke-width="${s.hasGoldEdge ? '1.35' : '0.75'}" stroke-dasharray="${s.hasGoldEdge ? 'none' : '3 2.5'}"/>
         `;
         const strapB = `
-          <polygon points="${halfW.toFixed(1)},${(y0 - 3).toFixed(1)} ${(halfW - 3.2).toFixed(1)},${(y0 - 5).toFixed(1)} ${(-halfW - 0.5).toFixed(1)},${(y1 - 1.5).toFixed(1)} ${(-halfW + 2.8).toFixed(1)},${(y1 + 2.5).toFixed(1)}" fill="${t.fill}" stroke="${t.ink}" stroke-width="1.35" stroke-linejoin="round"/>
-          <line x1="${(halfW - 2.5).toFixed(1)}" y1="${(y0 - 1.8).toFixed(1)}" x2="${(-halfW + 2.5).toFixed(1)}" y2="${(y1 - 1.2).toFixed(1)}" stroke="${t.detailInk}" stroke-opacity="${(t.detailInkOpacity * 0.35).toFixed(2)}" stroke-width="0.75" stroke-dasharray="3 2.5"/>
+          <polygon points="${halfW.toFixed(1)},${(y0 - 3).toFixed(1)} ${(halfW - 3.2).toFixed(1)},${(y0 - 5).toFixed(1)} ${(-halfW - 0.5).toFixed(1)},${(y1 - 1.5).toFixed(1)} ${(-halfW + 2.8).toFixed(1)},${(y1 + 2.5).toFixed(1)}" fill="${s.fill}" fill-opacity="${s.fillOpacity}" stroke="${t.ink}" stroke-width="1.35" stroke-linejoin="round"/>
+          <line x1="${(halfW - 2.5).toFixed(1)}" y1="${(y0 - 1.8).toFixed(1)}" x2="${(-halfW + 2.5).toFixed(1)}" y2="${(y1 - 1.2).toFixed(1)}" stroke="${s.hasGoldEdge ? s.goldStroke : t.detailInk}" stroke-opacity="${s.hasGoldEdge ? '0.95' : (t.detailInkOpacity * 0.35).toFixed(2)}" stroke-width="${s.hasGoldEdge ? '1.35' : '0.75'}" stroke-dasharray="${s.hasGoldEdge ? 'none' : '3 2.5'}"/>
         `;
 
         // 交叉壓痕陰影（讓上層細帶跨過下層細帶時立體感極強）
         const midY = (y0 + y1) * 0.5 - 1.5;
-        const crossShade = `<circle cx="0" cy="${midY.toFixed(1)}" r="4.2" fill="${MANGA_SHADOW_FILL}" fill-opacity="0.14"/>`;
+        const crossShade = `<circle cx="0" cy="${midY.toFixed(1)}" r="4.2" fill="${MANGA_SHADOW_FILL}" fill-opacity="${(0.14 * s.shadowFactor).toFixed(2)}"/>`;
 
         if (leftToRightOver) {
           underStraps.push(strapB, crossShade);
@@ -215,17 +232,17 @@ export const RIBBON_CRAFT_ACCESSORIES: Record<
 
         // 左右邊緣細帶回折小轉角扣點
         sideFolds.push(
-          `<circle cx="${(-halfW + 0.5).toFixed(1)}" cy="${(y0 - 1).toFixed(1)}" r="2" fill="${t.fill}" stroke="${t.ink}" stroke-width="1.05"/>`,
-          `<circle cx="${(halfW - 0.5).toFixed(1)}" cy="${(y0 - 1).toFixed(1)}" r="2" fill="${t.fill}" stroke="${t.ink}" stroke-width="1.05"/>`
+          `<circle cx="${(-halfW + 0.5).toFixed(1)}" cy="${(y0 - 1).toFixed(1)}" r="2" fill="${s.fill}" fill-opacity="${s.fillOpacity}" stroke="${t.ink}" stroke-width="1.05"/>`,
+          `<circle cx="${(halfW - 0.5).toFixed(1)}" cy="${(y0 - 1).toFixed(1)}" r="2" fill="${s.fill}" fill-opacity="${s.fillOpacity}" stroke="${t.ink}" stroke-width="1.05"/>`
         );
       }
 
       sideFolds.push(
-        `<circle cx="${(-halfW + 0.5).toFixed(1)}" cy="${(startY + 4 * step - 1).toFixed(1)}" r="2" fill="${t.fill}" stroke="${t.ink}" stroke-width="1.05"/>`,
-        `<circle cx="${(halfW - 0.5).toFixed(1)}" cy="${(startY + 4 * step - 1).toFixed(1)}" r="2" fill="${t.fill}" stroke="${t.ink}" stroke-width="1.05"/>`
+        `<circle cx="${(-halfW + 0.5).toFixed(1)}" cy="${(startY + 4 * step - 1).toFixed(1)}" r="2" fill="${s.fill}" fill-opacity="${s.fillOpacity}" stroke="${t.ink}" stroke-width="1.05"/>`,
+        `<circle cx="${(halfW - 0.5).toFixed(1)}" cy="${(startY + 4 * step - 1).toFixed(1)}" r="2" fill="${s.fill}" fill-opacity="${s.fillOpacity}" stroke="${t.ink}" stroke-width="1.05"/>`
       );
 
-      return `${underStraps.join('')}${overStraps.join('')}${sideFolds.join('')}`;
+      return `${s.defs}${underStraps.join('')}${overStraps.join('')}${sideFolds.join('')}`;
     },
     renderShadow: () => {
       const segs: string[] = [];
@@ -353,6 +370,7 @@ export const RIBBON_CRAFT_ACCESSORIES: Record<
     maxCount: 10,
     hitRadius: 28,
     previewViewBox: '-34 -34 68 68',
+    supportsRibbonPattern: true,
     spawnSlots: [
       { x: 318, y: 126, rotation: 0 },
       { x: 64, y: 382, rotation: 0 },
@@ -363,22 +381,30 @@ export const RIBBON_CRAFT_ACCESSORIES: Record<
     ],
     renderDecor: (item) => {
       const t = buildMangaTokens(item.color, '#FFFFFF');
-      // 實體緞帶手摺玫瑰（巻きバラ）：帶明確反折稜角的五角旋繞緞帶瓣（無綠葉，純織帶摺疊感）
+      const s = resolveRibbonSurface(item.instanceId, item.color, item.pattern, {
+        patternScale: 0.78,
+      });
+      // 實體緞帶手摺玫瑰（巻きバラ）：支援全 6 款緞帶花色
       const outerPetals = Array.from({ length: 5 }, (_, i) => {
         const deg = i * 72;
         return `
           <g transform="rotate(${deg})">
-            <path d="M -11 -13 L 2 -24 C 12 -22 21 -14 22 -4 L 11 4 L -6 -3 Z" fill="${t.fill}" stroke="${t.ink}" stroke-width="1.6" stroke-linejoin="round"/>
+            <path d="M -11 -13 L 2 -24 C 12 -22 21 -14 22 -4 L 11 4 L -6 -3 Z" fill="${s.fill}" fill-opacity="${s.fillOpacity}" stroke="${t.ink}" stroke-width="1.6" stroke-linejoin="round"/>
             ${
-              !t.isUncoloredWhite
-                ? `<path d="M -7 -10 L 3 -19 C 9 -18 14 -13 16 -7 L 9 -3 Z" fill="${t.shade}" fill-opacity="${(t.shadeOpacity * 0.52).toFixed(2)}"/>`
+              !t.isUncoloredWhite && !s.isSheer
+                ? `<path d="M -7 -10 L 3 -19 C 9 -18 14 -13 16 -7 L 9 -3 Z" fill="${t.shade}" fill-opacity="${(t.shadeOpacity * 0.48).toFixed(2)}"/>`
+                : ''
+            }
+            ${
+              s.hasGoldEdge
+                ? `<path d="M 1.5 -22.2 C 11 -20.5 19.2 -13.2 20.2 -4.5" fill="none" stroke="${s.goldStroke}" stroke-width="2" stroke-linecap="round"/>`
                 : ''
             }
             <!-- 緞帶反折稜角線 -->
             <path d="M -4 -17 L 12 -14" fill="none" stroke="${t.detailInk}" stroke-opacity="${(t.detailInkOpacity * 0.65).toFixed(2)}" stroke-width="1" stroke-linecap="round"/>
             ${
-              t.glintOpacity > 0
-                ? `<path d="M 1 -21 C 7 -20 13 -16 16 -10" fill="none" stroke="#FFFFFF" stroke-opacity="${(t.glintOpacity * 0.72).toFixed(2)}" stroke-width="1.8" stroke-linecap="round"/>`
+              t.glintOpacity > 0 || s.isSheer
+                ? `<path d="M 1 -21 C 7 -20 13 -16 16 -10" fill="none" stroke="#FFFFFF" stroke-opacity="${s.isSheer ? '0.72' : (t.glintOpacity * 0.72).toFixed(2)}" stroke-width="1.8" stroke-linecap="round"/>`
                 : ''
             }
           </g>
@@ -389,17 +415,18 @@ export const RIBBON_CRAFT_ACCESSORIES: Record<
         const deg = i * 90 + 22;
         return `
           <g transform="rotate(${deg})">
-            <path d="M -7 -8 L 1 -15 C 8 -14 14 -8 14 -1 L 6 4 L -5 -1 Z" fill="${t.fill}" stroke="${t.ink}" stroke-width="1.45" stroke-linejoin="round"/>
-            <path d="M -2 -10 L 8 -8" fill="none" stroke="${t.detailInk}" stroke-opacity="${(t.detailInkOpacity * 0.6).toFixed(2)}" stroke-width="0.9" stroke-linecap="round"/>
+            <path d="M -7 -8 L 1 -15 C 8 -14 14 -8 14 -1 L 6 4 L -5 -1 Z" fill="${s.fill}" fill-opacity="${s.fillOpacity}" stroke="${t.ink}" stroke-width="1.45" stroke-linejoin="round"/>
+            <path d="M -2 -10 L 8 -8" fill="none" stroke="${s.hasGoldEdge ? s.goldStroke : t.detailInk}" stroke-opacity="${s.hasGoldEdge ? '0.9' : (t.detailInkOpacity * 0.6).toFixed(2)}" stroke-width="${s.hasGoldEdge ? '1.3' : '0.9'}" stroke-linecap="round"/>
           </g>
         `;
       }).join('');
 
       return `
+        ${s.defs}
         ${outerPetals}
         ${midPetals}
         <!-- 緊捲緞帶花心三角旋摺 -->
-        <circle cx="0" cy="0" r="7.5" fill="${t.fill}" stroke="${t.ink}" stroke-width="1.45"/>
+        <circle cx="0" cy="0" r="7.5" fill="${s.fill}" fill-opacity="${s.fillOpacity}" stroke="${t.ink}" stroke-width="1.45"/>
         <path d="M -4.2 -1.5 C -4.5 -5 1 -6.2 4 -3.2 C 6.2 -0.5 4.2 4.5 0 4.5 C -3.5 4.5 -5 1.2 -2.2 -1.2 C 0 -2.8 2.4 -1 1.6 1.2" fill="none" stroke="${t.detailInk}" stroke-opacity="${(t.detailInkOpacity * 0.88).toFixed(2)}" stroke-width="1.3" stroke-linecap="round"/>
       `;
     },

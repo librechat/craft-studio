@@ -1,11 +1,23 @@
 import { ACCESSORY_REGISTRY } from '@/data/accessories';
 import { classifyMaterialColor } from '@/lib/colorEngine';
+import {
+  normalizeRibbonBorderConfig,
+  normalizeRibbonPattern,
+  RIBBON_PATTERN_META,
+} from '@/lib/ribbonPatterns';
 import type { ResolvedMaterialItem } from '@/types/affiliate';
 import type {
   AccessoryTypeId,
   CardDesignState,
   CustomOverlayState,
+  RibbonPatternId,
 } from '@/types/canvas';
+
+function formatRibbonPatternSuffix(pattern?: RibbonPatternId): string {
+  const norm = normalizeRibbonPattern(pattern);
+  if (norm === 'solid') return '';
+  return `${RIBBON_PATTERN_META[norm].name}・`;
+}
 
 /** 收集一組色碼對應之去重手作材料中文色名 */
 function summarizeColorNames(hexList: string[]): {
@@ -51,28 +63,59 @@ export function resolveMaterialSummary(
     },
   ];
 
-  // 1. 解析固定底層邊框材料（依實際畫板配色與奶油膠單／雙色狀態）
+  // 1. 解析固定底層邊框材料（支援絲帶三層組合邊框＋6 款花色與奶油膠單／雙色狀態）
   if (design.templateId === 'ribbon_ita') {
+    const cfg = normalizeRibbonBorderConfig(design.ribbonBorderConfig);
+    const laceSkirt = design.borderSegments.find((s) => s.id === 'ribbon_lace_skirt');
     const outer = design.borderSegments.find((s) => s.id === 'ribbon_outer');
+    const mid = design.borderSegments.find((s) => s.id === 'ribbon_mid');
     const inner = design.borderSegments.find((s) => s.id === 'ribbon_inner');
 
+    if (cfg.outerLace && laceSkirt) {
+      const info = classifyMaterialColor(laceSkirt.color);
+      items.push({
+        id: 'mat-border-ribbon-lace-skirt',
+        category: 'ribbon_lace',
+        itemName: `底層寬版大蕾絲裙邊（${info.name}）`,
+        quantityHint: '約 65cm（寬 2.5～3cm 花邊蕾絲）',
+        suggestedHex: laceSkirt.color,
+        suggestedColorName: info.name,
+      });
+    }
     if (outer) {
       const info = classifyMaterialColor(outer.color);
+      const patPrefix = formatRibbonPatternSuffix(outer.pattern);
       items.push({
         id: 'mat-border-ribbon-outer',
         category: 'ribbon_lace',
-        itemName: `寬版打褶緞帶裙邊（${info.name}）`,
+        itemName: `${cfg.ribbonLayers === 2 ? '外層' : '寬版'}打褶緞帶裙邊（${patPrefix}${info.name}）`,
         quantityHint: '約 60cm（四周褶皺裙邊）',
         suggestedHex: outer.color,
         suggestedColorName: info.name,
       });
     }
-    if (inner) {
+    if (cfg.ribbonLayers === 2 && mid) {
+      const info = classifyMaterialColor(mid.color);
+      const patPrefix = formatRibbonPatternSuffix(mid.pattern);
+      items.push({
+        id: 'mat-border-ribbon-mid',
+        category: 'ribbon_lace',
+        itemName: `內層疊加緞帶裙邊（${patPrefix}${info.name}）`,
+        quantityHint: '約 55cm（雙層疊褶裙邊）',
+        suggestedHex: mid.color,
+        suggestedColorName: info.name,
+      });
+    }
+    if (cfg.innerTrim !== 'none' && inner) {
       const info = classifyMaterialColor(inner.color);
+      const isLaceTrim = cfg.innerTrim === 'lace';
+      const patPrefix = isLaceTrim ? '' : formatRibbonPatternSuffix(inner.pattern);
       items.push({
         id: 'mat-border-ribbon-inner',
         category: 'ribbon_lace',
-        itemName: `內側細緞帶滾邊條（${info.name}）`,
+        itemName: isLaceTrim
+          ? `內側細蕾絲滾邊條（${info.name}）`
+          : `內側細緞帶滾邊條（${patPrefix}${info.name}）`,
         quantityHint: '約 45cm（內框滾邊收口）',
         suggestedHex: inner.color,
         suggestedColorName: info.name,

@@ -4,6 +4,7 @@ import {
   addAccessoryInstance,
   addCustomAccessoryInstance,
   createTemplateDesign,
+  updateRibbonBorderConfig,
 } from '@/data/templates';
 import { DEFAULT_OVERLAY_TRANSFORM } from '@/lib/b8Geometry';
 import type {
@@ -322,5 +323,81 @@ describe('recipeShare (M7 URL recipe codec & localStorage auto-save)', () => {
         ...batch,
       ]);
     }
+  });
+
+  it('M8.7 round-trips 3-layer ribbon border config and border/accessory ribbon patterns while keeping legacy URLs compatible', () => {
+    let design = createTemplateDesign('ribbon_ita', ['#E87996', '#2E4374', '#E6BE5A']);
+    design = updateRibbonBorderConfig(design, {
+      outerLace: true,
+      ribbonLayers: 2,
+      innerTrim: 'lace',
+    });
+    design = {
+      ...design,
+      borderSegments: design.borderSegments.map((seg) => {
+        if (seg.id === 'ribbon_lace_skirt') return { ...seg, color: '#FAF1E4' };
+        if (seg.id === 'ribbon_outer') return { ...seg, color: '#1E3A8A', pattern: 'plaid' };
+        if (seg.id === 'ribbon_mid') return { ...seg, color: '#F9A8D4', pattern: 'sheer_organdy' };
+        if (seg.id === 'ribbon_inner') return { ...seg, color: '#FFFFFF' };
+        return seg;
+      }),
+      decorItems: design.decorItems.map((item) => {
+        if (item.typeId === 'bow') {
+          return {
+            ...item,
+            color: '#1E3A8A',
+            accentColor: '#F9A8D4',
+            pattern: 'gold_edge',
+            accentPattern: 'gingham',
+          };
+        }
+        if (item.typeId === 'bow_tie') {
+          return { ...item, color: '#E87996', pattern: 'stripe' };
+        }
+        return item;
+      }),
+    };
+
+    const encoded = encodeRecipeToParam({
+      design,
+      supportSeedHex: '#1E3A8A',
+      supportSeedSource: 'custom',
+      activePaletteStyleId: 'dark_academy',
+    });
+    expect(encoded).toMatch(/^v1_[A-Za-z0-9_-]+$/);
+
+    const decoded = decodeRecipeFromParam(encoded);
+    expect(decoded.ok).toBe(true);
+    if (!decoded.ok) return;
+
+    expect(decoded.recipe.design.ribbonBorderConfig).toEqual({
+      outerLace: true,
+      ribbonLayers: 2,
+      innerTrim: 'lace',
+    });
+    expect(decoded.recipe.design.borderSegments.map((s) => s.id)).toEqual([
+      'ribbon_lace_skirt',
+      'ribbon_outer',
+      'ribbon_mid',
+      'ribbon_inner',
+    ]);
+    expect(
+      decoded.recipe.design.borderSegments.find((s) => s.id === 'ribbon_outer')
+    ).toMatchObject({ color: '#1E3A8A', pattern: 'plaid' });
+    expect(
+      decoded.recipe.design.borderSegments.find((s) => s.id === 'ribbon_mid')
+    ).toMatchObject({ color: '#F9A8D4', pattern: 'sheer_organdy' });
+
+    const decodedBow = decoded.recipe.design.decorItems.find(
+      (i) => i.typeId === 'bow'
+    );
+    expect(decodedBow).toMatchObject({
+      pattern: 'gold_edge',
+      accentPattern: 'gingham',
+    });
+    const decodedBowTie = decoded.recipe.design.decorItems.find(
+      (i) => i.typeId === 'bow_tie'
+    );
+    expect(decodedBowTie).toMatchObject({ pattern: 'stripe' });
   });
 });

@@ -1,10 +1,16 @@
 import { ACCESSORY_REGISTRY, sanitizeHex } from '@/data/accessories';
 import { B8_GEOMETRY } from '@/lib/b8Geometry';
+import {
+  DEFAULT_RIBBON_BORDER_CONFIG,
+  normalizeRibbonBorderConfig,
+} from '@/lib/ribbonPatterns';
 import type {
   AccessoryTypeId,
+  BorderSegmentState,
   CardDesignState,
   CustomAccessoryAsset,
   DecorItemInstance,
+  RibbonBorderConfig,
   TemplateDefinition,
   TemplateStyleId,
 } from '@/types/canvas';
@@ -16,7 +22,8 @@ export const TEMPLATE_DEFINITIONS: Record<TemplateStyleId, TemplateDefinition> =
     name: '絲帶痛卡套風',
     shortName: '絲帶痛卡套',
     badge: '風格 A',
-    description: '外側立體打褶粗緞帶裙邊＋內側細緞帶滾邊＋雙層有尾大蝴蝶結、無尾領結、寶石花盤扣與 X 形交叉細帶。',
+    description:
+      '三層可組合緞帶／蕾絲裙邊（大蕾絲底層、單／雙層緞帶裙邊、細緞帶或細蕾絲內框）與 6 款花色紋理。',
     featuredAccessories: [
       'bow',
       'bow_tie',
@@ -34,12 +41,13 @@ export const TEMPLATE_DEFINITIONS: Record<TemplateStyleId, TemplateDefinition> =
     description: '四周荷葉邊浪花嘴奶油擠花（支援單色／雙色交錯）＋黃金三角立體重心配件。',
     featuredAccessories: ['cream_crown', 'cream_heart', 'cream_star'],
     supportsDualBorderToggle: true,
+    hidden: true,
   },
   korean_guka: {
     id: 'korean_guka',
     name: '韓系貼紙咕卡風',
     shortName: '韓系貼紙咕卡',
-    badge: '風格 C',
+    badge: '風格 B',
     description: '金屬鑲框切面爪鑽邊條＋對角線精緻蝴蝶／少女漫星芒與短字標構圖。',
     featuredAccessories: ['sticker_butterfly', 'sticker_sparkle', 'sticker_letter_tag'],
   },
@@ -50,6 +58,11 @@ export const TEMPLATE_LIST: TemplateDefinition[] = [
   TEMPLATE_DEFINITIONS.cream_glue,
   TEMPLATE_DEFINITIONS.korean_guka,
 ];
+
+/** 前端選單實際呈現之風格清單（暫時隱藏待精修之奶油膠，專注打磨絲帶與韓系貼紙） */
+export const VISIBLE_TEMPLATE_LIST: TemplateDefinition[] = TEMPLATE_LIST.filter(
+  (tpl) => !tpl.hidden
+);
 
 export interface PaletteSeedColors {
   primary: string;
@@ -71,6 +84,95 @@ export function buildSeedColors(hexList: string[]): PaletteSeedColors {
   return { primary: p, secondary: s, accent: a };
 }
 
+/** 依絲帶三層設定同步產出分區列表（保留既有分區顏色與花色，僅於新增分區時套入協調預設色） */
+export function buildRibbonBorderSegments(
+  config: RibbonBorderConfig,
+  existingSegments: BorderSegmentState[] = [],
+  defaults?: {
+    primary?: string;
+    secondary?: string;
+    accent?: string;
+  }
+): BorderSegmentState[] {
+  const cfg = normalizeRibbonBorderConfig(config);
+  const byId = new Map(existingSegments.map((seg) => [seg.id, seg]));
+  const primary = sanitizeHex(defaults?.primary ?? DEFAULT_SEED.primary, DEFAULT_SEED.primary);
+  const secondary = sanitizeHex(
+    defaults?.secondary ?? DEFAULT_SEED.secondary,
+    DEFAULT_SEED.secondary
+  );
+
+  const segments: BorderSegmentState[] = [];
+
+  if (cfg.outerLace) {
+    const prev = byId.get('ribbon_lace_skirt');
+    segments.push({
+      id: 'ribbon_lace_skirt',
+      label: '底層大蕾絲裙邊',
+      color: prev?.color ?? '#FFFDF7',
+    });
+  }
+
+  const prevOuter = byId.get('ribbon_outer');
+  segments.push({
+    id: 'ribbon_outer',
+    label: cfg.ribbonLayers === 2 ? '外層緞帶裙邊' : '外側粗緞帶裙邊',
+    color: prevOuter?.color ?? primary,
+    opacity: prevOuter?.opacity ?? 0.96,
+    ...(prevOuter?.pattern ? { pattern: prevOuter.pattern } : {}),
+  });
+
+  if (cfg.ribbonLayers === 2) {
+    const prevMid = byId.get('ribbon_mid');
+    const fallbackMid =
+      (prevOuter?.color ?? primary).toUpperCase() === secondary.toUpperCase()
+        ? '#FFFFFF'
+        : secondary;
+    segments.push({
+      id: 'ribbon_mid',
+      label: '內層緞帶裙邊',
+      color: prevMid?.color ?? fallbackMid,
+      opacity: prevMid?.opacity ?? 0.96,
+      ...(prevMid?.pattern ? { pattern: prevMid.pattern } : {}),
+    });
+  }
+
+  if (cfg.innerTrim !== 'none') {
+    const prevInner = byId.get('ribbon_inner');
+    segments.push({
+      id: 'ribbon_inner',
+      label: cfg.innerTrim === 'lace' ? '內側細蕾絲滾邊' : '內側細緞帶滾邊',
+      color: prevInner?.color ?? '#FFFFFF',
+      ...(cfg.innerTrim === 'satin' && prevInner?.pattern
+        ? { pattern: prevInner.pattern }
+        : {}),
+    });
+  }
+
+  return segments;
+}
+
+/** 更新絲帶痛卡套三層邊框結構，保留既有分區配色與花色 */
+export function updateRibbonBorderConfig(
+  design: CardDesignState,
+  patch: Partial<RibbonBorderConfig>,
+  palette?: ColorPalette
+): CardDesignState {
+  if (design.templateId !== 'ribbon_ita') return design;
+  const current = normalizeRibbonBorderConfig(design.ribbonBorderConfig);
+  const nextConfig = normalizeRibbonBorderConfig({ ...current, ...patch });
+
+  return {
+    ...design,
+    ribbonBorderConfig: nextConfig,
+    borderSegments: buildRibbonBorderSegments(nextConfig, design.borderSegments, {
+      primary: palette?.swatches.primary.hex,
+      secondary: palette?.swatches.secondary.hex,
+      accent: palette?.swatches.accent.hex,
+    }),
+  };
+}
+
 /** 依套版 ID 與 3 主色建立初始卡套設計（所有裝飾均避開中央 65% 臉部安全區） */
 export function createTemplateDesign(
   templateId: TemplateStyleId,
@@ -79,12 +181,15 @@ export function createTemplateDesign(
   const { primary, secondary, accent } = buildSeedColors(hexList);
 
   if (templateId === 'ribbon_ita') {
+    const defaultCfg: RibbonBorderConfig = { ...DEFAULT_RIBBON_BORDER_CONFIG };
     return {
       templateId,
-      borderSegments: [
-        { id: 'ribbon_outer', label: '外側粗緞帶裙邊', color: primary, opacity: 0.96 },
-        { id: 'ribbon_inner', label: '內側細緞帶滾邊', color: '#FFFFFF' },
-      ],
+      ribbonBorderConfig: defaultCfg,
+      borderSegments: buildRibbonBorderSegments(defaultCfg, [], {
+        primary,
+        secondary,
+        accent,
+      }),
       decorItems: [
         {
           instanceId: 'bow-1',
@@ -266,8 +371,12 @@ export function recolorDesignPreservingLayout(
 
   const nextBorderSegments = design.borderSegments.map((seg, idx) => {
     switch (seg.id) {
+      case 'ribbon_lace_skirt':
+        return { ...seg, color: '#FFFDF7' };
       case 'ribbon_outer':
         return { ...seg, color: primary };
+      case 'ribbon_mid':
+        return { ...seg, color: secondary };
       case 'ribbon_inner':
         return { ...seg, color: '#FFF8FA' };
       case 'cream_odd':
@@ -375,10 +484,22 @@ export function recolorDesignWithPalette(
 
   const nextBorderSegments = design.borderSegments.map((seg, idx) => {
     switch (seg.id) {
+      case 'ribbon_lace_skirt':
+        return { ...seg, color: isDark ? '#F5F2F7' : '#FFFDF7' };
       case 'ribbon_outer':
         return { ...seg, color: primary };
-      case 'ribbon_inner':
+      case 'ribbon_mid':
         return { ...seg, color: secondary };
+      case 'ribbon_inner':
+        return {
+          ...seg,
+          color:
+            design.ribbonBorderConfig?.ribbonLayers === 2
+              ? isDark
+                ? '#FFFFFF'
+                : accent
+              : secondary,
+        };
       case 'cream_odd':
         return { ...seg, color: primary };
       case 'cream_even':

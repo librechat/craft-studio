@@ -4,18 +4,26 @@ import {
   isBuiltinOverlayPresetId,
 } from '@/data/overlayPresets';
 import {
+  buildRibbonBorderSegments,
   clampDecorPosition,
   clampDecorScale,
   createTemplateDesign,
   pushRecentCustomColor,
 } from '@/data/templates';
 import { clampOverlayOpacity, clampTintStrength } from '@/lib/imageTint';
+import {
+  DEFAULT_RIBBON_BORDER_CONFIG,
+  normalizeRibbonBorderConfig,
+  normalizeRibbonPattern,
+} from '@/lib/ribbonPatterns';
 import type {
   AccessoryTypeId,
   BuiltinOverlayPresetId,
   CardDesignState,
   CustomOverlayState,
   DecorItemInstance,
+  RibbonBorderConfig,
+  RibbonPatternId,
   TemplateStyleId,
 } from '@/types/canvas';
 import type { PaletteStyleId } from '@/types/color';
@@ -162,6 +170,70 @@ const CODE_TO_OVERLAY_PRESET: Record<string, BuiltinOverlayPresetId> = {
   hs: 'holo_sparkle',
 };
 
+const PATTERN_TO_CODE: Record<Exclude<RibbonPatternId, 'solid'>, string> = {
+  gold_edge: 'g',
+  plaid: 'p',
+  gingham: 'k',
+  stripe: 't',
+  sheer_organdy: 'o',
+};
+
+const CODE_TO_PATTERN: Record<string, RibbonPatternId> = {
+  g: 'gold_edge',
+  p: 'plaid',
+  k: 'gingham',
+  t: 'stripe',
+  o: 'sheer_organdy',
+};
+
+function encodeHexWithPattern(
+  hex: string,
+  pattern?: RibbonPatternId,
+  fallback = 'E87996'
+): string {
+  const cleanHex = stripHashHex(hex, fallback);
+  const norm = normalizeRibbonPattern(pattern);
+  if (norm === 'solid') return cleanHex;
+  return `${cleanHex}~${PATTERN_TO_CODE[norm]}`;
+}
+
+function parseHexWithPattern(raw: string | undefined): {
+  hex: string | null;
+  pattern: RibbonPatternId | undefined;
+} {
+  if (!raw) return { hex: null, pattern: undefined };
+  const [hexPart, patCode] = raw.split('~');
+  const hex = parseHex6(hexPart);
+  const pattern = patCode ? CODE_TO_PATTERN[patCode] : undefined;
+  return { hex, pattern };
+}
+
+function isDefaultRibbonBorderConfig(cfg: RibbonBorderConfig): boolean {
+  return (
+    cfg.outerLace === DEFAULT_RIBBON_BORDER_CONFIG.outerLace &&
+    cfg.ribbonLayers === DEFAULT_RIBBON_BORDER_CONFIG.ribbonLayers &&
+    cfg.innerTrim === DEFAULT_RIBBON_BORDER_CONFIG.innerTrim
+  );
+}
+
+function encodeRibbonBorderConfig(cfg: RibbonBorderConfig): string {
+  const lace = cfg.outerLace ? '1' : '0';
+  const layers = cfg.ribbonLayers === 2 ? '2' : '1';
+  const trim = cfg.innerTrim === 'none' ? 'n' : cfg.innerTrim === 'lace' ? 'l' : 's';
+  return `${lace}${layers}${trim}`;
+}
+
+function decodeRibbonBorderConfig(raw: string | undefined): RibbonBorderConfig {
+  if (!raw || raw.length < 3) {
+    return { ...DEFAULT_RIBBON_BORDER_CONFIG };
+  }
+  const outerLace = raw[0] === '1';
+  const ribbonLayers: 1 | 2 = raw[1] === '2' ? 2 : 1;
+  const innerTrim =
+    raw[2] === 'n' ? 'none' : raw[2] === 'l' ? 'lace' : 'satin';
+  return { outerLace, ribbonLayers, innerTrim };
+}
+
 function stripHashHex(hex: string, fallback = 'E87996'): string {
   const clean = hex.trim().replace(/^#/, '').toUpperCase();
   return /^[0-9A-F]{6}$/.test(clean) ? clean : fallback;
@@ -233,7 +305,7 @@ export function encodeRecipeToParam(payload: SharedRecipePayload): string {
   const seedSrc = payload.supportSeedSource === 'custom' ? 'c' : 'e';
 
   const borderPart = payload.design.borderSegments
-    .map((seg) => stripHashHex(seg.color, 'E87996'))
+    .map((seg) => encodeHexWithPattern(seg.color, seg.pattern, 'E87996'))
     .join(',');
 
   const itemsPart = payload.design.decorItems
@@ -246,23 +318,45 @@ export function encodeRecipeToParam(payload: SharedRecipePayload): string {
       const pos = clampDecorPosition(item.x, item.y);
       const scalePct = Math.round(clampDecorScale(item.scale) * 100);
       const rot = normalizeRotation(item.rotation);
-      const color = stripHashHex(item.color, 'E87996');
-      const accent = item.accentColor ? parseHex6(item.accentColor) : null;
-      return accent
-        ? `${code},${pos.x},${pos.y},${scalePct},${rot},${color},${accent.slice(1)}`
-        : `${code},${pos.x},${pos.y},${scalePct},${rot},${color}`;
+      const color = encodeHexWithPattern(item.color, item.pattern, 'E87996');
+      const accentHex = item.accentColor ? parseHex6(item.accentColor) : null;
+      const accentPat = normalizeRibbonPattern(item.accentPattern);
+      if (accentHex || accentPat !== 'solid') {
+        const accentToken = encodeHexWithPattern(
+          accentHex ?? '#FFFFFF',
+          accentPat,
+          'FFFFFF'
+        );
+        return `${code},${pos.x},${pos.y},${scalePct},${rot},${color},${accentToken}`;
+      }
+      return `${code},${pos.x},${pos.y},${scalePct},${rot},${color}`;
     })
     .join(';');
 
   const baseCompact = `1|${tplCode}|${palCode}|${seedHex}|${seedSrc}|${borderPart}|${itemsPart}`;
   const overlay = payload.builtinOverlay;
-  if (overlay && isBuiltinOverlayPresetId(overlay.presetId)) {
-    const oCode = OVERLAY_PRESET_TO_CODE[overlay.presetId];
-    const oOp = Math.round(clampOverlayOpacity(overlay.opacity) * 100);
-    const oTint = overlay.tintColor ? parseHex6(overlay.tintColor)?.slice(1) ?? '' : '';
-    const oStr = Math.round(clampTintStrength(overlay.tintStrength) * 100);
+  const overlayToken =
+    overlay && isBuiltinOverlayPresetId(overlay.presetId)
+      ? `${OVERLAY_PRESET_TO_CODE[overlay.presetId]},${Math.round(clampOverlayOpacity(overlay.opacity) * 100)},${overlay.tintColor ? parseHex6(overlay.tintColor)?.slice(1) ?? '' : ''},${Math.round(clampTintStrength(overlay.tintStrength) * 100)}`
+      : '';
+
+  const ribbonCfg =
+    payload.design.templateId === 'ribbon_ita'
+      ? normalizeRibbonBorderConfig(payload.design.ribbonBorderConfig)
+      : null;
+  const ribbonCfgToken =
+    ribbonCfg && !isDefaultRibbonBorderConfig(ribbonCfg)
+      ? encodeRibbonBorderConfig(ribbonCfg)
+      : '';
+
+  if (ribbonCfgToken) {
     return `${RECIPE_FORMAT_PREFIX}${encodeAsciiBase64Url(
-      `${baseCompact}|${oCode},${oOp},${oTint},${oStr}`
+      `${baseCompact}|${overlayToken}|${ribbonCfgToken}`
+    )}`;
+  }
+  if (overlayToken) {
+    return `${RECIPE_FORMAT_PREFIX}${encodeAsciiBase64Url(
+      `${baseCompact}|${overlayToken}`
     )}`;
   }
 
@@ -287,11 +381,21 @@ export function decodeRecipeFromParam(rawParam: string): DecodeRecipeResult {
   }
 
   const parts = decoded.split('|');
-  if ((parts.length !== 7 && parts.length !== 8) || parts[0] !== '1') {
+  if ((parts.length < 7 || parts.length > 9) || parts[0] !== '1') {
     return { ok: false, error: '配方資料欄位不完整' };
   }
 
-  const [, tplCode, palCode, seedRaw, seedSrcRaw, borderRaw, itemsRaw, overlayRaw] = parts;
+  const [
+    ,
+    tplCode,
+    palCode,
+    seedRaw,
+    seedSrcRaw,
+    borderRaw,
+    itemsRaw,
+    overlayRaw,
+    ribbonCfgRaw,
+  ] = parts;
   const templateId = CODE_TO_TEMPLATE[tplCode];
   const activePaletteStyleId = CODE_TO_PALETTE[palCode];
   const supportSeedHex = parseHex6(seedRaw);
@@ -303,12 +407,24 @@ export function decodeRecipeFromParam(rawParam: string): DecodeRecipeResult {
   const supportSeedSource: 'extracted' | 'custom' =
     seedSrcRaw === 'c' ? 'custom' : 'extracted';
 
-  // 以範本預設邊框為骨架，安全套回各區段顏色
+  // 以範本預設邊框（或三層絲帶結構）為骨架，安全套回各區段顏色與緞帶花色
   const baseDesign = createTemplateDesign(templateId);
-  const borderHexList = borderRaw ? borderRaw.split(',') : [];
-  const borderSegments = baseDesign.borderSegments.map((seg, idx) => {
-    const parsed = parseHex6(borderHexList[idx]);
-    return parsed ? { ...seg, color: parsed } : seg;
+  const decodedRibbonConfig =
+    templateId === 'ribbon_ita'
+      ? decodeRibbonBorderConfig(ribbonCfgRaw)
+      : undefined;
+  const skeletonSegments =
+    templateId === 'ribbon_ita' && decodedRibbonConfig
+      ? buildRibbonBorderSegments(decodedRibbonConfig)
+      : baseDesign.borderSegments;
+  const borderTokens = borderRaw ? borderRaw.split(',') : [];
+  const borderSegments = skeletonSegments.map((seg, idx) => {
+    const { hex, pattern } = parseHexWithPattern(borderTokens[idx]);
+    return {
+      ...seg,
+      ...(hex ? { color: hex } : {}),
+      ...(pattern && pattern !== 'solid' ? { pattern } : {}),
+    };
   });
 
   // 還原內建向量配件並嚴格夾緊座標、縮放、角度與各類型上限
@@ -333,13 +449,13 @@ export function decodeRecipeFromParam(rawParam: string): DecodeRecipeResult {
       const yNum = Number(fields[2]);
       const scalePct = Number(fields[3]);
       const rotNum = Number(fields[4]);
-      const color = parseHex6(fields[5]);
+      const primaryParsed = parseHexWithPattern(fields[5]);
       if (
         !Number.isFinite(xNum) ||
         !Number.isFinite(yNum) ||
         !Number.isFinite(scalePct) ||
         !Number.isFinite(rotNum) ||
-        !color
+        !primaryParsed.hex
       ) {
         continue;
       }
@@ -349,7 +465,8 @@ export function decodeRecipeFromParam(rawParam: string): DecodeRecipeResult {
       const pos = clampDecorPosition(xNum, yNum);
       const scale = clampDecorScale(scalePct / 100);
       const rotation = normalizeRotation(rotNum);
-      const accentColor = parseHex6(fields[6]) ?? undefined;
+      const accentParsed = parseHexWithPattern(fields[6]);
+      const accentColor = accentParsed.hex ?? undefined;
 
       decorItems.push({
         instanceId: `${typeId}-${seq}`,
@@ -359,8 +476,14 @@ export function decodeRecipeFromParam(rawParam: string): DecodeRecipeResult {
         y: pos.y,
         scale,
         rotation,
-        color,
+        color: primaryParsed.hex,
         ...(accentColor ? { accentColor } : {}),
+        ...(primaryParsed.pattern && primaryParsed.pattern !== 'solid'
+          ? { pattern: primaryParsed.pattern }
+          : {}),
+        ...(accentParsed.pattern && accentParsed.pattern !== 'solid'
+          ? { accentPattern: accentParsed.pattern }
+          : {}),
       });
     }
   }
@@ -391,6 +514,7 @@ export function decodeRecipeFromParam(rawParam: string): DecodeRecipeResult {
         templateId,
         borderSegments,
         decorItems,
+        ...(decodedRibbonConfig ? { ribbonBorderConfig: decodedRibbonConfig } : {}),
       },
       supportSeedHex,
       supportSeedSource,

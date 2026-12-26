@@ -4,7 +4,15 @@ import {
   MANGA_SHADOW_FILL,
   sanitizeHex,
 } from '@/lib/mangaVectorStyle';
-import type { BorderSegmentState, TemplateStyleId } from '@/types/canvas';
+import {
+  normalizeRibbonBorderConfig,
+  resolveRibbonSurface,
+} from '@/lib/ribbonPatterns';
+import type {
+  BorderSegmentState,
+  RibbonBorderConfig,
+  TemplateStyleId,
+} from '@/types/canvas';
 
 export interface RenderedBorderSegment {
   id: string;
@@ -96,38 +104,128 @@ function sampleOrientedPerimeter(
 }
 
 /**
- * 風格 A｜絲帶痛卡套風（對照實拍參考圖升級版 — 日系向量插畫／漫畫線稿）：
- * - 外層（ribbon_outer）：寬版立體打褶緞帶裙邊（ボックスプリーツ／フリル裙邊，自然外擴超出硬卡套外緣，含四角扇形展開褶皺與摺谷陰影）
- * - 內層（ribbon_inner）：俐落內側細緞帶滾邊（平整包覆裙邊接縫，含四角 45° 斜接摺痕與細緻緞帶車縫邊線）
+ * 絲帶邊框子層 A：底層寬版大蕾絲裙邊（選配，自然外擴超出 B8 卡套與中層緞帶外緣）
  */
-function renderRibbonItaBorders(segments: BorderSegmentState[]): RenderedBorderSegment[] {
-  const outerSeg = segments.find((s) => s.id === 'ribbon_outer') ?? {
-    id: 'ribbon_outer',
-    label: '外側粗緞帶裙邊',
-    color: '#E87996',
-  };
-  const innerSeg = segments.find((s) => s.id === 'ribbon_inner') ?? {
-    id: 'ribbon_inner',
-    label: '內側細緞帶滾邊',
-    color: '#FFFFFF',
+function buildOuterLaceSkirtLayer(seg: BorderSegmentState): RenderedBorderSegment {
+  const laceColor = sanitizeHex(seg.color, '#FFFFFF');
+  const lt = buildMangaTokens(laceColor);
+  const baseX = 16;
+  const baseY = 16;
+  const topScallops = 14;
+  const sideScallops = 19;
+
+  const decorParts: string[] = [];
+  const shadowParts: string[] = [];
+
+  const pushPetal = (
+    cx: number,
+    cy: number,
+    angle: number,
+    halfW: number,
+    outReach: number
+  ) => {
+    const petalPath = `M ${(-halfW).toFixed(1)} 4 C ${(-halfW * 1.05).toFixed(1)} ${(-outReach * 0.58).toFixed(1)} ${(-halfW * 0.58).toFixed(1)} ${(-outReach).toFixed(1)} 0 ${(-outReach).toFixed(1)} C ${(halfW * 0.58).toFixed(1)} ${(-outReach).toFixed(1)} ${(halfW * 1.05).toFixed(1)} ${(-outReach * 0.58).toFixed(1)} ${halfW.toFixed(1)} 4 Z`;
+
+    shadowParts.push(
+      `<g transform="translate(${(cx + 2).toFixed(1)} ${(cy + 3).toFixed(1)}) rotate(${angle})">
+        <path d="${petalPath}" fill="${MANGA_SHADOW_FILL}" fill-opacity="0.13"/>
+      </g>`
+    );
+
+    decorParts.push(
+      `<g transform="translate(${cx.toFixed(1)} ${cy.toFixed(1)}) rotate(${angle})">
+        <path d="${petalPath}" fill="${lt.fill}" fill-opacity="0.95" stroke="${lt.ink}" stroke-width="1.35" stroke-linejoin="round"/>
+        <!-- 透空雕花蕾絲孔洞（淚滴主孔＋兩側細圓孔） -->
+        <ellipse cx="0" cy="${(-outReach * 0.62).toFixed(1)}" rx="${(halfW * 0.28).toFixed(1)}" ry="${(outReach * 0.14).toFixed(1)}" fill="#FFFFFF" fill-opacity="0.88" stroke="${lt.detailInk}" stroke-opacity="${(lt.detailInkOpacity * 0.65).toFixed(2)}" stroke-width="0.85"/>
+        <circle cx="${(-halfW * 0.42).toFixed(1)}" cy="${(-outReach * 0.4).toFixed(1)}" r="1.5" fill="#FFFFFF" fill-opacity="0.86" stroke="${lt.detailInk}" stroke-opacity="${(lt.detailInkOpacity * 0.52).toFixed(2)}" stroke-width="0.7"/>
+        <circle cx="${(halfW * 0.42).toFixed(1)}" cy="${(-outReach * 0.4).toFixed(1)}" r="1.5" fill="#FFFFFF" fill-opacity="0.86" stroke="${lt.detailInk}" stroke-opacity="${(lt.detailInkOpacity * 0.52).toFixed(2)}" stroke-width="0.7"/>
+        <!-- 花瓣頂端珠點花邊（ピコット） -->
+        <circle cx="0" cy="${(-outReach - 2.3).toFixed(1)}" r="1.75" fill="${lt.fill}" stroke="${lt.ink}" stroke-width="0.95"/>
+        <circle cx="${(-halfW * 0.44).toFixed(1)}" cy="${(-outReach + 1.2).toFixed(1)}" r="1.25" fill="${lt.fill}" stroke="${lt.ink}" stroke-width="0.85"/>
+        <circle cx="${(halfW * 0.44).toFixed(1)}" cy="${(-outReach + 1.2).toFixed(1)}" r="1.25" fill="${lt.fill}" stroke="${lt.ink}" stroke-width="0.85"/>
+      </g>`
+    );
   };
 
-  const outerColor = sanitizeHex(outerSeg.color, '#FFFFFF');
-  const ot = buildMangaTokens(outerColor);
-  const innerColor = sanitizeHex(innerSeg.color, '#FFFFFF');
-  const it = buildMangaTokens(innerColor);
+  // 四角扇形展開大蕾絲瓣（每角 3 瓣）
+  const corners = [
+    { x: baseX + 5, y: baseY + 5, baseAngle: -45 },
+    { x: W - baseX - 5, y: baseY + 5, baseAngle: 45 },
+    { x: W - baseX - 5, y: H - baseY - 5, baseAngle: 135 },
+    { x: baseX + 5, y: H - baseY - 5, baseAngle: 225 },
+  ];
+  for (const c of corners) {
+    for (const delta of [-28, 0, 28]) {
+      pushPetal(c.x, c.y, c.baseAngle + delta, 12.5, 42);
+    }
+  }
 
-  // =========================================================================
-  // 1. 外側粗緞帶裙邊：立體盒褶／荷葉摺裙（內緣固定於 22px，外緣蓬鬆外擴至 -13px 超出卡套邊緣）
-  // =========================================================================
-  const skirtBaseX = 22;
-  const skirtBaseY = 22;
-  const topPleatCount = 11;
-  const sidePleatCount = 15;
+  // 上／下邊蕾絲花瓣
+  const topLeft = baseX + 18;
+  const topRight = W - baseX - 18;
+  for (let i = 0; i < topScallops; i++) {
+    const x = topLeft + ((topRight - topLeft) * (i + 0.5)) / topScallops;
+    pushPetal(x, baseY, 0, 13.5, 41);
+    pushPetal(x, H - baseY, 180, 13.5, 41);
+  }
+
+  // 左／右邊蕾絲花瓣
+  const sideTop = baseY + 18;
+  const sideBottom = H - baseY - 18;
+  for (let i = 0; i < sideScallops; i++) {
+    const y = sideTop + ((sideBottom - sideTop) * (i + 0.5)) / sideScallops;
+    pushPetal(baseX, y, -90, 13.5, 41);
+    pushPetal(W - baseX, y, 90, 13.5, 41);
+  }
+
+  // 底層寬環帶（避免花瓣根部露空並確保容易點擊選取）
+  const backingPath = `M -16 14 Q -16 -16 14 -16 L ${W - 14} -16 Q ${W + 16} -16 ${W + 16} 14 L ${W + 16} ${H - 14} Q ${W + 16} ${H + 16} ${W - 14} ${H + 16} L 14 ${H + 16} Q -16 ${H + 16} -16 ${H - 14} Z M 22 22 L 22 ${H - 22} L ${W - 22} ${H - 22} L ${W - 22} 22 Z`;
+
+  return {
+    id: seg.id,
+    label: seg.label,
+    color: laceColor,
+    decorMarkup: `
+      <path d="${backingPath}" fill="${lt.fill}" fill-opacity="0.72" fill-rule="evenodd" stroke="none"/>
+      ${decorParts.join('')}
+    `,
+    shadowMarkup: shadowParts.join(''),
+    highlightMarkup: `
+      <rect x="-28" y="-28" width="${W + 56}" height="${H + 56}" rx="28" fill="none" stroke="#F43F5E" stroke-width="3" stroke-dasharray="8 5"/>
+      <rect x="-12" y="-12" width="${W + 24}" height="${H + 24}" rx="22" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-dasharray="6 5"/>
+    `,
+  };
+}
+
+/**
+ * 絲帶邊框子層 B：中層立體盒褶緞帶裙邊（支援單層外圈／雙層內外疊加與全 6 款緞帶花色）
+ */
+function buildPleatedRibbonSkirtLayer(
+  seg: BorderSegmentState,
+  opts: {
+    baseInset: number;
+    topPleatCount: number;
+    sidePleatCount: number;
+    halfInner: number;
+    halfOuterRaised: number;
+    halfOuterRecessed: number;
+    outReachRaised: number;
+    outReachRecessed: number;
+    cornerOutReach: number;
+    backBandOutset: number;
+    highlightOutset: number;
+    showInnerHem: boolean;
+  }
+): RenderedBorderSegment {
+  const color = sanitizeHex(seg.color, '#FFFFFF');
+  const ot = buildMangaTokens(color);
+  const surface = resolveRibbonSurface(`border-${seg.id}`, color, seg.pattern);
+
+  const skirtBaseX = opts.baseInset;
+  const skirtBaseY = opts.baseInset;
   const outerPleatsDecor: string[] = [];
   const outerPleatsShadow: string[] = [];
 
-  // 輔助函式：繪製單片立體打褶緞帶裙片（局部座標：沿邊緣切線 X，-Y 朝外擴、+Y 朝卡套內緣）
   const buildBoxPleatFlap = (
     cx: number,
     cy: number,
@@ -137,38 +235,45 @@ function renderRibbonItaBorders(segments: BorderSegmentState[]): RenderedBorderS
     outReach: number,
     isRaised: boolean
   ) => {
-    const fillHex = isRaised || ot.isUncoloredWhite ? ot.fill : ot.shade;
-    const fillOpacity = isRaised || ot.isUncoloredWhite ? '0.97' : '0.88';
-    const d = `M ${(-halfInner).toFixed(1)} 2 L ${(-halfOuter).toFixed(1)} ${(-outReach).toFixed(1)} Q 0 ${(-outReach - 2.6).toFixed(1)} ${halfOuter.toFixed(1)} ${(-outReach).toFixed(1)} L ${halfInner.toFixed(1)} 2 Z`;
+    const fillVal = isRaised || ot.isUncoloredWhite ? surface.fill : surface.recessedFill;
+    const fillOp = isRaised || ot.isUncoloredWhite ? surface.fillOpacity : surface.recessedOpacity;
+    const d = `M ${(-halfInner).toFixed(1)} 2 L ${(-halfOuter).toFixed(1)} ${(-outReach).toFixed(1)} Q 0 ${(-outReach - 2.4).toFixed(1)} ${halfOuter.toFixed(1)} ${(-outReach).toFixed(1)} L ${halfInner.toFixed(1)} 2 Z`;
 
     outerPleatsShadow.push(
       `<g transform="translate(${(cx + 2).toFixed(1)} ${(cy + 3).toFixed(1)}) rotate(${angle})">
-        <path d="${d}" fill="${MANGA_SHADOW_FILL}" fill-opacity="${isRaised ? '0.18' : '0.13'}"/>
+        <path d="${d}" fill="${MANGA_SHADOW_FILL}" fill-opacity="${((isRaised ? 0.18 : 0.13) * surface.shadowFactor).toFixed(2)}"/>
       </g>`
     );
 
+    const goldEdgeMarkup = surface.hasGoldEdge
+      ? `<path d="M ${(-halfOuter + 1.6).toFixed(1)} ${(-outReach + 2.8).toFixed(1)} Q 0 ${(-outReach + 0.3).toFixed(1)} ${(halfOuter - 1.6).toFixed(1)} ${(-outReach + 2.8).toFixed(1)}" fill="none" stroke="${surface.goldStroke}" stroke-width="2.6" stroke-linecap="round"/>
+         <path d="M ${(-halfOuter + 2).toFixed(1)} ${(-outReach + 2.8).toFixed(1)} Q 0 ${(-outReach + 0.3).toFixed(1)} ${(halfOuter - 2).toFixed(1)} ${(-outReach + 2.8).toFixed(1)}" fill="none" stroke="${surface.goldHighlight}" stroke-width="0.95" stroke-dasharray="3 2.5" stroke-linecap="round"/>`
+      : `<path d="M ${(-halfOuter + 1.5).toFixed(1)} ${(-outReach + 2.6).toFixed(1)} Q 0 ${(-outReach + 0.4).toFixed(1)} ${(halfOuter - 1.5).toFixed(1)} ${(-outReach + 2.6).toFixed(1)}" fill="none" stroke="${surface.isSheer ? ot.fill : ot.detailInk}" stroke-opacity="${surface.isSheer ? '0.86' : (ot.detailInkOpacity * 0.45).toFixed(2)}" stroke-width="${surface.isSheer ? '1.65' : '0.85'}" stroke-linecap="round"/>`;
+
+    const sheerEdgeHighlight = surface.isSheer
+      ? `<path d="M ${(-halfOuter + 2).toFixed(1)} ${(-outReach + 1.2).toFixed(1)} Q 0 ${(-outReach - 1).toFixed(1)} ${(halfOuter - 2).toFixed(1)} ${(-outReach + 1.2).toFixed(1)}" fill="none" stroke="#FFFFFF" stroke-opacity="0.72" stroke-width="1.05" stroke-linecap="round"/>`
+      : '';
+
     outerPleatsDecor.push(
       `<g transform="translate(${cx.toFixed(1)} ${cy.toFixed(1)}) rotate(${angle})">
-        <path d="${d}" fill="${fillHex}" fill-opacity="${fillOpacity}" stroke="${ot.ink}" stroke-width="1.5" stroke-linejoin="round"/>
-        <!-- 褶谷內凹陰影與摺痕漫畫線 -->
+        <path d="${d}" fill="${fillVal}" fill-opacity="${fillOp}" stroke="${ot.ink}" stroke-width="1.45" stroke-linejoin="round"/>
         ${
-          !ot.isUncoloredWhite && isRaised
-            ? `<path d="M ${(-halfOuter + 2).toFixed(1)} ${(-outReach + 2).toFixed(1)} L ${(-halfInner + 1.5).toFixed(1)} 1 L ${(-halfInner + 5).toFixed(1)} 1 L ${(-halfOuter + 5.5).toFixed(1)} ${(-outReach + 1.5).toFixed(1)} Z" fill="${ot.shade}" fill-opacity="${(ot.shadeOpacity * 0.72).toFixed(2)}"/>`
+          !ot.isUncoloredWhite && isRaised && !surface.isSheer
+            ? `<path d="M ${(-halfOuter + 2).toFixed(1)} ${(-outReach + 2).toFixed(1)} L ${(-halfInner + 1.5).toFixed(1)} 1 L ${(-halfInner + 5).toFixed(1)} 1 L ${(-halfOuter + 5.5).toFixed(1)} ${(-outReach + 1.5).toFixed(1)} Z" fill="${ot.shade}" fill-opacity="${(ot.shadeOpacity * 0.56).toFixed(2)}"/>`
             : ''
         }
-        <path d="M ${(-halfInner * 0.45).toFixed(1)} 0.5 L ${(-halfOuter * 0.52).toFixed(1)} ${(-outReach + 3.2).toFixed(1)} M ${(halfInner * 0.45).toFixed(1)} 0.5 L ${(halfOuter * 0.52).toFixed(1)} ${(-outReach + 3.2).toFixed(1)}" fill="none" stroke="${ot.detailInk}" stroke-opacity="${(ot.detailInkOpacity * 0.62).toFixed(2)}" stroke-width="0.95" stroke-linecap="round"/>
+        <path d="M ${(-halfInner * 0.45).toFixed(1)} 0.5 L ${(-halfOuter * 0.52).toFixed(1)} ${(-outReach + 3.2).toFixed(1)} M ${(halfInner * 0.45).toFixed(1)} 0.5 L ${(halfOuter * 0.52).toFixed(1)} ${(-outReach + 3.2).toFixed(1)}" fill="none" stroke="${ot.detailInk}" stroke-opacity="${(ot.detailInkOpacity * (surface.isSheer ? 0.38 : 0.6)).toFixed(2)}" stroke-width="0.95" stroke-linecap="round"/>
         ${
-          isRaised && ot.glintOpacity > 0
-            ? `<path d="M ${(-halfOuter * 0.55).toFixed(1)} ${(-outReach * 0.58).toFixed(1)} Q 0 ${(-outReach * 0.68).toFixed(1)} ${(halfOuter * 0.55).toFixed(1)} ${(-outReach * 0.58).toFixed(1)}" fill="none" stroke="#FFFFFF" stroke-opacity="${(ot.glintOpacity * 0.78).toFixed(2)}" stroke-width="2.1" stroke-linecap="round"/>`
+          isRaised && (ot.glintOpacity > 0 || surface.isSheer)
+            ? `<path d="M ${(-halfOuter * 0.55).toFixed(1)} ${(-outReach * 0.58).toFixed(1)} Q 0 ${(-outReach * 0.68).toFixed(1)} ${(halfOuter * 0.55).toFixed(1)} ${(-outReach * 0.58).toFixed(1)}" fill="none" stroke="#FFFFFF" stroke-opacity="${surface.isSheer ? '0.68' : (ot.glintOpacity * 0.72).toFixed(2)}" stroke-width="${surface.isSheer ? '2.4' : '2.0'}" stroke-linecap="round"/>`
             : ''
         }
-        <!-- 裙邊外緣細緻緞帶滾線 -->
-        <path d="M ${(-halfOuter + 1.5).toFixed(1)} ${(-outReach + 2.6).toFixed(1)} Q 0 ${(-outReach + 0.4).toFixed(1)} ${(halfOuter - 1.5).toFixed(1)} ${(-outReach + 2.6).toFixed(1)}" fill="none" stroke="${ot.detailInk}" stroke-opacity="${(ot.detailInkOpacity * 0.45).toFixed(2)}" stroke-width="0.85" stroke-linecap="round"/>
+        ${goldEdgeMarkup}
+        ${sheerEdgeHighlight}
       </g>`
     );
   };
 
-  // 先繪底層凹褶片（奇數片），再繪上層凸褶片（偶數片）營造真實重疊盒褶立體裙邊
   const allPleats: Array<{
     cx: number;
     cy: number;
@@ -179,7 +284,6 @@ function renderRibbonItaBorders(segments: BorderSegmentState[]): RenderedBorderS
     isRaised: boolean;
   }> = [];
 
-  // 四角扇形展開褶（每角 3 片扇形褶自然包覆圓角）
   const corners = [
     { x: skirtBaseX + 6, y: skirtBaseY + 6, baseAngle: -45 },
     { x: W - skirtBaseX - 6, y: skirtBaseY + 6, baseAngle: 45 },
@@ -192,71 +296,68 @@ function renderRibbonItaBorders(segments: BorderSegmentState[]): RenderedBorderS
         cx: c.x,
         cy: c.y,
         angle: c.baseAngle + delta,
-        halfInner: 9.5,
-        halfOuter: 15.5,
-        outReach: 34,
+        halfInner: opts.halfInner * 0.72,
+        halfOuter: opts.halfOuterRecessed,
+        outReach: opts.cornerOutReach,
         isRaised: idx === 1,
       });
     }
   }
 
-  // 頂邊與底邊盒褶裙片
   const topLeft = skirtBaseX + 20;
   const topRight = W - skirtBaseX - 20;
-  for (let i = 0; i < topPleatCount; i++) {
-    const x = topLeft + ((topRight - topLeft) * (i + 0.5)) / topPleatCount;
+  for (let i = 0; i < opts.topPleatCount; i++) {
+    const x = topLeft + ((topRight - topLeft) * (i + 0.5)) / opts.topPleatCount;
     const isRaised = i % 2 === 0;
     allPleats.push(
       {
         cx: x,
         cy: skirtBaseY,
         angle: 0,
-        halfInner: 13.5,
-        halfOuter: isRaised ? 17.5 : 15.5,
-        outReach: isRaised ? 34 : 31.5,
+        halfInner: opts.halfInner,
+        halfOuter: isRaised ? opts.halfOuterRaised : opts.halfOuterRecessed,
+        outReach: isRaised ? opts.outReachRaised : opts.outReachRecessed,
         isRaised,
       },
       {
         cx: x,
         cy: H - skirtBaseY,
         angle: 180,
-        halfInner: 13.5,
-        halfOuter: isRaised ? 17.5 : 15.5,
-        outReach: isRaised ? 34 : 31.5,
+        halfInner: opts.halfInner,
+        halfOuter: isRaised ? opts.halfOuterRaised : opts.halfOuterRecessed,
+        outReach: isRaised ? opts.outReachRaised : opts.outReachRecessed,
         isRaised,
       }
     );
   }
 
-  // 左邊與右邊盒褶裙片
   const sideTop = skirtBaseY + 20;
   const sideBottom = H - skirtBaseY - 20;
-  for (let i = 0; i < sidePleatCount; i++) {
-    const y = sideTop + ((sideBottom - sideTop) * (i + 0.5)) / sidePleatCount;
+  for (let i = 0; i < opts.sidePleatCount; i++) {
+    const y = sideTop + ((sideBottom - sideTop) * (i + 0.5)) / opts.sidePleatCount;
     const isRaised = i % 2 === 0;
     allPleats.push(
       {
         cx: skirtBaseX,
         cy: y,
         angle: -90,
-        halfInner: 13.5,
-        halfOuter: isRaised ? 17.5 : 15.5,
-        outReach: isRaised ? 34 : 31.5,
+        halfInner: opts.halfInner,
+        halfOuter: isRaised ? opts.halfOuterRaised : opts.halfOuterRecessed,
+        outReach: isRaised ? opts.outReachRaised : opts.outReachRecessed,
         isRaised,
       },
       {
         cx: W - skirtBaseX,
         cy: y,
         angle: 90,
-        halfInner: 13.5,
-        halfOuter: isRaised ? 17.5 : 15.5,
-        outReach: isRaised ? 34 : 31.5,
+        halfInner: opts.halfInner,
+        halfOuter: isRaised ? opts.halfOuterRaised : opts.halfOuterRecessed,
+        outReach: isRaised ? opts.outReachRaised : opts.outReachRecessed,
         isRaised,
       }
     );
   }
 
-  // 先畫底層凹褶再畫上層凸褶
   for (const p of allPleats.filter((item) => !item.isRaised)) {
     buildBoxPleatFlap(p.cx, p.cy, p.angle, p.halfInner, p.halfOuter, p.outReach, false);
   }
@@ -264,51 +365,86 @@ function renderRibbonItaBorders(segments: BorderSegmentState[]): RenderedBorderS
     buildBoxPleatFlap(p.cx, p.cy, p.angle, p.halfInner, p.halfOuter, p.outReach, true);
   }
 
-  // 外側裙邊打底環帶（確保褶片縫隙絕不漏白，並提供完整點擊熱區）
-  const skirtBackBand = `M -4 14 Q -4 -4 14 -4 L ${W - 14} -4 Q ${W + 4} -4 ${W + 4} 14 L ${W + 4} ${H - 14} Q ${W + 4} ${H + 4} ${W - 14} ${H + 4} L 14 ${H + 4} Q -4 ${H + 4} -4 ${H - 14} Z M 22 22 L 22 ${H - 22} L ${W - 22} ${H - 22} L ${W - 22} 22 Z`;
+  // 外側裙邊打底環帶（微透雪紡降不透明度以維持透膚感；其餘確保褶片縫隙不漏白）
+  const o = opts.backBandOutset;
+  const r = Math.max(8, 18 - Math.max(0, o));
+  const skirtBackBand = `M ${o} ${o + r} Q ${o} ${o} ${o + r} ${o} L ${W - o - r} ${o} Q ${W - o} ${o} ${W - o} ${o + r} L ${W - o} ${H - o - r} Q ${W - o} ${H - o} ${W - o - r} ${H - o} L ${o + r} ${H - o} Q ${o} ${H - o} ${o} ${H - o - r} Z M ${skirtBaseX} ${skirtBaseY} L ${skirtBaseX} ${H - skirtBaseY} L ${W - skirtBaseX} ${H - skirtBaseY} L ${W - skirtBaseX} ${skirtBaseY} Z`;
 
-  const outerDecor = `
-    <path d="${skirtBackBand}" fill="${ot.isUncoloredWhite ? '#FFFFFF' : ot.shade}" fill-opacity="0.82" fill-rule="evenodd" stroke="${ot.ink}" stroke-width="1.2"/>
-    ${outerPleatsDecor.join('')}
-  `;
+  // 若使用者關閉最內圈滾邊（innerTrim === 'none'），於緞帶裙邊內緣繪製俐落收口縫線
+  const innerHemLine = opts.showInnerHem
+    ? `<rect x="${skirtBaseX}" y="${skirtBaseY}" width="${W - skirtBaseX * 2}" height="${H - skirtBaseY * 2}" rx="6" fill="none" stroke="${ot.ink}" stroke-width="1.5"/>`
+    : '';
 
-  const outerShadow = `
-    ${outerPleatsShadow.join('')}
-    <rect x="24" y="24" width="${W - 48}" height="${H - 48}" rx="8" fill="none" stroke="${MANGA_SHADOW_FILL}" stroke-opacity="0.16" stroke-width="4.5"/>
-  `;
+  const ho = opts.highlightOutset;
 
-  const outerHighlight = `
-    <rect x="-12" y="-12" width="${W + 24}" height="${H + 24}" rx="22" fill="none" stroke="#F43F5E" stroke-width="3" stroke-dasharray="8 5"/>
-    <rect x="22" y="22" width="${W - 44}" height="${H - 44}" rx="7" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-dasharray="8 5"/>
-  `;
+  return {
+    id: seg.id,
+    label: seg.label,
+    color,
+    decorMarkup: `
+      ${surface.defs}
+      <path d="${skirtBackBand}" fill="${surface.isSheer ? surface.fill : ot.isUncoloredWhite ? '#FFFFFF' : ot.shade}" fill-opacity="${surface.isSheer ? '0.45' : '0.82'}" fill-rule="evenodd" stroke="${ot.ink}" stroke-width="1.15"/>
+      ${outerPleatsDecor.join('')}
+      ${innerHemLine}
+    `,
+    shadowMarkup: `
+      ${outerPleatsShadow.join('')}
+      <rect x="${skirtBaseX + 2}" y="${skirtBaseY + 2}" width="${W - (skirtBaseX + 2) * 2}" height="${H - (skirtBaseY + 2) * 2}" rx="8" fill="none" stroke="${MANGA_SHADOW_FILL}" stroke-opacity="${(0.16 * surface.shadowFactor).toFixed(2)}" stroke-width="4.5"/>
+    `,
+    highlightMarkup: `
+      <rect x="${ho}" y="${ho}" width="${W - ho * 2}" height="${H - ho * 2}" rx="20" fill="none" stroke="#F43F5E" stroke-width="3" stroke-dasharray="8 5"/>
+      <rect x="${skirtBaseX}" y="${skirtBaseY}" width="${W - skirtBaseX * 2}" height="${H - skirtBaseY * 2}" rx="7" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-dasharray="8 5"/>
+    `,
+  };
+}
 
-  // =========================================================================
-  // 2. 內側細緞帶滾邊：緊貼卡窗四周之平整細鍛帶包邊（寬 11.5px，完全覆蓋裙邊內接縫，嚴格位於安全區外）
-  // =========================================================================
+/**
+ * 絲帶邊框子層 C1：最內圈細緞帶滾邊（支援全 6 款緞帶花色與四角 45° 斜接摺痕）
+ */
+function buildInnerSatinTrimLayer(seg: BorderSegmentState): RenderedBorderSegment {
+  const innerColor = sanitizeHex(seg.color, '#FFFFFF');
+  const it = buildMangaTokens(innerColor);
+  const surface = resolveRibbonSurface(`border-${seg.id}`, innerColor, seg.pattern, {
+    patternScale: 0.78,
+  });
+
   const trimOut = 18;
   const trimIn = 29.5;
   const innerTrimFrame = `M ${trimOut} ${trimOut + 8} Q ${trimOut} ${trimOut} ${trimOut + 8} ${trimOut} L ${W - trimOut - 8} ${trimOut} Q ${W - trimOut} ${trimOut} ${W - trimOut} ${trimOut + 8} L ${W - trimOut} ${H - trimOut - 8} Q ${W - trimOut} ${H - trimOut} ${W - trimOut - 8} ${H - trimOut} L ${trimOut + 8} ${H - trimOut} Q ${trimOut} ${H - trimOut} ${trimOut} ${H - trimOut - 8} Z M ${trimIn} ${trimIn + 4} L ${trimIn} ${H - trimIn - 4} Q ${trimIn} ${H - trimIn} ${trimIn + 4} ${H - trimIn} L ${W - trimIn - 4} ${H - trimIn} Q ${W - trimIn} ${H - trimIn} ${W - trimIn} ${H - trimIn - 4} L ${W - trimIn} ${trimIn + 4} Q ${W - trimIn} ${trimIn} ${W - trimIn - 4} ${trimIn} L ${trimIn + 4} ${trimIn} Q ${trimIn} ${trimIn} ${trimIn} ${trimIn + 4} Z`;
 
-  // 四角 45° 斜接緞帶摺縫線＋雙側細緻織帶車縫邊線
+  const edgeRailsMarkup = surface.hasGoldEdge
+    ? `
+      <rect x="${trimOut + 2.2}" y="${trimOut + 2.2}" width="${W - (trimOut + 2.2) * 2}" height="${H - (trimOut + 2.2) * 2}" rx="6.5" fill="none" stroke="${surface.goldStroke}" stroke-width="2.1"/>
+      <rect x="${trimOut + 2.2}" y="${trimOut + 2.2}" width="${W - (trimOut + 2.2) * 2}" height="${H - (trimOut + 2.2) * 2}" rx="6.5" fill="none" stroke="${surface.goldHighlight}" stroke-width="0.8" stroke-dasharray="3.5 2.5"/>
+      <rect x="${trimIn - 2.2}" y="${trimIn - 2.2}" width="${W - (trimIn - 2.2) * 2}" height="${H - (trimIn - 2.2) * 2}" rx="4.5" fill="none" stroke="${surface.goldStroke}" stroke-width="2.1"/>
+      <rect x="${trimIn - 2.2}" y="${trimIn - 2.2}" width="${W - (trimIn - 2.2) * 2}" height="${H - (trimIn - 2.2) * 2}" rx="4.5" fill="none" stroke="${surface.goldHighlight}" stroke-width="0.8" stroke-dasharray="3.5 2.5"/>
+    `
+    : surface.isSheer
+      ? `
+        <rect x="${trimOut + 1.8}" y="${trimOut + 1.8}" width="${W - (trimOut + 1.8) * 2}" height="${H - (trimOut + 1.8) * 2}" rx="6.8" fill="none" stroke="${it.fill}" stroke-opacity="0.85" stroke-width="1.5"/>
+        <rect x="${trimIn - 1.8}" y="${trimIn - 1.8}" width="${W - (trimIn - 1.8) * 2}" height="${H - (trimIn - 1.8) * 2}" rx="4.5" fill="none" stroke="${it.fill}" stroke-opacity="0.85" stroke-width="1.5"/>
+      `
+      : `
+        <rect x="${trimOut + 2.6}" y="${trimOut + 2.6}" width="${W - (trimOut + 2.6) * 2}" height="${H - (trimOut + 2.6) * 2}" rx="6.5" fill="none" stroke="${it.detailInk}" stroke-opacity="${(it.detailInkOpacity * 0.45).toFixed(2)}" stroke-width="0.85" stroke-dasharray="4 2.5"/>
+        <rect x="${trimIn - 2.6}" y="${trimIn - 2.6}" width="${W - (trimIn - 2.6) * 2}" height="${H - (trimIn - 2.6) * 2}" rx="4.5" fill="none" stroke="${it.detailInk}" stroke-opacity="${(it.detailInkOpacity * 0.45).toFixed(2)}" stroke-width="0.85" stroke-dasharray="4 2.5"/>
+      `;
+
   const innerDecor = `
+    ${surface.defs}
     <rect x="${(trimOut + trimIn) * 0.5}" y="${(trimOut + trimIn) * 0.5}" width="${W - (trimOut + trimIn)}" height="${H - (trimOut + trimIn)}" rx="7" fill="none" stroke="transparent" stroke-width="18"/>
-    <path d="${innerTrimFrame}" fill="${it.fill}" fill-opacity="0.98" fill-rule="evenodd" stroke="${it.ink}" stroke-width="1.55" stroke-linejoin="round"/>
-    <!-- 細緞帶外／內兩條細緻織紋邊線 -->
-    <rect x="${trimOut + 2.6}" y="${trimOut + 2.6}" width="${W - (trimOut + 2.6) * 2}" height="${H - (trimOut + 2.6) * 2}" rx="6.5" fill="none" stroke="${it.detailInk}" stroke-opacity="${(it.detailInkOpacity * 0.45).toFixed(2)}" stroke-width="0.85" stroke-dasharray="4 2.5"/>
-    <rect x="${trimIn - 2.6}" y="${trimIn - 2.6}" width="${W - (trimIn - 2.6) * 2}" height="${H - (trimIn - 2.6) * 2}" rx="4.5" fill="none" stroke="${it.detailInk}" stroke-opacity="${(it.detailInkOpacity * 0.45).toFixed(2)}" stroke-width="0.85" stroke-dasharray="4 2.5"/>
-    <!-- 緞帶絲光反光中線 -->
+    <path d="${innerTrimFrame}" fill="${surface.fill}" fill-opacity="${surface.fillOpacity}" fill-rule="evenodd" stroke="${it.ink}" stroke-width="1.55" stroke-linejoin="round"/>
+    ${edgeRailsMarkup}
     ${
-      it.glintOpacity > 0
-        ? `<rect x="${(trimOut + trimIn) * 0.5}" y="${(trimOut + trimIn) * 0.5}" width="${W - (trimOut + trimIn)}" height="${H - (trimOut + trimIn)}" rx="5.5" fill="none" stroke="#FFFFFF" stroke-opacity="${(it.glintOpacity * 0.55).toFixed(2)}" stroke-width="2"/>`
+      it.glintOpacity > 0 || surface.isSheer
+        ? `<rect x="${(trimOut + trimIn) * 0.5}" y="${(trimOut + trimIn) * 0.5}" width="${W - (trimOut + trimIn)}" height="${H - (trimOut + trimIn)}" rx="5.5" fill="none" stroke="#FFFFFF" stroke-opacity="${surface.isSheer ? '0.62' : (it.glintOpacity * 0.55).toFixed(2)}" stroke-width="2"/>`
         : ''
     }
-    <!-- 四角斜接 45° 摺痕 -->
     <path d="M ${trimOut + 1} ${trimOut + 1} L ${trimIn} ${trimIn} M ${W - trimOut - 1} ${trimOut + 1} L ${W - trimIn} ${trimIn} M ${W - trimOut - 1} ${H - trimOut - 1} L ${W - trimIn} ${H - trimIn} M ${trimOut + 1} ${H - trimOut - 1} L ${trimIn} ${H - trimIn}" stroke="${it.ink}" stroke-opacity="0.72" stroke-width="1.25" stroke-linecap="round"/>
   `;
 
   const innerShadow = `
-    <rect x="${trimIn + 2.2}" y="${trimIn + 2.2}" width="${W - (trimIn + 2.2) * 2}" height="${H - (trimIn + 2.2) * 2}" rx="5" fill="none" stroke="${MANGA_SHADOW_FILL}" stroke-opacity="0.18" stroke-width="3.8"/>
-    <rect x="${trimOut - 1}" y="${trimOut - 1}" width="${W - (trimOut - 1) * 2}" height="${H - (trimOut - 1) * 2}" rx="8" fill="none" stroke="${MANGA_SHADOW_FILL}" stroke-opacity="0.14" stroke-width="2.5"/>
+    <rect x="${trimIn + 2.2}" y="${trimIn + 2.2}" width="${W - (trimIn + 2.2) * 2}" height="${H - (trimIn + 2.2) * 2}" rx="5" fill="none" stroke="${MANGA_SHADOW_FILL}" stroke-opacity="${(0.18 * surface.shadowFactor).toFixed(2)}" stroke-width="3.8"/>
+    <rect x="${trimOut - 1}" y="${trimOut - 1}" width="${W - (trimOut - 1) * 2}" height="${H - (trimOut - 1) * 2}" rx="8" fill="none" stroke="${MANGA_SHADOW_FILL}" stroke-opacity="${(0.14 * surface.shadowFactor).toFixed(2)}" stroke-width="2.5"/>
   `;
 
   const innerHighlight = `
@@ -316,24 +452,157 @@ function renderRibbonItaBorders(segments: BorderSegmentState[]): RenderedBorderS
     <rect x="${trimIn}" y="${trimIn}" width="${W - trimIn * 2}" height="${H - trimIn * 2}" rx="5" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-dasharray="6 4"/>
   `;
 
-  return [
-    {
-      id: outerSeg.id,
-      label: outerSeg.label,
-      color: outerColor,
-      decorMarkup: outerDecor,
-      shadowMarkup: outerShadow,
-      highlightMarkup: outerHighlight,
-    },
-    {
-      id: innerSeg.id,
-      label: innerSeg.label,
-      color: innerColor,
-      decorMarkup: innerDecor,
-      shadowMarkup: innerShadow,
-      highlightMarkup: innerHighlight,
-    },
-  ];
+  return {
+    id: seg.id,
+    label: seg.label,
+    color: innerColor,
+    decorMarkup: innerDecor,
+    shadowMarkup: innerShadow,
+    highlightMarkup: innerHighlight,
+  };
+}
+
+/**
+ * 絲帶邊框子層 C2：最內圈細蕾絲滾邊（緊貼裙邊內接縫向內綻放之精緻小花瓣蕾絲，嚴格位於安全區 46px 外）
+ */
+function buildInnerLaceTrimLayer(seg: BorderSegmentState): RenderedBorderSegment {
+  const laceColor = sanitizeHex(seg.color, '#FFFFFF');
+  const lt = buildMangaTokens(laceColor);
+  const trimOut = 18;
+  const trimMid = 25;
+  const headerBand = `M ${trimOut} ${trimOut + 7} Q ${trimOut} ${trimOut} ${trimOut + 7} ${trimOut} L ${W - trimOut - 7} ${trimOut} Q ${W - trimOut} ${trimOut} ${W - trimOut} ${trimOut + 7} L ${W - trimOut} ${H - trimOut - 7} Q ${W - trimOut} ${H - trimOut} ${W - trimOut - 7} ${H - trimOut} L ${trimOut + 7} ${H - trimOut} Q ${trimOut} ${H - trimOut} ${trimOut} ${H - trimOut - 7} Z M ${trimMid} ${trimMid + 3} L ${trimMid} ${H - trimMid - 3} Q ${trimMid} ${H - trimMid} ${trimMid + 3} ${H - trimMid} L ${W - trimMid - 3} ${H - trimMid} Q ${W - trimMid} ${H - trimMid} ${W - trimMid} ${H - trimMid - 3} L ${W - trimMid} ${trimMid + 3} Q ${W - trimMid} ${trimMid} ${W - trimMid - 3} ${trimMid} L ${trimMid + 3} ${trimMid} Q ${trimMid} ${trimMid} ${trimMid} ${trimMid + 3} Z`;
+
+  const samples = sampleOrientedPerimeter(trimMid, trimMid, 22, 30);
+  const scallops = samples
+    .map((pt) => {
+      // 局部座標 +Y 指向卡片中央，繪製 7.5px 深小花瓣蕾絲（止於 ~33.5px，遠離 46px 臉部安全區）
+      const halfW = pt.isCorner ? 6.5 : 7.8;
+      const depth = pt.isCorner ? 8.2 : 9.4;
+      return `
+        <g transform="translate(${pt.x.toFixed(1)} ${pt.y.toFixed(1)}) rotate(${pt.angle})">
+          <path d="M ${(-halfW).toFixed(1)} -0.8 C ${(-halfW).toFixed(1)} ${(depth * 0.72).toFixed(1)} ${(-halfW * 0.45).toFixed(1)} ${depth.toFixed(1)} 0 ${depth.toFixed(1)} C ${(halfW * 0.45).toFixed(1)} ${depth.toFixed(1)} ${halfW.toFixed(1)} ${(depth * 0.72).toFixed(1)} ${halfW.toFixed(1)} -0.8 Z" fill="${lt.fill}" fill-opacity="0.96" stroke="${lt.ink}" stroke-width="1.2" stroke-linejoin="round"/>
+          <ellipse cx="0" cy="${(depth * 0.48).toFixed(1)}" rx="2.1" ry="1.5" fill="#FFFFFF" fill-opacity="0.9" stroke="${lt.detailInk}" stroke-opacity="${(lt.detailInkOpacity * 0.62).toFixed(2)}" stroke-width="0.7"/>
+          <circle cx="0" cy="${(depth + 1.5).toFixed(1)}" r="1.15" fill="${lt.fill}" stroke="${lt.ink}" stroke-width="0.75"/>
+        </g>
+      `;
+    })
+    .join('');
+
+  const decorMarkup = `
+    <rect x="${(trimOut + trimMid) * 0.5}" y="${(trimOut + trimMid) * 0.5}" width="${W - (trimOut + trimMid)}" height="${H - (trimOut + trimMid)}" rx="7" fill="none" stroke="transparent" stroke-width="20"/>
+    ${scallops}
+    <path d="${headerBand}" fill="${lt.fill}" fill-opacity="0.97" fill-rule="evenodd" stroke="${lt.ink}" stroke-width="1.35" stroke-linejoin="round"/>
+    <rect x="${(trimOut + trimMid) * 0.5}" y="${(trimOut + trimMid) * 0.5}" width="${W - (trimOut + trimMid)}" height="${H - (trimOut + trimMid)}" rx="6" fill="none" stroke="${lt.detailInk}" stroke-opacity="${(lt.detailInkOpacity * 0.52).toFixed(2)}" stroke-width="0.85" stroke-dasharray="3.5 2.5"/>
+  `;
+
+  const shadowMarkup = `
+    <rect x="${trimMid + 4}" y="${trimMid + 4}" width="${W - (trimMid + 4) * 2}" height="${H - (trimMid + 4) * 2}" rx="6" fill="none" stroke="${MANGA_SHADOW_FILL}" stroke-opacity="0.14" stroke-width="4"/>
+  `;
+
+  const highlightMarkup = `
+    <rect x="${trimOut}" y="${trimOut}" width="${W - trimOut * 2}" height="${H - trimOut * 2}" rx="8" fill="none" stroke="#F43F5E" stroke-width="2.8" stroke-dasharray="6 4"/>
+    <rect x="${trimMid + 8}" y="${trimMid + 8}" width="${W - (trimMid + 8) * 2}" height="${H - (trimMid + 8) * 2}" rx="5" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-dasharray="6 4"/>
+  `;
+
+  return {
+    id: seg.id,
+    label: seg.label,
+    color: laceColor,
+    decorMarkup,
+    shadowMarkup,
+    highlightMarkup,
+  };
+}
+
+/**
+ * 風格 A｜絲帶痛卡套風（Milestone 8.7 三層可組合邊框＋6 款緞帶花色）：
+ * 1. 底層（可選）：ribbon_lace_skirt — 超出 B8 卡緣的寬版大蕾絲裙邊
+ * 2. 中層（必選）：ribbon_outer（單層／雙層外圈）＋ 可選 ribbon_mid（雙層內圈疊加緞帶）
+ * 3. 最內圈（可選）：ribbon_inner — 細緞帶滾邊／細蕾絲滾邊／不壓邊
+ */
+function renderRibbonItaBorders(
+  segments: BorderSegmentState[],
+  ribbonBorderConfig?: RibbonBorderConfig
+): RenderedBorderSegment[] {
+  const cfg = normalizeRibbonBorderConfig(ribbonBorderConfig);
+  const rendered: RenderedBorderSegment[] = [];
+
+  // 1. 底層大蕾絲裙邊（選配）
+  if (cfg.outerLace) {
+    const laceSeg = segments.find((s) => s.id === 'ribbon_lace_skirt') ?? {
+      id: 'ribbon_lace_skirt',
+      label: '底層大蕾絲裙邊',
+      color: '#FFFDF7',
+    };
+    rendered.push(buildOuterLaceSkirtLayer(laceSeg));
+  }
+
+  // 2A. 中層外圈緞帶裙邊（必選）
+  const outerSeg = segments.find((s) => s.id === 'ribbon_outer') ?? {
+    id: 'ribbon_outer',
+    label: cfg.ribbonLayers === 2 ? '外層緞帶裙邊' : '外側粗緞帶裙邊',
+    color: '#E87996',
+  };
+  rendered.push(
+    buildPleatedRibbonSkirtLayer(outerSeg, {
+      baseInset: 22,
+      topPleatCount: 11,
+      sidePleatCount: 15,
+      halfInner: 13.5,
+      halfOuterRaised: 17.5,
+      halfOuterRecessed: 15.5,
+      outReachRaised: 34,
+      outReachRecessed: 31.5,
+      cornerOutReach: 34,
+      backBandOutset: -4,
+      highlightOutset: -12,
+      showInnerHem: cfg.ribbonLayers === 1 && cfg.innerTrim === 'none',
+    })
+  );
+
+  // 2B. 中層內圈疊加緞帶裙邊（選配：雙層模式）
+  if (cfg.ribbonLayers === 2) {
+    const midSeg = segments.find((s) => s.id === 'ribbon_mid') ?? {
+      id: 'ribbon_mid',
+      label: '內層緞帶裙邊',
+      color: '#FFF5F8',
+    };
+    rendered.push(
+      buildPleatedRibbonSkirtLayer(midSeg, {
+        baseInset: 22,
+        topPleatCount: 12,
+        sidePleatCount: 16,
+        halfInner: 12,
+        halfOuterRaised: 15,
+        halfOuterRecessed: 13.4,
+        outReachRaised: 22.5,
+        outReachRecessed: 20.5,
+        cornerOutReach: 23,
+        backBandOutset: 6,
+        highlightOutset: -1,
+        showInnerHem: cfg.innerTrim === 'none',
+      })
+    );
+  }
+
+  // 3. 最內圈滾邊（選配：細緞帶／細蕾絲／無）
+  if (cfg.innerTrim === 'satin') {
+    const innerSeg = segments.find((s) => s.id === 'ribbon_inner') ?? {
+      id: 'ribbon_inner',
+      label: '內側細緞帶滾邊',
+      color: '#FFFFFF',
+    };
+    rendered.push(buildInnerSatinTrimLayer(innerSeg));
+  } else if (cfg.innerTrim === 'lace') {
+    const innerSeg = segments.find((s) => s.id === 'ribbon_inner') ?? {
+      id: 'ribbon_inner',
+      label: '內側細蕾絲滾邊',
+      color: '#FFFFFF',
+    };
+    rendered.push(buildInnerLaceTrimLayer(innerSeg));
+  }
+
+  return rendered;
 }
 
 /**
@@ -592,14 +861,15 @@ function renderKoreanGukaBorders(segments: BorderSegmentState[]): RenderedBorder
   ];
 }
 
-/** 依套版風格渲染固定底層邊框的所有分區（不可移動、各分區獨立換色） */
+/** 依套版風格渲染固定底層邊框的所有分區（不可移動、各分區獨立換色與花色） */
 export function renderTemplateBorderSegments(
   templateId: TemplateStyleId,
-  segments: BorderSegmentState[]
+  segments: BorderSegmentState[],
+  ribbonBorderConfig?: RibbonBorderConfig
 ): RenderedBorderSegment[] {
   switch (templateId) {
     case 'ribbon_ita':
-      return renderRibbonItaBorders(segments);
+      return renderRibbonItaBorders(segments, ribbonBorderConfig);
     case 'cream_glue':
       return renderCreamGlueBorders(segments);
     case 'korean_guka':

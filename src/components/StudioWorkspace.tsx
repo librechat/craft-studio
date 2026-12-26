@@ -13,12 +13,14 @@ import {
   Layers,
   Link2,
   Palette,
+  Redo2,
   RotateCcw,
   Ruler,
   Shapes,
   Share2,
   ShieldCheck,
   Sparkles,
+  Undo2,
   X,
 } from 'lucide-react';
 import { ACCESSORY_REGISTRY } from '@/data/accessories';
@@ -34,6 +36,7 @@ import {
   pushRecentCustomColor,
   recolorDesignPreservingLayout,
   recolorDesignWithPalette,
+  updateRibbonBorderConfig,
 } from '@/data/templates';
 import { trackEvent } from '@/lib/analytics';
 import {
@@ -81,6 +84,10 @@ import {
 } from '@/lib/recipeShare';
 import { DEFAULT_PUBLIC_SITE_URL } from '@/lib/shareHelpers';
 import {
+  borderSegmentSupportsPattern,
+  normalizeRibbonPattern,
+} from '@/lib/ribbonPatterns';
+import {
   renderB8StencilSheet,
   type StencilColorMode,
   type StencilExportResult,
@@ -94,6 +101,8 @@ import type {
   DecorColorChannel,
   InnerLayerControlMode,
   PhotoTransform,
+  RibbonBorderConfig,
+  RibbonPatternId,
   SelectedTarget,
   TemplateStyleId,
 } from '@/types/canvas';
@@ -103,6 +112,8 @@ import type {
   ExtractedSwatch,
   PaletteStyleId,
 } from '@/types/color';
+import { useUndoHistory } from '@/hooks/useUndoHistory';
+import { DEFAULT_HISTORY_LIMIT } from '@/lib/historyStack';
 import { B8Stage } from './B8Stage';
 import { ExportShareModal } from './ExportShareModal';
 import { LayerInspector } from './LayerInspector';
@@ -118,6 +129,44 @@ interface CardSourceState {
   url: string;
   source: 'demo' | 'file';
   fileName?: string;
+}
+
+/**
+ * 可納入復原／反復原（Undo / Redo，上限 10 步）之原子工作區狀態快照。
+ * 日後於 CardDesignState 新增欄位（如 M8.7 三層邊框與花色）將自動受歷史紀錄保護，無需額外接線。
+ */
+interface WorkspaceSnapshot {
+  design: CardDesignState;
+  supportSeedHex: string;
+  supportSeedSource: 'extracted' | 'custom';
+  activePaletteStyleId: PaletteStyleId;
+  activeCuratedPaletteId: string | null;
+  customRecipeHexes: [string, string, string] | null;
+  isCustomRecipeActive: boolean;
+  photoTransform: PhotoTransform;
+  customAssets: Record<string, CustomAccessoryAsset>;
+  customOverlay: CustomOverlayState | null;
+}
+
+function createDefaultWorkspaceSnapshot(
+  seedHex: string = '#E87996'
+): WorkspaceSnapshot {
+  const initialPalettes = generateSupportPaletteList(seedHex);
+  return {
+    design: recolorDesignWithPalette(
+      createTemplateDesign('ribbon_ita'),
+      initialPalettes[0]
+    ),
+    supportSeedHex: seedHex,
+    supportSeedSource: 'extracted',
+    activePaletteStyleId: 'idol_stage',
+    activeCuratedPaletteId: null,
+    customRecipeHexes: null,
+    isCustomRecipeActive: false,
+    photoTransform: DEFAULT_PHOTO_TRANSFORM,
+    customAssets: {},
+    customOverlay: null,
+  };
 }
 
 interface StudioWorkspaceProps {
@@ -136,9 +185,6 @@ export function StudioWorkspace({
     width: number;
     height: number;
   }>({ width: 690, height: 980 });
-  const [photoTransform, setPhotoTransform] = useState<PhotoTransform>(
-    DEFAULT_PHOTO_TRANSFORM
-  );
   const [extractNonce, setExtractNonce] = useState<number>(0);
   const [isPhotoCropDirty, setIsPhotoCropDirty] = useState<boolean>(false);
 
@@ -154,22 +200,6 @@ export function StudioWorkspace({
   const [exportMenuOpen, setExportMenuOpen] = useState<boolean>(false);
   const headerPhotoInputRef = useRef<HTMLInputElement | null>(null);
   const exportMenuRef = useRef<HTMLDivElement | null>(null);
-
-  // OKLCH 應援配色基準色、5 套風格、自訂配方與 Color Hunt 策展備選狀態
-  const [supportSeedHex, setSupportSeedHex] = useState<string>('#E87996');
-  const [supportSeedSource, setSupportSeedSource] = useState<
-    'extracted' | 'custom'
-  >('extracted');
-  const [activePaletteStyleId, setActivePaletteStyleId] =
-    useState<PaletteStyleId>('idol_stage');
-  const [activeCuratedPaletteId, setActiveCuratedPaletteId] = useState<
-    string | null
-  >(null);
-  const [customRecipeHexes, setCustomRecipeHexes] = useState<
-    [string, string, string] | null
-  >(null);
-  const [isCustomRecipeActive, setIsCustomRecipeActive] =
-    useState<boolean>(false);
 
   const [isExtracting, setIsExtracting] = useState<boolean>(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -191,28 +221,46 @@ export function StudioWorkspace({
   const [stencilError, setStencilError] = useState<string | null>(null);
   const [stencilResult, setStencilResult] = useState<StencilExportResult | null>(null);
 
-  // B8 卡套設計狀態與選取目標
-  const [design, setDesign] = useState<CardDesignState>(() => {
-    const initialPalettes = generateSupportPaletteList('#E87996');
-    return recolorDesignWithPalette(
-      createTemplateDesign('ribbon_ita'),
-      initialPalettes[0]
-    );
+  // Milestone 8.6：以單一有限步數歷史 Hook（上限 10 步）統一管理可編輯工作區狀態與 Undo / Redo 快捷鍵
+  const {
+    state: workspace,
+    canUndo,
+    canRedo,
+    undoCount,
+    redoCount,
+    commit: commitWorkspace,
+    replacePresent: replaceWorkspace,
+    reset: resetWorkspace,
+    undo: undoWorkspace,
+    redo: redoWorkspace,
+  } = useUndoHistory<WorkspaceSnapshot>(createDefaultWorkspaceSnapshot, {
+    limit: DEFAULT_HISTORY_LIMIT,
+    shortcutsEnabled: !exportModalOpen && !stencilModalOpen,
   });
+
+  const {
+    design,
+    supportSeedHex,
+    supportSeedSource,
+    activePaletteStyleId,
+    activeCuratedPaletteId,
+    customRecipeHexes,
+    isCustomRecipeActive,
+    photoTransform,
+    customAssets,
+    customOverlay,
+  } = workspace;
+
   const [selectedTarget, setSelectedTarget] = useState<SelectedTarget>(null);
   const [selectedColorChannel, setSelectedColorChannel] =
     useState<DecorColorChannel>('primary');
 
-  // Milestone 6：自定義配件（本機臨時資產庫）＋ 自定義全版透明片（塞於卡套內、底圖之上）
-  const [customAssets, setCustomAssets] = useState<
-    Record<string, CustomAccessoryAsset>
-  >({});
-  const [customOverlay, setCustomOverlay] = useState<CustomOverlayState | null>(null);
+  // Milestone 6：自定義配件與全版透明片 ObjectURL 生命週期（保留至卸載或「恢復預設」再釋放，確保 Undo/Redo 絕不破圖）
   const [innerControlMode, setInnerControlMode] =
     useState<InnerLayerControlMode>('photo');
   const customAssetSeqRef = useRef<number>(1);
   const customAssetUrlsRef = useRef<Set<string>>(new Set());
-  const customOverlayUrlRef = useRef<string | null>(null);
+  const retainedOverlayUrlsRef = useRef<Set<string>>(new Set());
 
   // Milestone 7：URL 配方分享與本機 localStorage 自動暫存狀態
   const [shareBaseUrl, setShareBaseUrl] = useState<string>(DEFAULT_PUBLIC_SITE_URL);
@@ -280,16 +328,17 @@ export function StudioWorkspace({
       if (decoded.ok) {
         restoredInitialRecipeRef.current = true;
         hasSeededInitialDesignRef.current = true;
-        setDesign(decoded.recipe.design);
-        setSupportSeedHex(decoded.recipe.supportSeedHex);
-        setSupportSeedSource(decoded.recipe.supportSeedSource);
-        setActivePaletteStyleId(decoded.recipe.activePaletteStyleId);
         const restoredBuiltinOverlay = hydrateSharedBuiltinOverlay(
           decoded.recipe.builtinOverlay
         );
-        if (restoredBuiltinOverlay) {
-          setCustomOverlay(restoredBuiltinOverlay);
-        }
+        resetWorkspace({
+          ...createDefaultWorkspaceSnapshot(decoded.recipe.supportSeedHex),
+          design: decoded.recipe.design,
+          supportSeedHex: decoded.recipe.supportSeedHex,
+          supportSeedSource: decoded.recipe.supportSeedSource,
+          activePaletteStyleId: decoded.recipe.activePaletteStyleId,
+          customOverlay: restoredBuiltinOverlay ?? null,
+        });
         setRecipeBanner({
           kind: 'shared',
           message:
@@ -320,6 +369,11 @@ export function StudioWorkspace({
         restoredInitialRecipeRef.current = true;
         hasSeededInitialDesignRef.current = true;
 
+        const restoredPhotoTransform = restored.photo
+          ? restored.photo.transform
+          : restored.photoTransform;
+        photoTransformRef.current = restoredPhotoTransform;
+
         if (restored.photo) {
           const photoUrl = URL.createObjectURL(restored.photo.blob);
           if (objectUrlRef.current) {
@@ -327,20 +381,15 @@ export function StudioWorkspace({
           }
           objectUrlRef.current = photoUrl;
           restoredPhotoUrlRef.current = photoUrl;
-          photoTransformRef.current = restored.photo.transform;
-          setPhotoTransform(restored.photo.transform);
           setCardSource({
             url: photoUrl,
             source: 'file',
             fileName: restored.photo.fileName,
           });
-        } else {
-          photoTransformRef.current = restored.photoTransform;
-          setPhotoTransform(restored.photoTransform);
         }
 
+        const restoredMap: Record<string, CustomAccessoryAsset> = {};
         if (restored.customAssets.length > 0) {
-          const restoredMap: Record<string, CustomAccessoryAsset> = {};
           for (const asset of restored.customAssets) {
             const url = URL.createObjectURL(asset.blob);
             customAssetUrlsRef.current.add(url);
@@ -357,32 +406,24 @@ export function StudioWorkspace({
             customAssetSeqRef.current,
             computeNextCustomAssetSeq(Object.keys(restoredMap))
           );
-          setCustomAssets(restoredMap);
         }
 
+        let restoredOverlay: CustomOverlayState | null = null;
         if (restored.customOverlay) {
           if (restored.customOverlay.presetId) {
-            if (customOverlayUrlRef.current) {
-              purgeTintCacheForUrl(customOverlayUrlRef.current);
-              URL.revokeObjectURL(customOverlayUrlRef.current);
-              customOverlayUrlRef.current = null;
-            }
-            setCustomOverlay(
-              createBuiltinOverlayState(restored.customOverlay.presetId, {
+            restoredOverlay = createBuiltinOverlayState(
+              restored.customOverlay.presetId,
+              {
                 opacity: restored.customOverlay.opacity,
                 tintColor: restored.customOverlay.tintColor,
                 tintStrength: restored.customOverlay.tintStrength,
                 transform: restored.customOverlay.transform,
-              })
+              }
             );
           } else if (restored.customOverlay.blob) {
             const overlayUrl = URL.createObjectURL(restored.customOverlay.blob);
-            if (customOverlayUrlRef.current) {
-              purgeTintCacheForUrl(customOverlayUrlRef.current);
-              URL.revokeObjectURL(customOverlayUrlRef.current);
-            }
-            customOverlayUrlRef.current = overlayUrl;
-            setCustomOverlay({
+            retainedOverlayUrlsRef.current.add(overlayUrl);
+            restoredOverlay = {
               objectUrl: overlayUrl,
               fileName: restored.customOverlay.fileName,
               naturalWidth: restored.customOverlay.naturalWidth,
@@ -391,17 +432,22 @@ export function StudioWorkspace({
               tintColor: restored.customOverlay.tintColor,
               tintStrength: restored.customOverlay.tintStrength,
               transform: restored.customOverlay.transform,
-            });
+            };
           }
         }
 
-        setDesign(restored.design);
-        setSupportSeedHex(restored.supportSeedHex);
-        setSupportSeedSource(restored.supportSeedSource);
-        setActivePaletteStyleId(restored.activePaletteStyleId);
-        setActiveCuratedPaletteId(restored.activeCuratedPaletteId);
-        setCustomRecipeHexes(restored.customRecipeHexes);
-        setIsCustomRecipeActive(restored.isCustomRecipeActive);
+        resetWorkspace({
+          design: restored.design,
+          supportSeedHex: restored.supportSeedHex,
+          supportSeedSource: restored.supportSeedSource,
+          activePaletteStyleId: restored.activePaletteStyleId,
+          activeCuratedPaletteId: restored.activeCuratedPaletteId,
+          customRecipeHexes: restored.customRecipeHexes,
+          isCustomRecipeActive: restored.isCustomRecipeActive,
+          photoTransform: restoredPhotoTransform,
+          customAssets: restoredMap,
+          customOverlay: restoredOverlay,
+        });
         if (restored.recentCustomColors.length > 0) {
           setRecentCustomColors(restored.recentCustomColors);
         }
@@ -420,16 +466,17 @@ export function StudioWorkspace({
       if (saved) {
         restoredInitialRecipeRef.current = true;
         hasSeededInitialDesignRef.current = true;
-        setDesign(saved.design);
-        setSupportSeedHex(saved.supportSeedHex);
-        setSupportSeedSource(saved.supportSeedSource);
-        setActivePaletteStyleId(saved.activePaletteStyleId);
         const restoredBuiltinOverlay = hydrateSharedBuiltinOverlay(
           saved.builtinOverlay
         );
-        if (restoredBuiltinOverlay) {
-          setCustomOverlay(restoredBuiltinOverlay);
-        }
+        resetWorkspace({
+          ...createDefaultWorkspaceSnapshot(saved.supportSeedHex),
+          design: saved.design,
+          supportSeedHex: saved.supportSeedHex,
+          supportSeedSource: saved.supportSeedSource,
+          activePaletteStyleId: saved.activePaletteStyleId,
+          customOverlay: restoredBuiltinOverlay ?? null,
+        });
         if (saved.recentCustomColors && saved.recentCustomColors.length > 0) {
           setRecentCustomColors(saved.recentCustomColors);
         }
@@ -446,7 +493,7 @@ export function StudioWorkspace({
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [resetWorkspace]);
 
   // Milestone 7：防抖動自動暫存工作區狀態至本機 IndexedDB（含所有自定義配件排版與對位參數）＋ localStorage 備援
   useEffect(() => {
@@ -525,16 +572,17 @@ export function StudioWorkspace({
 
   useEffect(() => {
     const assetUrls = customAssetUrlsRef.current;
+    const overlayUrls = retainedOverlayUrlsRef.current;
     return () => {
       if (objectUrlRef.current) {
         URL.revokeObjectURL(objectUrlRef.current);
         objectUrlRef.current = null;
       }
-      if (customOverlayUrlRef.current) {
-        purgeTintCacheForUrl(customOverlayUrlRef.current);
-        URL.revokeObjectURL(customOverlayUrlRef.current);
-        customOverlayUrlRef.current = null;
+      for (const url of overlayUrls) {
+        purgeTintCacheForUrl(url);
+        URL.revokeObjectURL(url);
       }
+      overlayUrls.clear();
       for (const url of assetUrls) {
         purgeTintCacheForUrl(url);
         URL.revokeObjectURL(url);
@@ -542,6 +590,37 @@ export function StudioWorkspace({
       assetUrls.clear();
     };
   }, []);
+
+  // 當復原／反復原或外部重置導致目前選取的配件／邊框／透明片不再存在時，自動清理過期選取框
+  useEffect(() => {
+    if (!customOverlay && innerControlMode === 'overlay') {
+      setInnerControlMode('photo');
+    }
+    if (!selectedTarget) return;
+    if (selectedTarget.kind === 'decor_item') {
+      const exists = design.decorItems.some(
+        (item) => item.instanceId === selectedTarget.instanceId
+      );
+      if (!exists) {
+        setSelectedTarget(null);
+      }
+    } else if (selectedTarget.kind === 'border_segment') {
+      const exists = design.borderSegments.some(
+        (seg) => seg.id === selectedTarget.segmentId
+      );
+      if (!exists) {
+        setSelectedTarget(null);
+      }
+    } else if (selectedTarget.kind === 'custom_overlay' && !customOverlay) {
+      setSelectedTarget(null);
+    }
+  }, [
+    customOverlay,
+    design.borderSegments,
+    design.decorItems,
+    innerControlMode,
+    selectedTarget,
+  ]);
 
   // 當切換小卡圖片或使用者手動點擊「重新抓色」時，依目前可視 69:98 裁切範圍提取 3 主色票
   useEffect(() => {
@@ -567,12 +646,22 @@ export function StudioWorkspace({
           (cardSource.source === 'demo' ||
             cardSource.url === restoredPhotoUrlRef.current);
         if (extracted.length > 0 && !isRestoredInitialExtract) {
-          setSupportSeedHex(extracted[0].hex);
-          setSupportSeedSource('extracted');
+          const topHex = extracted[0].hex;
           if (!hasSeededInitialDesignRef.current) {
             hasSeededInitialDesignRef.current = true;
-            const seededPalettes = generateSupportPaletteList(extracted[0].hex);
-            setDesign((prev) => recolorDesignWithPalette(prev, seededPalettes[0]));
+            const seededPalettes = generateSupportPaletteList(topHex);
+            replaceWorkspace((prev) => ({
+              ...prev,
+              supportSeedHex: topHex,
+              supportSeedSource: 'extracted',
+              design: recolorDesignWithPalette(prev.design, seededPalettes[0]),
+            }));
+          } else {
+            replaceWorkspace((prev) => ({
+              ...prev,
+              supportSeedHex: topHex,
+              supportSeedSource: 'extracted',
+            }));
           }
         }
       })
@@ -591,7 +680,14 @@ export function StudioWorkspace({
     return () => {
       cancelled = true;
     };
-  }, [cardSource.source, cardSource.url, colorExtractor, extractNonce, isRecipeHydrated]);
+  }, [
+    cardSource.source,
+    cardSource.url,
+    colorExtractor,
+    extractNonce,
+    isRecipeHydrated,
+    replaceWorkspace,
+  ]);
 
   // 實際接受右側「單件換色」的對象：若未選中任何配件／邊框且正處於「控制透明片」模式，直接指向全版透明片
   const effectiveTarget: SelectedTarget = useMemo(
@@ -609,6 +705,7 @@ export function StudioWorkspace({
         label: null,
         color: null,
         dualColor: undefined,
+        ribbonPattern: undefined,
         tintInfo: undefined,
       };
     }
@@ -617,6 +714,7 @@ export function StudioWorkspace({
         label: customOverlay ? `卡套透明片（${customOverlay.fileName}）` : null,
         color: customOverlay?.tintColor ?? null,
         dualColor: undefined,
+        ribbonPattern: undefined,
         tintInfo: customOverlay
           ? {
               isTintable: true,
@@ -630,10 +728,17 @@ export function StudioWorkspace({
       const seg = design.borderSegments.find(
         (s) => s.id === effectiveTarget.segmentId
       );
+      const supportsPattern =
+        seg && design.templateId === 'ribbon_ita'
+          ? borderSegmentSupportsPattern(seg.id, design.ribbonBorderConfig)
+          : false;
       return {
         label: seg?.label ?? null,
         color: seg?.color ?? null,
         dualColor: undefined,
+        ribbonPattern: supportsPattern
+          ? normalizeRibbonPattern(seg?.pattern)
+          : undefined,
         tintInfo: undefined,
       };
     }
@@ -651,6 +756,12 @@ export function StudioWorkspace({
         ? accentHex
         : item.color
       : null;
+    const ribbonPattern: RibbonPatternId | undefined =
+      item && def?.supportsRibbonPattern
+        ? normalizeRibbonPattern(
+            activeChannel === 'accent' ? item.accentPattern : item.pattern
+          )
+        : undefined;
 
     return {
       label: item?.label ?? null,
@@ -665,6 +776,7 @@ export function StudioWorkspace({
               activeChannel,
             }
           : undefined,
+      ribbonPattern,
       tintInfo: isCustom
         ? {
             isTintable: true,
@@ -677,6 +789,8 @@ export function StudioWorkspace({
     customOverlay,
     design.borderSegments,
     design.decorItems,
+    design.ribbonBorderConfig,
+    design.templateId,
     effectiveTarget,
     selectedColorChannel,
   ]);
@@ -688,41 +802,62 @@ export function StudioWorkspace({
     setRecentCustomColors((prev) => pushRecentCustomColor(prev, pending, 5));
   };
 
-  const applyColorToSelectedTarget = (hex: string): boolean => {
+  const applyColorToSelectedTarget = (
+    hex: string,
+    coalesceKey?: string | null
+  ): boolean => {
     const upper = hex.toUpperCase();
     if (!effectiveTarget) return false;
 
     if (effectiveTarget.kind === 'custom_overlay') {
-      setCustomOverlay((prev) =>
-        prev ? { ...prev, tintColor: upper } : prev
+      commitWorkspace(
+        (prev) => ({
+          ...prev,
+          customOverlay: prev.customOverlay
+            ? { ...prev.customOverlay, tintColor: upper }
+            : prev.customOverlay,
+        }),
+        { coalesceKey: coalesceKey ?? null }
       );
       return true;
     }
 
     if (effectiveTarget.kind === 'border_segment') {
-      setDesign((prev) => ({
-        ...prev,
-        borderSegments: prev.borderSegments.map((seg) =>
-          seg.id === effectiveTarget.segmentId ? { ...seg, color: upper } : seg
-        ),
-      }));
+      commitWorkspace(
+        (prev) => ({
+          ...prev,
+          design: {
+            ...prev.design,
+            borderSegments: prev.design.borderSegments.map((seg) =>
+              seg.id === effectiveTarget.segmentId ? { ...seg, color: upper } : seg
+            ),
+          },
+        }),
+        { coalesceKey: coalesceKey ?? null }
+      );
       return true;
     }
 
-    setDesign((prev) => ({
-      ...prev,
-      decorItems: prev.decorItems.map((item) => {
-        if (item.instanceId !== effectiveTarget.instanceId) return item;
-        if (item.typeId === 'custom_image') {
-          return { ...item, color: upper, tintEnabled: true };
-        }
-        const hasDual = Boolean(ACCESSORY_REGISTRY[item.typeId].dualColor);
-        if (hasDual && selectedColorChannel === 'accent') {
-          return { ...item, accentColor: upper };
-        }
-        return { ...item, color: upper };
+    commitWorkspace(
+      (prev) => ({
+        ...prev,
+        design: {
+          ...prev.design,
+          decorItems: prev.design.decorItems.map((item) => {
+            if (item.instanceId !== effectiveTarget.instanceId) return item;
+            if (item.typeId === 'custom_image') {
+              return { ...item, color: upper, tintEnabled: true };
+            }
+            const hasDual = Boolean(ACCESSORY_REGISTRY[item.typeId].dualColor);
+            if (hasDual && selectedColorChannel === 'accent') {
+              return { ...item, accentColor: upper };
+            }
+            return { ...item, color: upper };
+          }),
+        },
       }),
-    }));
+      { coalesceKey: coalesceKey ?? null }
+    );
     return true;
   };
 
@@ -732,18 +867,26 @@ export function StudioWorkspace({
     if (!effectiveTarget) return;
 
     if (effectiveTarget.kind === 'custom_overlay') {
-      setCustomOverlay((prev) => (prev ? { ...prev, tintColor: null } : prev));
+      commitWorkspace((prev) => ({
+        ...prev,
+        customOverlay: prev.customOverlay
+          ? { ...prev.customOverlay, tintColor: null }
+          : prev.customOverlay,
+      }));
       return;
     }
     if (effectiveTarget.kind === 'decor_item') {
-      setDesign((prev) => ({
+      commitWorkspace((prev) => ({
         ...prev,
-        decorItems: prev.decorItems.map((item) =>
-          item.instanceId === effectiveTarget.instanceId &&
-          item.typeId === 'custom_image'
-            ? { ...item, tintEnabled: false }
-            : item
-        ),
+        design: {
+          ...prev.design,
+          decorItems: prev.design.decorItems.map((item) =>
+            item.instanceId === effectiveTarget.instanceId &&
+            item.typeId === 'custom_image'
+              ? { ...item, tintEnabled: false }
+              : item
+          ),
+        },
       }));
     }
   };
@@ -754,20 +897,111 @@ export function StudioWorkspace({
     if (!effectiveTarget) return;
 
     if (effectiveTarget.kind === 'custom_overlay') {
-      setCustomOverlay((prev) => (prev ? { ...prev, tintStrength: safe } : prev));
+      commitWorkspace(
+        (prev) => ({
+          ...prev,
+          customOverlay: prev.customOverlay
+            ? { ...prev.customOverlay, tintStrength: safe }
+            : prev.customOverlay,
+        }),
+        { coalesceKey: 'slider:overlay-tint-strength' }
+      );
       return;
     }
     if (effectiveTarget.kind === 'decor_item') {
-      setDesign((prev) => ({
+      commitWorkspace(
+        (prev) => ({
+          ...prev,
+          design: {
+            ...prev.design,
+            decorItems: prev.design.decorItems.map((item) =>
+              item.instanceId === effectiveTarget.instanceId &&
+              item.typeId === 'custom_image'
+                ? { ...item, tintStrength: safe }
+                : item
+            ),
+          },
+        }),
+        { coalesceKey: `slider:decor-tint-strength:${effectiveTarget.instanceId}` }
+      );
+    }
+  };
+
+  /** 切換絲帶痛卡套三層邊框結構（底層大蕾絲／中層單雙層緞帶／內圈滾邊），自動納入 Undo/Redo 與本機暫存 */
+  const handleUpdateRibbonBorderConfig = (patch: Partial<RibbonBorderConfig>) => {
+    flushPendingCustomColor();
+    commitWorkspace((prev) => ({
+      ...prev,
+      design: updateRibbonBorderConfig(prev.design, patch, activePalette),
+    }));
+  };
+
+  /** 為目前選取的絲帶邊框分區或緞帶類配件套用花色／紋理（支援雙層蝴蝶結主／輔層獨立花色） */
+  const handleChangeTargetPattern = (pattern: RibbonPatternId) => {
+    flushPendingCustomColor();
+    if (!effectiveTarget) return;
+    const normalized = normalizeRibbonPattern(pattern);
+
+    if (effectiveTarget.kind === 'border_segment') {
+      if (
+        design.templateId !== 'ribbon_ita' ||
+        !borderSegmentSupportsPattern(
+          effectiveTarget.segmentId,
+          design.ribbonBorderConfig
+        )
+      ) {
+        return;
+      }
+      commitWorkspace((prev) => ({
         ...prev,
-        decorItems: prev.decorItems.map((item) =>
-          item.instanceId === effectiveTarget.instanceId &&
-          item.typeId === 'custom_image'
-            ? { ...item, tintStrength: safe }
-            : item
-        ),
+        design: {
+          ...prev.design,
+          borderSegments: prev.design.borderSegments.map((seg) =>
+            seg.id === effectiveTarget.segmentId
+              ? {
+                  ...seg,
+                  pattern: normalized === 'solid' ? undefined : normalized,
+                }
+              : seg
+          ),
+        },
+      }));
+      return;
+    }
+
+    if (effectiveTarget.kind === 'decor_item') {
+      commitWorkspace((prev) => ({
+        ...prev,
+        design: {
+          ...prev.design,
+          decorItems: prev.design.decorItems.map((item) => {
+            if (item.instanceId !== effectiveTarget.instanceId) return item;
+            const def = ACCESSORY_REGISTRY[item.typeId];
+            if (!def?.supportsRibbonPattern) return item;
+            if (def.dualColor && selectedColorChannel === 'accent') {
+              return {
+                ...item,
+                accentPattern: normalized === 'solid' ? undefined : normalized,
+              };
+            }
+            return {
+              ...item,
+              pattern: normalized === 'solid' ? undefined : normalized,
+            };
+          }),
+        },
       }));
     }
+  };
+
+  const handleUndo = () => {
+    pendingAppliedCustomHexRef.current = null;
+    undoWorkspace();
+  };
+
+  const handleRedo = () => {
+    pendingAppliedCustomHexRef.current = null;
+    redoWorkspace();
   };
 
   // 點擊選單外部或按 Esc 關閉頂欄「匯出」下拉選單
@@ -850,26 +1084,36 @@ export function StudioWorkspace({
   };
 
   const handlePhotoTransformChange = (next: PhotoTransform) => {
-    setPhotoTransform(next);
+    commitWorkspace((prev) => ({ ...prev, photoTransform: next }), {
+      coalesceKey: 'inner:photo-pan',
+    });
     setIsPhotoCropDirty(true);
   };
 
   const handlePhotoZoomChange = (nextZoom: number) => {
-    const clamped = computePhotoCoverLayout(
-      photoNaturalSize.width,
-      photoNaturalSize.height,
-      {
-        zoom: nextZoom,
-        offsetX: photoTransform.offsetX,
-        offsetY: photoTransform.offsetY,
-      }
+    commitWorkspace(
+      (prev) => {
+        const clamped = computePhotoCoverLayout(
+          photoNaturalSize.width,
+          photoNaturalSize.height,
+          {
+            zoom: nextZoom,
+            offsetX: prev.photoTransform.offsetX,
+            offsetY: prev.photoTransform.offsetY,
+          }
+        );
+        return { ...prev, photoTransform: clamped.transform };
+      },
+      { coalesceKey: 'slider:photo-zoom' }
     );
-    setPhotoTransform(clamped.transform);
     setIsPhotoCropDirty(true);
   };
 
   const handleResetPhotoTransform = () => {
-    setPhotoTransform(DEFAULT_PHOTO_TRANSFORM);
+    commitWorkspace((prev) => ({
+      ...prev,
+      photoTransform: DEFAULT_PHOTO_TRANSFORM,
+    }));
     setIsPhotoCropDirty(true);
   };
 
@@ -879,9 +1123,9 @@ export function StudioWorkspace({
 
   const handlePhotoNaturalSizeChange = (width: number, height: number) => {
     setPhotoNaturalSize({ width, height });
-    setPhotoTransform((prev) => {
-      const clamped = computePhotoCoverLayout(width, height, prev);
-      return clamped.transform;
+    replaceWorkspace((prev) => {
+      const clamped = computePhotoCoverLayout(width, height, prev.photoTransform);
+      return { ...prev, photoTransform: clamped.transform };
     });
   };
 
@@ -900,7 +1144,10 @@ export function StudioWorkspace({
 
     setErrorMessage(null);
     photoTransformRef.current = DEFAULT_PHOTO_TRANSFORM;
-    setPhotoTransform(DEFAULT_PHOTO_TRANSFORM);
+    replaceWorkspace((prev) => ({
+      ...prev,
+      photoTransform: DEFAULT_PHOTO_TRANSFORM,
+    }));
     setInnerControlMode('photo');
     setIsPhotoCropDirty(false);
     setCardSource({
@@ -923,7 +1170,10 @@ export function StudioWorkspace({
     void deleteCachedMediaBlob(MEDIA_KEY_PHOTOCARD);
     setErrorMessage(null);
     photoTransformRef.current = DEFAULT_PHOTO_TRANSFORM;
-    setPhotoTransform(DEFAULT_PHOTO_TRANSFORM);
+    replaceWorkspace((prev) => ({
+      ...prev,
+      photoTransform: DEFAULT_PHOTO_TRANSFORM,
+    }));
     setInnerControlMode('photo');
     setIsPhotoCropDirty(false);
     setCardSource({
@@ -938,15 +1188,23 @@ export function StudioWorkspace({
     source: 'extracted' | 'custom'
   ) => {
     const upper = hex.toUpperCase();
-    setIsCustomRecipeActive(false);
-    setActiveCuratedPaletteId(null);
-    setSupportSeedHex(upper);
-    setSupportSeedSource(source);
-    const nextPalettes = generateSupportPaletteList(upper);
-    const matched =
-      nextPalettes.find((p) => p.styleId === activePaletteStyleId) ??
-      nextPalettes[0];
-    setDesign((prev) => recolorDesignWithPalette(prev, matched));
+    commitWorkspace(
+      (prev) => {
+        const nextPalettes = generateSupportPaletteList(upper);
+        const matched =
+          nextPalettes.find((p) => p.styleId === prev.activePaletteStyleId) ??
+          nextPalettes[0];
+        return {
+          ...prev,
+          isCustomRecipeActive: false,
+          activeCuratedPaletteId: null,
+          supportSeedHex: upper,
+          supportSeedSource: source,
+          design: recolorDesignWithPalette(prev.design, matched),
+        };
+      },
+      { coalesceKey: source === 'custom' ? 'seed:custom-picker' : null }
+    );
   };
 
   const handleSelectExtractedSeed = (swatch: ExtractedSwatch) => {
@@ -959,10 +1217,13 @@ export function StudioWorkspace({
 
   const handleSelectPaletteStyle = (palette: ColorPalette) => {
     flushPendingCustomColor();
-    setIsCustomRecipeActive(false);
-    setActiveCuratedPaletteId(null);
-    setActivePaletteStyleId(palette.styleId);
-    setDesign((prev) => recolorDesignWithPalette(prev, palette));
+    commitWorkspace((prev) => ({
+      ...prev,
+      isCustomRecipeActive: false,
+      activeCuratedPaletteId: null,
+      activePaletteStyleId: palette.styleId,
+      design: recolorDesignWithPalette(prev.design, palette),
+    }));
     trackEvent({
       name: 'select_style',
       params: {
@@ -981,9 +1242,6 @@ export function StudioWorkspace({
       activePalette.swatches.secondary.hex,
       activePalette.swatches.accent.hex,
     ];
-    setCustomRecipeHexes(nextHexes);
-    setActiveCuratedPaletteId(null);
-    setIsCustomRecipeActive(true);
     const customPalette = buildColorPaletteFromHexes({
       isCustomRecipe: true,
       styleId: activePaletteStyleId,
@@ -994,41 +1252,60 @@ export function StudioWorkspace({
       accentHex: nextHexes[2],
       inputHex: nextHexes[0],
     });
-    setDesign((prev) => recolorDesignWithPalette(prev, customPalette));
+    commitWorkspace((prev) => ({
+      ...prev,
+      customRecipeHexes: nextHexes,
+      activeCuratedPaletteId: null,
+      isCustomRecipeActive: true,
+      design: recolorDesignWithPalette(prev.design, customPalette),
+    }));
   };
 
   /** 修改自訂配方的 60% / 30% / 10% 其中一格並即時重繪整卡 */
   const handleChangeCustomRecipeColor = (roleIndex: 0 | 1 | 2, hex: string) => {
     const upper = hex.toUpperCase();
-    const baseHexes: [string, string, string] = customRecipeHexes ?? [
+    const fallbackHexes: [string, string, string] = [
       activePalette.swatches.primary.hex,
       activePalette.swatches.secondary.hex,
       activePalette.swatches.accent.hex,
     ];
-    const nextHexes: [string, string, string] = [...baseHexes];
-    nextHexes[roleIndex] = upper;
-    setCustomRecipeHexes(nextHexes);
-    setActiveCuratedPaletteId(null);
-    setIsCustomRecipeActive(true);
-    const customPalette = buildColorPaletteFromHexes({
-      isCustomRecipe: true,
-      styleId: activePaletteStyleId,
-      name: '自訂應援配方',
-      tagline: '由你自由調配的 60:30:10 專屬配方',
-      primaryHex: nextHexes[0],
-      secondaryHex: nextHexes[1],
-      accentHex: nextHexes[2],
-      inputHex: nextHexes[0],
-    });
-    setDesign((prev) => recolorDesignWithPalette(prev, customPalette));
+    commitWorkspace(
+      (prev) => {
+        const baseHexes: [string, string, string] =
+          prev.customRecipeHexes ?? fallbackHexes;
+        const nextHexes: [string, string, string] = [...baseHexes];
+        nextHexes[roleIndex] = upper;
+        const customPalette = buildColorPaletteFromHexes({
+          isCustomRecipe: true,
+          styleId: prev.activePaletteStyleId,
+          name: '自訂應援配方',
+          tagline: '由你自由調配的 60:30:10 專屬配方',
+          primaryHex: nextHexes[0],
+          secondaryHex: nextHexes[1],
+          accentHex: nextHexes[2],
+          inputHex: nextHexes[0],
+        });
+        return {
+          ...prev,
+          customRecipeHexes: nextHexes,
+          activeCuratedPaletteId: null,
+          isCustomRecipeActive: true,
+          design: recolorDesignWithPalette(prev.design, customPalette),
+        };
+      },
+      { coalesceKey: `recipe:custom:${roleIndex}` }
+    );
   };
 
   const handleSelectCuratedPalette = (palette: ColorPalette) => {
     flushPendingCustomColor();
-    setIsCustomRecipeActive(false);
-    setActiveCuratedPaletteId(palette.curatedId ?? null);
-    setActivePaletteStyleId(palette.styleId);
-    setDesign((prev) => recolorDesignWithPalette(prev, palette));
+    commitWorkspace((prev) => ({
+      ...prev,
+      isCustomRecipeActive: false,
+      activeCuratedPaletteId: palette.curatedId ?? null,
+      activePaletteStyleId: palette.styleId,
+      design: recolorDesignWithPalette(prev.design, palette),
+    }));
     trackEvent({
       name: 'select_style',
       params: {
@@ -1047,13 +1324,13 @@ export function StudioWorkspace({
 
   const handlePreviewPartCustomColor = (hex: string) => {
     const upper = hex.toUpperCase();
-    const applied = applyColorToSelectedTarget(upper);
+    const applied = applyColorToSelectedTarget(upper, 'part:custom-picker');
     pendingAppliedCustomHexRef.current = applied ? upper : null;
   };
 
   const handleCommitPartCustomColor = (hex: string) => {
     const upper = hex.toUpperCase();
-    const applied = applyColorToSelectedTarget(upper);
+    const applied = applyColorToSelectedTarget(upper, 'part:custom-picker');
     pendingAppliedCustomHexRef.current = null;
     if (applied) {
       setRecentCustomColors((prev) => pushRecentCustomColor(prev, upper, 5));
@@ -1072,14 +1349,13 @@ export function StudioWorkspace({
   const handleSelectTemplate = (templateId: TemplateStyleId) => {
     flushPendingCustomColor();
     const baseDesign = createTemplateDesign(templateId);
-    setDesign(
-      activePalette
-        ? recolorDesignWithPalette(baseDesign, activePalette)
-        : recolorDesignPreservingLayout(
-            baseDesign,
-            swatches.map((s) => s.hex)
-          )
-    );
+    const nextDesign = activePalette
+      ? recolorDesignWithPalette(baseDesign, activePalette)
+      : recolorDesignPreservingLayout(
+          baseDesign,
+          swatches.map((s) => s.hex)
+        );
+    commitWorkspace((prev) => ({ ...prev, design: nextDesign }));
     setSelectedTarget(null);
     setColorPanelTab('global_recipe');
     trackEvent({
@@ -1095,29 +1371,36 @@ export function StudioWorkspace({
   /** 一鍵套色：將目前顯示的 60:30:10 配方（5 風格／自訂配方／靈感庫）重新套色至整張卡套，保留既有排版與數量 */
   const handleApplyActiveRecipe = () => {
     flushPendingCustomColor();
-    setDesign((prev) => recolorDesignWithPalette(prev, activePalette));
+    commitWorkspace((prev) => ({
+      ...prev,
+      design: recolorDesignWithPalette(prev.design, activePalette),
+    }));
   };
 
-  /** 重置排版：將目前風格恢復為預設位置、大小、角度與預設配件數量，套用目前 OKLCH 配色 */
+  /** 重置排版：將目前風格恢復為預設位置、大小、角度與預設配件數量，套用目前 OKLCH 配色（可復原） */
   const handleResetLayout = () => {
     flushPendingCustomColor();
     const baseDesign = createTemplateDesign(design.templateId);
-    setDesign(
-      activePalette
-        ? recolorDesignWithPalette(baseDesign, activePalette)
-        : recolorDesignPreservingLayout(
-            baseDesign,
-            swatches.map((s) => s.hex)
-          )
-    );
+    const nextDesign = activePalette
+      ? recolorDesignWithPalette(baseDesign, activePalette)
+      : recolorDesignPreservingLayout(
+          baseDesign,
+          swatches.map((s) => s.hex)
+        );
+    commitWorkspace((prev) => ({ ...prev, design: nextDesign }));
     setSelectedTarget(null);
     setColorPanelTab('global_recipe');
   };
 
   const handleToggleCreamGlueMode = (mode: 'single' | 'dual') => {
-    setDesign((prev) => {
-      if (prev.templateId !== 'cream_glue' || prev.borderSegments.length < 2) return prev;
-      const oddColor = prev.borderSegments[0].color;
+    commitWorkspace((prev) => {
+      if (
+        prev.design.templateId !== 'cream_glue' ||
+        prev.design.borderSegments.length < 2
+      ) {
+        return prev;
+      }
+      const oddColor = prev.design.borderSegments[0].color;
       const paletteSecondary = activePalette?.swatches.secondary.hex ?? '#FFF5EB';
       const dualAltColor =
         oddColor.toUpperCase() === paletteSecondary.toUpperCase()
@@ -1126,44 +1409,65 @@ export function StudioWorkspace({
 
       return {
         ...prev,
-        borderSegments: prev.borderSegments.map((seg) =>
-          seg.id === 'cream_even'
-            ? { ...seg, color: mode === 'single' ? oddColor : dualAltColor }
-            : seg
-        ),
+        design: {
+          ...prev.design,
+          borderSegments: prev.design.borderSegments.map((seg) =>
+            seg.id === 'cream_even'
+              ? { ...seg, color: mode === 'single' ? oddColor : dualAltColor }
+              : seg
+          ),
+        },
       };
     });
   };
 
   const handleMoveDecorItem = (instanceId: string, x: number, y: number) => {
     const clamped = clampDecorPosition(x, y);
-    setDesign((prev) => ({
-      ...prev,
-      decorItems: prev.decorItems.map((item) =>
-        item.instanceId === instanceId
-          ? { ...item, x: clamped.x, y: clamped.y }
-          : item
-      ),
-    }));
+    commitWorkspace(
+      (prev) => ({
+        ...prev,
+        design: {
+          ...prev.design,
+          decorItems: prev.design.decorItems.map((item) =>
+            item.instanceId === instanceId
+              ? { ...item, x: clamped.x, y: clamped.y }
+              : item
+          ),
+        },
+      }),
+      { coalesceKey: `decor:move:${instanceId}` }
+    );
   };
 
   const handleSetDecorScale = (instanceId: string, scale: number) => {
     const clamped = clampDecorScale(scale);
-    setDesign((prev) => ({
-      ...prev,
-      decorItems: prev.decorItems.map((item) =>
-        item.instanceId === instanceId ? { ...item, scale: clamped } : item
-      ),
-    }));
+    commitWorkspace(
+      (prev) => ({
+        ...prev,
+        design: {
+          ...prev.design,
+          decorItems: prev.design.decorItems.map((item) =>
+            item.instanceId === instanceId ? { ...item, scale: clamped } : item
+          ),
+        },
+      }),
+      { coalesceKey: `decor:scale:${instanceId}` }
+    );
   };
 
   const handleSetDecorRotation = (instanceId: string, rotation: number) => {
-    setDesign((prev) => ({
-      ...prev,
-      decorItems: prev.decorItems.map((item) =>
-        item.instanceId === instanceId ? { ...item, rotation } : item
-      ),
-    }));
+    commitWorkspace(
+      (prev) => ({
+        ...prev,
+        design: {
+          ...prev.design,
+          decorItems: prev.design.decorItems.map((item) =>
+            item.instanceId === instanceId ? { ...item, rotation } : item
+          ),
+        },
+      }),
+      { coalesceKey: `decor:rotate:${instanceId}` }
+    );
   };
 
   const handleAddAccessory = (typeId: AccessoryTypeId) => {
@@ -1172,7 +1476,7 @@ export function StudioWorkspace({
       activePalette?.swatches.primary.hex ?? supportSeedHex;
     const result = addAccessoryInstance(design, typeId, defaultNewColor);
     if (!result.addedItem) return;
-    setDesign(result.design);
+    commitWorkspace((prev) => ({ ...prev, design: result.design }));
     setSelectedColorChannel('primary');
     setSelectedTarget({
       kind: 'decor_item',
@@ -1194,9 +1498,14 @@ export function StudioWorkspace({
 
   const handleRemoveDecorItem = (instanceId: string) => {
     flushPendingCustomColor();
-    setDesign((prev) => ({
+    commitWorkspace((prev) => ({
       ...prev,
-      decorItems: prev.decorItems.filter((item) => item.instanceId !== instanceId),
+      design: {
+        ...prev.design,
+        decorItems: prev.design.decorItems.filter(
+          (item) => item.instanceId !== instanceId
+        ),
+      },
     }));
     if (
       selectedTarget?.kind === 'decor_item' &&
@@ -1230,7 +1539,7 @@ export function StudioWorkspace({
             : item
         ),
       };
-      setDesign(cloned);
+      commitWorkspace((prev) => ({ ...prev, design: cloned }));
       setSelectedTarget({
         kind: 'decor_item',
         instanceId: result.addedItem.instanceId,
@@ -1252,11 +1561,15 @@ export function StudioWorkspace({
               ...(sourceItem.accentColor
                 ? { accentColor: sourceItem.accentColor }
                 : {}),
+              ...(sourceItem.pattern ? { pattern: sourceItem.pattern } : {}),
+              ...(sourceItem.accentPattern
+                ? { accentPattern: sourceItem.accentPattern }
+                : {}),
             }
           : item
       ),
     };
-    setDesign(clonedWithScale);
+    commitWorkspace((prev) => ({ ...prev, design: clonedWithScale }));
     setSelectedColorChannel('primary');
     setSelectedTarget({
       kind: 'decor_item',
@@ -1292,7 +1605,6 @@ export function StudioWorkspace({
 
       customAssetUrlsRef.current.add(objectUrl);
       void saveCachedMediaBlob(buildCustomAssetMediaKey(assetId), file);
-      setCustomAssets((prev) => ({ ...prev, [assetId]: newAsset }));
       setErrorMessage(null);
 
       // 上傳後直接自動放 1 個到畫板上並高亮選取，立即可以移動／縮放／旋轉／偏色
@@ -1302,7 +1614,11 @@ export function StudioWorkspace({
         newAsset,
         defaultTintHex
       );
-      setDesign(res.design);
+      commitWorkspace((prev) => ({
+        ...prev,
+        customAssets: { ...prev.customAssets, [assetId]: newAsset },
+        design: res.design,
+      }));
       if (res.addedItem) {
         setSelectedTarget({
           kind: 'decor_item',
@@ -1325,7 +1641,7 @@ export function StudioWorkspace({
     const defaultTintHex = activePalette?.swatches.primary.hex ?? supportSeedHex;
     const result = addCustomAccessoryInstance(design, asset, defaultTintHex);
     if (!result.addedItem) return;
-    setDesign(result.design);
+    commitWorkspace((prev) => ({ ...prev, design: result.design }));
     setSelectedTarget({
       kind: 'decor_item',
       instanceId: result.addedItem.instanceId,
@@ -1353,15 +1669,20 @@ export function StudioWorkspace({
     const targetAsset = customAssets[assetId];
     if (!targetAsset) return;
 
-    // 同步移除畫板上該自定義資產的所有實例並釋放 ObjectURL
-    setDesign((prev) => ({
-      ...prev,
-      decorItems: prev.decorItems.filter((item) => item.customAssetId !== assetId),
-    }));
-    setCustomAssets((prev) => {
-      const next = { ...prev };
-      delete next[assetId];
-      return next;
+    // 同步移除畫板上該自定義資產的所有實例（ObjectURL 與 IDB 保留至卸載或恢復預設，確保 Undo 可無損復原）
+    commitWorkspace((prev) => {
+      const nextAssets = { ...prev.customAssets };
+      delete nextAssets[assetId];
+      return {
+        ...prev,
+        customAssets: nextAssets,
+        design: {
+          ...prev.design,
+          decorItems: prev.design.decorItems.filter(
+            (item) => item.customAssetId !== assetId
+          ),
+        },
+      };
     });
 
     if (selectedTarget?.kind === 'decor_item') {
@@ -1373,11 +1694,6 @@ export function StudioWorkspace({
         setColorPanelTab('global_recipe');
       }
     }
-
-    purgeTintCacheForUrl(targetAsset.objectUrl);
-    customAssetUrlsRef.current.delete(targetAsset.objectUrl);
-    URL.revokeObjectURL(targetAsset.objectUrl);
-    void deleteCachedMediaBlob(buildCustomAssetMediaKey(assetId));
   };
 
   // --- Milestone 6 & 6.5：內建 3 款透明片切換 ＋ 自定義全版透明片上傳與控制 ---
@@ -1389,14 +1705,10 @@ export function StudioWorkspace({
       return;
     }
 
-    if (customOverlayUrlRef.current) {
-      purgeTintCacheForUrl(customOverlayUrlRef.current);
-      URL.revokeObjectURL(customOverlayUrlRef.current);
-      customOverlayUrlRef.current = null;
-    }
-    void deleteCachedMediaBlob(MEDIA_KEY_OVERLAY);
-
-    setCustomOverlay(createBuiltinOverlayState(presetId));
+    commitWorkspace((prev) => ({
+      ...prev,
+      customOverlay: createBuiltinOverlayState(presetId),
+    }));
     setSelectedTarget(null);
     setInnerControlMode('overlay');
     setColorPanelTab('part_color');
@@ -1415,23 +1727,31 @@ export function StudioWorkspace({
       const naturalWidth = img.naturalWidth || img.width || 380;
       const naturalHeight = img.naturalHeight || img.height || 505;
 
-      if (customOverlayUrlRef.current) {
-        purgeTintCacheForUrl(customOverlayUrlRef.current);
-        URL.revokeObjectURL(customOverlayUrlRef.current);
-      }
-      customOverlayUrlRef.current = objectUrl;
+      retainedOverlayUrlsRef.current.add(objectUrl);
       void saveCachedMediaBlob(MEDIA_KEY_OVERLAY, file);
 
-      setCustomOverlay((prev) => ({
-        objectUrl,
-        fileName: file.name,
-        naturalWidth,
-        naturalHeight,
-        // 上傳預設 100% 沿用透明片原本透明度（若先前為內建預設透明片則重設為 100% 原色）
-        opacity: prev && !prev.presetId ? prev.opacity : 1,
-        tintColor: prev && !prev.presetId ? prev.tintColor : null,
-        tintStrength: prev && !prev.presetId ? prev.tintStrength : 0.78,
-        transform: DEFAULT_OVERLAY_TRANSFORM,
+      commitWorkspace((prev) => ({
+        ...prev,
+        customOverlay: {
+          objectUrl,
+          fileName: file.name,
+          naturalWidth,
+          naturalHeight,
+          // 上傳預設 100% 沿用透明片原本透明度（若先前為內建預設透明片則重設為 100% 原色）
+          opacity:
+            prev.customOverlay && !prev.customOverlay.presetId
+              ? prev.customOverlay.opacity
+              : 1,
+          tintColor:
+            prev.customOverlay && !prev.customOverlay.presetId
+              ? prev.customOverlay.tintColor
+              : null,
+          tintStrength:
+            prev.customOverlay && !prev.customOverlay.presetId
+              ? prev.customOverlay.tintStrength
+              : 0.78,
+          transform: DEFAULT_OVERLAY_TRANSFORM,
+        },
       }));
       // 上傳後自動切到「控制透明片」並開啟右側單件換色，立即可以拖移對位與點色偏色
       setSelectedTarget(null);
@@ -1447,13 +1767,7 @@ export function StudioWorkspace({
   };
 
   const handleRemoveCustomOverlay = () => {
-    if (customOverlayUrlRef.current) {
-      purgeTintCacheForUrl(customOverlayUrlRef.current);
-      URL.revokeObjectURL(customOverlayUrlRef.current);
-      customOverlayUrlRef.current = null;
-    }
-    void deleteCachedMediaBlob(MEDIA_KEY_OVERLAY);
-    setCustomOverlay(null);
+    commitWorkspace((prev) => ({ ...prev, customOverlay: null }));
     setInnerControlMode('photo');
     if (!selectedTarget || selectedTarget.kind === 'custom_overlay') {
       setSelectedTarget(null);
@@ -1463,29 +1777,58 @@ export function StudioWorkspace({
 
   const handleChangeOverlayOpacity = (opacity: number) => {
     const safe = clampOverlayOpacity(opacity);
-    setCustomOverlay((prev) => (prev ? { ...prev, opacity: safe } : prev));
+    commitWorkspace(
+      (prev) => ({
+        ...prev,
+        customOverlay: prev.customOverlay
+          ? { ...prev.customOverlay, opacity: safe }
+          : prev.customOverlay,
+      }),
+      { coalesceKey: 'slider:overlay-opacity' }
+    );
   };
 
   const handleOverlayTransformChange = (next: PhotoTransform) => {
-    setCustomOverlay((prev) => (prev ? { ...prev, transform: next } : prev));
+    commitWorkspace(
+      (prev) => ({
+        ...prev,
+        customOverlay: prev.customOverlay
+          ? { ...prev.customOverlay, transform: next }
+          : prev.customOverlay,
+      }),
+      { coalesceKey: 'inner:overlay-pan' }
+    );
   };
 
   const handleOverlayZoomChange = (nextZoom: number) => {
-    setCustomOverlay((prev) => {
-      if (!prev) return prev;
-      const clamped = computeOverlayLayout(prev.naturalWidth, prev.naturalHeight, {
-        zoom: nextZoom,
-        offsetX: prev.transform.offsetX,
-        offsetY: prev.transform.offsetY,
-      });
-      return { ...prev, transform: clamped.transform };
-    });
+    commitWorkspace(
+      (prev) => {
+        if (!prev.customOverlay) return prev;
+        const clamped = computeOverlayLayout(
+          prev.customOverlay.naturalWidth,
+          prev.customOverlay.naturalHeight,
+          {
+            zoom: nextZoom,
+            offsetX: prev.customOverlay.transform.offsetX,
+            offsetY: prev.customOverlay.transform.offsetY,
+          }
+        );
+        return {
+          ...prev,
+          customOverlay: { ...prev.customOverlay, transform: clamped.transform },
+        };
+      },
+      { coalesceKey: 'slider:overlay-zoom' }
+    );
   };
 
   const handleResetOverlayTransform = () => {
-    setCustomOverlay((prev) =>
-      prev ? { ...prev, transform: DEFAULT_OVERLAY_TRANSFORM } : prev
-    );
+    commitWorkspace((prev) => ({
+      ...prev,
+      customOverlay: prev.customOverlay
+        ? { ...prev.customOverlay, transform: DEFAULT_OVERLAY_TRANSFORM }
+        : prev.customOverlay,
+    }));
   };
 
   const ambientGlowHex =
@@ -1635,11 +1978,11 @@ export function StudioWorkspace({
       URL.revokeObjectURL(objectUrlRef.current);
       objectUrlRef.current = null;
     }
-    if (customOverlayUrlRef.current) {
-      purgeTintCacheForUrl(customOverlayUrlRef.current);
-      URL.revokeObjectURL(customOverlayUrlRef.current);
-      customOverlayUrlRef.current = null;
+    for (const url of retainedOverlayUrlsRef.current) {
+      purgeTintCacheForUrl(url);
+      URL.revokeObjectURL(url);
     }
+    retainedOverlayUrlsRef.current.clear();
     for (const url of customAssetUrlsRef.current) {
       purgeTintCacheForUrl(url);
       URL.revokeObjectURL(url);
@@ -1659,23 +2002,9 @@ export function StudioWorkspace({
     }
 
     photoTransformRef.current = DEFAULT_PHOTO_TRANSFORM;
-    setPhotoTransform(DEFAULT_PHOTO_TRANSFORM);
     setCardSource({ url: DEMO_CARD_URL, source: 'demo' });
-    setCustomAssets({});
-    setCustomOverlay(null);
     setInnerControlMode('photo');
-
-    const freshSeed = '#E87996';
-    const freshPalettes = generateSupportPaletteList(freshSeed);
-    setIsCustomRecipeActive(false);
-    setCustomRecipeHexes(null);
-    setActiveCuratedPaletteId(null);
-    setSupportSeedHex(freshSeed);
-    setSupportSeedSource('extracted');
-    setActivePaletteStyleId('idol_stage');
-    setDesign(
-      recolorDesignWithPalette(createTemplateDesign('ribbon_ita'), freshPalettes[0])
-    );
+    resetWorkspace(createDefaultWorkspaceSnapshot());
     setRecentCustomColors([]);
     setSelectedTarget(null);
     setColorPanelTab('global_recipe');
@@ -1728,6 +2057,8 @@ export function StudioWorkspace({
     selectedTargetColor: selectedTargetInfo.color,
     selectedTargetDualColor: selectedTargetInfo.dualColor,
     onChangeColorChannel: setSelectedColorChannel,
+    selectedTargetPattern: selectedTargetInfo.ribbonPattern,
+    onChangeTargetPattern: handleChangeTargetPattern,
     selectedTargetTintInfo: selectedTargetInfo.tintInfo,
     recentCustomColors,
     onPaintTargetColor: handlePaintTargetColor,
@@ -1753,6 +2084,7 @@ export function StudioWorkspace({
 
   const sharedLayerProps = {
     templateId: design.templateId,
+    ribbonBorderConfig: design.ribbonBorderConfig,
     borderSegments: design.borderSegments,
     decorItems: design.decorItems,
     customAssets: Object.values(customAssets),
@@ -1765,6 +2097,7 @@ export function StudioWorkspace({
         { kind: 'border_segment', segmentId },
         { source: 'panel' }
       ),
+    onUpdateRibbonBorderConfig: handleUpdateRibbonBorderConfig,
     onToggleCreamGlueMode: handleToggleCreamGlueMode,
     onPaintTargetColor: handlePaintTargetColor,
     onCycleSelectAccessoryType: handleCycleSelectAccessoryType,
@@ -1779,15 +2112,16 @@ export function StudioWorkspace({
 
   return (
     <div className="mx-auto flex h-dvh max-w-6xl flex-col overflow-hidden lg:h-auto lg:min-h-dvh lg:overflow-visible lg:px-6 lg:py-5">
-      {/* 精簡統一頂欄（桌機＆手機一致：左側品牌＋隱私標章；右側單顆「上傳小卡」＋單顆「匯出」下拉選單） */}
-      <header className="relative z-40 flex shrink-0 items-center justify-between gap-2 border-b border-[#efe2de] bg-white/95 px-3 py-2 backdrop-blur-xs lg:mb-4 lg:rounded-2xl lg:border lg:px-4 lg:py-2.5 lg:shadow-2xs">
-        <div className="flex min-w-0 items-center gap-2">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-rose-500 text-white shadow-2xs lg:h-9 lg:w-9">
-            <Sparkles className="h-4 w-4 lg:h-4.5 lg:w-4.5" />
+      {/* 精簡統一頂欄（桌機＆手機一致：左側品牌＋隱私標章；右側復原／反復原＋上傳小卡＋匯出選單） */}
+      <header className="relative z-40 flex shrink-0 items-center justify-between gap-2 border-b border-[#efe2de] bg-white/95 px-2.5 py-2 backdrop-blur-xs sm:px-3 lg:mb-4 lg:rounded-2xl lg:border lg:px-4 lg:py-2.5 lg:shadow-2xs">
+        <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
+          <div className="flex h-7.5 w-7.5 shrink-0 items-center justify-center rounded-xl bg-rose-500 text-white shadow-2xs sm:h-8 sm:w-8 lg:h-9 lg:w-9">
+            <Sparkles className="h-3.5 w-3.5 sm:h-4 sm:w-4 lg:h-4.5 lg:w-4.5" />
           </div>
           <div className="min-w-0">
             <h1 className="truncate text-sm font-bold tracking-tight text-zinc-900 lg:text-base">
-              <span className="sm:hidden">B8 硬卡套試妝</span>
+              <span className="min-[410px]:hidden">B8 卡套</span>
+              <span className="hidden min-[410px]:inline sm:hidden">B8 硬卡套試妝</span>
               <span className="hidden sm:inline">推活 B8 硬卡套試妝工作室</span>
             </h1>
             <p className="hidden text-[11px] text-zinc-500 lg:block">
@@ -1803,8 +2137,44 @@ export function StudioWorkspace({
           </span>
         </div>
 
-        {/* 右側單一動作鈕列：「上傳小卡」在「匯出」左側 */}
+        {/* 右側精簡動作鈕列：復原／反復原 ＋ 上傳小卡 ＋ 匯出 */}
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <div
+            role="group"
+            aria-label="操作歷史復原與反復原"
+            className="inline-flex items-center overflow-hidden rounded-xl border border-zinc-200 bg-zinc-50"
+          >
+            <button
+              type="button"
+              onClick={handleUndo}
+              disabled={!canUndo}
+              title={
+                canUndo
+                  ? `復原上一步（可復原 ${undoCount} 步｜Ctrl+Z）`
+                  : '目前沒有可復原的步驟（Ctrl+Z）'
+              }
+              aria-label="復原上一步"
+              className="inline-flex h-7.5 w-7.5 cursor-pointer items-center justify-center text-zinc-700 transition hover:bg-rose-50 hover:text-rose-600 active:scale-95 disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-zinc-700 sm:h-8 sm:w-8"
+            >
+              <Undo2 className="h-3.5 w-3.5" />
+            </button>
+            <span aria-hidden="true" className="h-4 w-px bg-zinc-200" />
+            <button
+              type="button"
+              onClick={handleRedo}
+              disabled={!canRedo}
+              title={
+                canRedo
+                  ? `反復原下一步（可反復原 ${redoCount} 步｜Ctrl+Y）`
+                  : '目前沒有可反復原的步驟（Ctrl+Y）'
+              }
+              aria-label="反復原下一步"
+              className="inline-flex h-7.5 w-7.5 cursor-pointer items-center justify-center text-zinc-700 transition hover:bg-rose-50 hover:text-rose-600 active:scale-95 disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-zinc-700 sm:h-8 sm:w-8"
+            >
+              <Redo2 className="h-3.5 w-3.5" />
+            </button>
+          </div>
+
           <input
             ref={headerPhotoInputRef}
             type="file"
@@ -1817,10 +2187,15 @@ export function StudioWorkspace({
             type="button"
             onClick={() => headerPhotoInputRef.current?.click()}
             title="上傳本機偶像小卡照片（全程僅於裝置本機處理，不上傳伺服器）"
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 text-xs font-bold text-zinc-800 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 active:scale-[0.98] sm:px-3 sm:py-2"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-zinc-200 bg-zinc-50 px-2 py-1.5 text-xs font-bold text-zinc-800 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 active:scale-[0.98] sm:px-3 sm:py-2"
           >
             <ImagePlus className="h-3.5 w-3.5 text-rose-500" />
-            <span>{cardSource.source === 'file' ? '更換小卡' : '上傳小卡'}</span>
+            <span className="min-[410px]:hidden">
+              {cardSource.source === 'file' ? '換圖' : '上傳'}
+            </span>
+            <span className="hidden min-[410px]:inline">
+              {cardSource.source === 'file' ? '更換小卡' : '上傳小卡'}
+            </span>
           </button>
 
           {/* 匯出按鈕＋下拉選單（收納 PNG 施工圖／1:1 描圖底紙／複製配方連結／分享到社群） */}

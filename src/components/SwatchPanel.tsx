@@ -32,8 +32,13 @@ import {
 } from '@/data/curatedPalettes';
 import { getContrastingTextHex, hexToRgb } from '@/lib/colorExtractor';
 import { clampTintStrength } from '@/lib/imageTint';
+import {
+  buildRibbonPatternPreviewSvg,
+  RIBBON_PATTERN_LIST,
+} from '@/lib/ribbonPatterns';
 import type {
   DecorColorChannel,
+  RibbonPatternId,
   SelectedTarget,
 } from '@/types/canvas';
 import type {
@@ -141,6 +146,9 @@ interface SwatchPanelProps {
     activeChannel: DecorColorChannel;
   };
   onChangeColorChannel?: (channel: DecorColorChannel) => void;
+  /** 當選取對象支援緞帶花色（絲帶邊框緞帶分區／緞帶類配件）時，提供目前花色與切換回呼 */
+  selectedTargetPattern?: RibbonPatternId | null;
+  onChangeTargetPattern?: (pattern: RibbonPatternId) => void;
   /** 當選取對象為自定義配件或全版透明片時，提供偏色濾鏡狀態與強度控制 */
   selectedTargetTintInfo?: {
     isTintable: boolean;
@@ -185,6 +193,8 @@ export function SwatchPanel({
   selectedTargetColor,
   selectedTargetDualColor,
   onChangeColorChannel,
+  selectedTargetPattern,
+  onChangeTargetPattern,
   selectedTargetTintInfo,
   recentCustomColors,
   onPaintTargetColor,
@@ -1103,6 +1113,63 @@ export function SwatchPanel({
               hasTarget ? 'opacity-100' : 'pointer-events-none opacity-45'
             }`}
           >
+            {/* 緞帶花色選擇器（僅於選取絲帶邊框緞帶分區或緞帶類配件時展開，即時呈現目前色系之 6 款花色） */}
+            {selectedTargetPattern && onChangeTargetPattern && (
+              <div>
+                <div className="mb-1.5 flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-semibold text-zinc-600">
+                    緞帶花色／紋理
+                    {selectedTargetDualColor
+                      ? `（${
+                          selectedTargetDualColor.activeChannel === 'accent'
+                            ? selectedTargetDualColor.accentLabel
+                            : selectedTargetDualColor.primaryLabel
+                        }）`
+                      : ''}
+                  </span>
+                  <span className="text-[10px] text-zinc-400">即時套用目前色系</span>
+                </div>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {RIBBON_PATTERN_LIST.map((pat) => {
+                    const isActivePat = selectedTargetPattern === pat.id;
+                    const previewSvg = buildRibbonPatternPreviewSvg(
+                      pat.id,
+                      effectivePartHex,
+                      `swatch-${borderless ? 'm' : 'd'}`
+                    );
+                    return (
+                      <button
+                        key={`ribbon-pat-${pat.id}`}
+                        type="button"
+                        disabled={!hasTarget}
+                        onClick={() => onChangeTargetPattern(pat.id)}
+                        aria-pressed={isActivePat}
+                        title={`${pat.name}：${pat.description}`}
+                        className={`flex cursor-pointer flex-col items-center gap-1 rounded-xl border p-1.5 text-center transition ${
+                          isActivePat
+                            ? 'border-rose-500 bg-rose-50/70 ring-1 ring-rose-300'
+                            : 'border-zinc-200 bg-white hover:border-zinc-300 hover:bg-zinc-50'
+                        }`}
+                      >
+                        <span
+                          className="h-6 w-11 overflow-hidden rounded"
+                          aria-hidden="true"
+                          dangerouslySetInnerHTML={{ __html: previewSvg }}
+                        />
+                        <span
+                          className={`text-[10px] leading-tight font-bold ${
+                            isActivePat ? 'text-rose-700' : 'text-zinc-700'
+                          }`}
+                        >
+                          {pat.shortName}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             {/* 顏料 1：目前套用配方 3 色 */}
             {activePalette && (
               <div>

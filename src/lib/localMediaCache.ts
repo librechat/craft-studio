@@ -3,6 +3,7 @@ import {
   isBuiltinOverlayPresetId,
 } from '@/data/overlayPresets';
 import {
+  buildRibbonBorderSegments,
   clampDecorPosition,
   clampDecorScale,
   createTemplateDesign,
@@ -15,12 +16,17 @@ import {
   DEFAULT_PHOTO_TRANSFORM,
 } from '@/lib/b8Geometry';
 import { clampOverlayOpacity, clampTintStrength } from '@/lib/imageTint';
+import {
+  normalizeRibbonBorderConfig,
+  normalizeRibbonPattern,
+} from '@/lib/ribbonPatterns';
 import type {
   BuiltinOverlayPresetId,
   CardDesignState,
   CustomAccessoryAsset,
   CustomOverlayState,
   PhotoTransform,
+  RibbonPatternId,
   TemplateStyleId,
 } from '@/types/canvas';
 import type { PaletteStyleId } from '@/types/color';
@@ -155,21 +161,40 @@ export function sanitizeRestoredSnapshot(
   const supportSeedSource: 'extracted' | 'custom' =
     snap.supportSeedSource === 'custom' ? 'custom' : 'extracted';
 
-  // 還原底層邊框（以範本結構為底，套用合法色碼）
+  // 還原底層邊框（以範本結構或三層絲帶結構為底，套用合法色碼與緞帶花色）
   const baseTemplate = createTemplateDesign(templateId);
+  const ribbonBorderConfig =
+    templateId === 'ribbon_ita'
+      ? normalizeRibbonBorderConfig(snap.design.ribbonBorderConfig)
+      : undefined;
+  const skeletonSegments =
+    templateId === 'ribbon_ita' && ribbonBorderConfig
+      ? buildRibbonBorderSegments(ribbonBorderConfig)
+      : baseTemplate.borderSegments;
   const rawBorders = Array.isArray(snap.design.borderSegments)
     ? snap.design.borderSegments
     : [];
-  const borderColorById = new Map<string, string>();
+  const borderById = new Map<
+    string,
+    { color?: string; pattern?: RibbonPatternId }
+  >();
   for (const seg of rawBorders) {
-    if (seg && typeof seg.id === 'string' && isHex6(seg.color)) {
-      borderColorById.set(seg.id, seg.color.toUpperCase());
+    if (seg && typeof seg.id === 'string') {
+      const pat = normalizeRibbonPattern(seg.pattern);
+      borderById.set(seg.id, {
+        ...(isHex6(seg.color) ? { color: seg.color.toUpperCase() } : {}),
+        ...(pat !== 'solid' ? { pattern: pat } : {}),
+      });
     }
   }
-  const borderSegments = baseTemplate.borderSegments.map((seg) => ({
-    ...seg,
-    color: borderColorById.get(seg.id) ?? seg.color,
-  }));
+  const borderSegments = skeletonSegments.map((seg) => {
+    const saved = borderById.get(seg.id);
+    return {
+      ...seg,
+      color: saved?.color ?? seg.color,
+      ...(saved?.pattern ? { pattern: saved.pattern } : {}),
+    };
+  });
 
   // 還原表層裝飾配件（同時保留向量配件與具有有效 Blob 的自定義上傳配件）
   const rawItems = Array.isArray(snap.design.decorItems)
@@ -203,6 +228,8 @@ export function sanitizeRestoredSnapshot(
       const accentColor = isHex6(item.accentColor)
         ? item.accentColor.toUpperCase()
         : undefined;
+      const pattern = normalizeRibbonPattern(item.pattern);
+      const accentPattern = normalizeRibbonPattern(item.accentPattern);
 
       return {
         ...item,
@@ -212,6 +239,8 @@ export function sanitizeRestoredSnapshot(
         rotation,
         color,
         ...(accentColor ? { accentColor } : {}),
+        ...(pattern !== 'solid' ? { pattern } : {}),
+        ...(accentPattern !== 'solid' ? { accentPattern } : {}),
         ...(item.typeId === 'custom_image'
           ? {
               tintEnabled: Boolean(item.tintEnabled),
@@ -264,6 +293,7 @@ export function sanitizeRestoredSnapshot(
       templateId,
       borderSegments,
       decorItems,
+      ...(ribbonBorderConfig ? { ribbonBorderConfig } : {}),
     },
     supportSeedHex,
     supportSeedSource,

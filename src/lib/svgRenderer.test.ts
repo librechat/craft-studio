@@ -13,6 +13,8 @@ import {
   recolorDesignWithPalette,
   removeAccessoryByType,
   TEMPLATE_LIST,
+  updateRibbonBorderConfig,
+  VISIBLE_TEMPLATE_LIST,
 } from '@/data/templates';
 import { B8_GEOMETRY } from '@/lib/b8Geometry';
 import { generateSupportPalettes } from '@/lib/colorEngine';
@@ -409,5 +411,80 @@ describe('M2 two-layer SVG templates and modular accessories', () => {
     expect(untintedItem.color).toBe('#E87996');
     expect(tintedItem.tintEnabled).toBe(true);
     expect(tintedItem.color).toBe(morandi.swatches.primary.hex);
+  });
+
+  it('M8.7 hides cream_glue from visible selector while supporting 3-layer ribbon borders and 6 ribbon patterns with root-hoisted defs', () => {
+    // 1. 前端風格選單暫時隱藏奶油膠，僅保留絲帶與韓系貼紙；底層 TEMPLATE_LIST 仍保留相容
+    expect(VISIBLE_TEMPLATE_LIST.map((t) => t.id)).toEqual([
+      'ribbon_ita',
+      'korean_guka',
+    ]);
+    expect(TEMPLATE_LIST.map((t) => t.id)).toContain('cream_glue');
+
+    // 2. 測試三層絲帶組合邊框：底層大蕾絲＋雙層緞帶＋內圈細蕾絲／細緞帶／無
+    let design = createTemplateDesign('ribbon_ita', ['#E87996', '#2E4374', '#E6BE5A']);
+    design = updateRibbonBorderConfig(design, {
+      outerLace: true,
+      ribbonLayers: 2,
+      innerTrim: 'satin',
+    });
+    expect(design.borderSegments.map((s) => s.id)).toEqual([
+      'ribbon_lace_skirt',
+      'ribbon_outer',
+      'ribbon_mid',
+      'ribbon_inner',
+    ]);
+
+    // 為各緞帶分區與緞帶類配件套用不同花色
+    design = {
+      ...design,
+      borderSegments: design.borderSegments.map((seg) => {
+        if (seg.id === 'ribbon_outer') return { ...seg, pattern: 'plaid' };
+        if (seg.id === 'ribbon_mid') return { ...seg, pattern: 'sheer_organdy' };
+        if (seg.id === 'ribbon_inner') return { ...seg, pattern: 'gold_edge' };
+        return seg;
+      }),
+      decorItems: design.decorItems.map((item) => {
+        if (item.typeId === 'bow') {
+          return { ...item, pattern: 'gingham', accentPattern: 'sheer_organdy' };
+        }
+        if (item.typeId === 'bow_tie') {
+          return { ...item, pattern: 'stripe' };
+        }
+        if (item.typeId === 'ribbon_lace_up') {
+          return { ...item, pattern: 'gold_edge' };
+        }
+        return item;
+      }),
+    };
+
+    const { decorSvg, shadowSvg } = buildTwoLayerSvgStrings(design);
+    // 所有 <pattern> 必須集中提升至單一根層 <defs> 且無重複 <defs> 巢狀
+    const defsMatches = decorSvg.match(/<defs>/g) ?? [];
+    expect(defsMatches).toHaveLength(1);
+    expect(decorSvg).toContain('rp-border-ribbon_outer-plaid-');
+    expect(decorSvg).toContain('rp-border-ribbon_mid-sheer_organdy-');
+    expect(decorSvg).toContain('rp-bow-1-p-gingham-');
+    expect(decorSvg).toContain('rp-bow-1-a-sheer_organdy-');
+    expect(decorSvg).toContain('rp-bow_tie-1-stripe-');
+    expect(decorSvg).not.toContain('NaN');
+    expect(decorSvg).not.toContain('undefined');
+    expect(decorSvg).not.toContain('<filter');
+    expect(shadowSvg).not.toContain('<filter');
+
+    // 切換為內圈「無」與內圈「細蕾絲」均能乾淨產出 SVG
+    const noInner = updateRibbonBorderConfig(design, { innerTrim: 'none' });
+    expect(noInner.borderSegments.map((s) => s.id)).toEqual([
+      'ribbon_lace_skirt',
+      'ribbon_outer',
+      'ribbon_mid',
+    ]);
+    expect(buildTwoLayerSvgStrings(noInner).decorSvg).not.toContain('ribbon_inner');
+
+    const laceInner = updateRibbonBorderConfig(design, { innerTrim: 'lace' });
+    expect(laceInner.borderSegments.find((s) => s.id === 'ribbon_inner')?.label).toBe(
+      '內側細蕾絲滾邊'
+    );
+    expect(buildTwoLayerSvgStrings(laceInner).decorSvg).toContain('ribbon_inner');
   });
 });

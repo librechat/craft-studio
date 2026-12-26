@@ -29,12 +29,36 @@ export interface B8Geometry {
   };
 }
 
-/** 固定底層邊框分區（不可移動，但支援分部分獨立換色） */
+/** 緞帶花色／紋理樣式（套用於絲帶邊框之緞帶分區與緞帶類配件） */
+export type RibbonPatternId =
+  | 'solid'
+  | 'gold_edge'
+  | 'plaid'
+  | 'gingham'
+  | 'stripe'
+  | 'sheer_organdy';
+
+/** 絲帶卡套最內圈滾邊款式（無／細緞帶／細蕾絲） */
+export type RibbonInnerTrimStyle = 'none' | 'satin' | 'lace';
+
+/** 絲帶痛卡套三層可組合邊框設定（Milestone 8.7） */
+export interface RibbonBorderConfig {
+  /** 底層｜大蕾絲裙邊（選配，超出 B8 卡套外緣） */
+  outerLace: boolean;
+  /** 中層｜緞帶裙邊（必選：1 單層 或 2 雙層疊加） */
+  ribbonLayers: 1 | 2;
+  /** 最內圈｜細帶滾邊（選配：不壓邊／細緞帶／細蕾絲） */
+  innerTrim: RibbonInnerTrimStyle;
+}
+
+/** 固定底層邊框分區（不可移動，但支援分部分獨立換色與緞帶花色） */
 export interface BorderSegmentState {
   id: string;
   label: string;
   color: string;
   opacity?: number;
+  /** 緞帶花色（僅絲帶邊框之緞帶分區生效；未指定視為 'solid'） */
+  pattern?: RibbonPatternId;
 }
 
 /** 模組化裝飾配件分類（供可展開精簡圖示配件庫分組使用） */
@@ -163,6 +187,10 @@ export interface DecorItemInstance {
   rotation: number;
   color: string;
   accentColor?: string;
+  /** 緞帶類配件主層花色（未指定視為 'solid'） */
+  pattern?: RibbonPatternId;
+  /** 雙色緞帶類配件（如雙層蝴蝶結）內層輔色花色（未指定視為 'solid'） */
+  accentPattern?: RibbonPatternId;
   /** 當 typeId === 'custom_image' 時指向對應 CustomAccessoryAsset.assetId */
   customAssetId?: string;
   /** 自定義配件是否啟用偏色濾鏡（預設 false 保留原色；點擊色票時自動啟用） */
@@ -191,6 +219,8 @@ export interface AccessoryDefinition {
     accentLabel: string;
     defaultAccentColor: string;
   };
+  /** 是否支援緞帶花色／紋理（素色／滾金線／學院格／棋盤格／條紋／微透雪紡） */
+  supportsRibbonPattern?: boolean;
   /** 舊版相容停用標記（仍可渲染舊連結／舊快取，但不於新配件庫顯示） */
   deprecated?: boolean;
   /** 新增同款配件時預設的邊緣安全落點（避開中央 65% 臉部區） */
@@ -207,10 +237,14 @@ export interface TemplateDefinition {
   description: string;
   featuredAccessories: AccessoryTypeId[];
   supportsDualBorderToggle?: boolean;
+  /** 暫時於前端風格選單隱藏（仍保留渲染與舊版分享連結相容，如奶油膠暫緩精修） */
+  hidden?: boolean;
 }
 
 export interface CardDesignState {
   templateId: TemplateStyleId;
   borderSegments: BorderSegmentState[];
   decorItems: DecorItemInstance[];
+  /** 絲帶痛卡套專屬三層邊框結構（未指定時預設為單層緞帶＋內圈細緞帶、無底層大蕾絲） */
+  ribbonBorderConfig?: RibbonBorderConfig;
 }

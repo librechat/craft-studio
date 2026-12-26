@@ -4,6 +4,7 @@ import {
   renderTemplateBorderSegments,
   type RenderedBorderSegment,
 } from '@/lib/borderRenderers';
+import { hoistSvgDefs } from '@/lib/ribbonPatterns';
 import type { CardDesignState, DecorItemInstance } from '@/types/canvas';
 
 export interface RenderedDecorItem {
@@ -42,7 +43,11 @@ export function buildDecorTransform(item: DecorItemInstance): string {
  * 產生兩層式向量渲染模型（供 React 互動預覽與純 SVG 字串輸出共用單一資料來源）
  */
 export function buildTwoLayerRenderModel(design: CardDesignState): TwoLayerRenderModel {
-  const borders = renderTemplateBorderSegments(design.templateId, design.borderSegments);
+  const borders = renderTemplateBorderSegments(
+    design.templateId,
+    design.borderSegments,
+    design.ribbonBorderConfig
+  );
   const items: RenderedDecorItem[] = design.decorItems.map((item) => {
     const def = ACCESSORY_REGISTRY[item.typeId];
     return {
@@ -74,7 +79,7 @@ export function buildTwoLayerSvgStrings(
       ? B8_VIEWBOX
       : `${-safeBleed} ${-safeBleed} ${width} ${height}`;
 
-  const decorBody = [
+  const rawDecorBody = [
     ...borders.map(
       (seg) => `<g data-border-segment="${seg.id}">${seg.decorMarkup}</g>`
     ),
@@ -83,6 +88,9 @@ export function buildTwoLayerSvgStrings(
         `<g data-decor-item="${entry.item.instanceId}" transform="${entry.transform}">${entry.decorMarkup}</g>`
     ),
   ].join('\n');
+
+  // 將所有緞帶花色 <defs> 提升合併至單一根層 <defs>，確保 iOS Safari / LINE WebView Canvas 100% 正常渲染
+  const { defsBlock, body: decorBody } = hoistSvgDefs(rawDecorBody);
 
   const shadowBody = [
     ...borders.map(
@@ -97,7 +105,9 @@ export function buildTwoLayerSvgStrings(
   const svgOpen = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}" width="${width}" height="${height}">`;
 
   return {
-    decorSvg: `${svgOpen}\n${decorBody}\n</svg>`,
+    decorSvg: defsBlock
+      ? `${svgOpen}\n${defsBlock}\n${decorBody}\n</svg>`
+      : `${svgOpen}\n${decorBody}\n</svg>`,
     shadowSvg: `${svgOpen}\n${shadowBody}\n</svg>`,
     bleed: safeBleed,
     width,

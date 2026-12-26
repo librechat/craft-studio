@@ -19,7 +19,14 @@ import {
   ACCESSORY_LIST,
   ACCESSORY_REGISTRY,
 } from '@/data/accessories';
-import { TEMPLATE_DEFINITIONS, TEMPLATE_LIST } from '@/data/templates';
+import {
+  TEMPLATE_DEFINITIONS,
+  VISIBLE_TEMPLATE_LIST,
+} from '@/data/templates';
+import {
+  normalizeRibbonBorderConfig,
+  RIBBON_PATTERN_META,
+} from '@/lib/ribbonPatterns';
 import type {
   AccessoryDefinition,
   AccessoryGroupId,
@@ -27,6 +34,9 @@ import type {
   BorderSegmentState,
   CustomAccessoryAsset,
   DecorItemInstance,
+  RibbonBorderConfig,
+  RibbonInnerTrimStyle,
+  RibbonPatternId,
   SelectedTarget,
   TemplateStyleId,
 } from '@/types/canvas';
@@ -49,6 +59,7 @@ interface LayerInspectorProps {
   /** 手機抽屜內可取消卡片外框避免雙重邊框 */
   borderless?: boolean;
   templateId: TemplateStyleId;
+  ribbonBorderConfig?: RibbonBorderConfig;
   borderSegments: BorderSegmentState[];
   decorItems: DecorItemInstance[];
   customAssets: CustomAccessoryAsset[];
@@ -57,6 +68,7 @@ interface LayerInspectorProps {
   onSelectTemplate: (templateId: TemplateStyleId) => void;
   onResetLayout: () => void;
   onSelectBorderSegment?: (segmentId: string) => void;
+  onUpdateRibbonBorderConfig?: (patch: Partial<RibbonBorderConfig>) => void;
   onToggleCreamGlueMode?: (mode: 'single' | 'dual') => void;
   onPaintTargetColor?: (hex: string) => void;
   onOpenPaletteForTarget?: () => void;
@@ -74,17 +86,23 @@ function AccessoryVectorThumb({
   def,
   color = '#FFFFFF',
   accentColor = '#FFFFFF',
+  pattern,
+  accentPattern,
+  scopeTag = 'lib',
   className = 'h-9 w-9',
 }: {
   def: AccessoryDefinition;
   color?: string;
   accentColor?: string;
+  pattern?: RibbonPatternId;
+  accentPattern?: RibbonPatternId;
+  scopeTag?: string;
   className?: string;
 }) {
   const markup = useMemo(
     () =>
       def.renderDecor({
-        instanceId: `thumb-${def.typeId}`,
+        instanceId: `thumb-${scopeTag}-${def.typeId}`,
         typeId: def.typeId,
         label: def.name,
         x: 0,
@@ -93,8 +111,10 @@ function AccessoryVectorThumb({
         rotation: 0,
         color,
         accentColor,
+        ...(pattern ? { pattern } : {}),
+        ...(accentPattern ? { accentPattern } : {}),
       }),
-    [accentColor, color, def]
+    [accentColor, accentPattern, color, def, pattern, scopeTag]
   );
 
   return (
@@ -117,6 +137,7 @@ export function LayerInspector({
   sectionMode = 'all',
   borderless = false,
   templateId,
+  ribbonBorderConfig,
   borderSegments,
   decorItems,
   customAssets,
@@ -125,6 +146,7 @@ export function LayerInspector({
   onSelectTemplate,
   onResetLayout,
   onSelectBorderSegment,
+  onUpdateRibbonBorderConfig,
   onToggleCreamGlueMode,
   onPaintTargetColor,
   onOpenPaletteForTarget,
@@ -164,6 +186,7 @@ export function LayerInspector({
     : null;
 
   const activeTemplateDef = TEMPLATE_DEFINITIONS[templateId];
+  const resolvedRibbonConfig = normalizeRibbonBorderConfig(ribbonBorderConfig);
   const isCreamDual =
     templateId === 'cream_glue' &&
     borderSegments.length >= 2 &&
@@ -239,9 +262,9 @@ export function LayerInspector({
             </button>
           </div>
 
-          {/* 3 套主流構圖風格切換 */}
-          <div className="grid grid-cols-3 gap-1.5">
-            {TEMPLATE_LIST.map((tpl) => {
+          {/* 主流構圖風格切換（目前聚焦絲帶痛卡套與韓系貼紙咕卡；奶油膠暫緩開放） */}
+          <div className="grid grid-cols-2 gap-1.5">
+            {VISIBLE_TEMPLATE_LIST.map((tpl) => {
               const isActive = tpl.id === templateId;
               return (
                 <button
@@ -250,7 +273,7 @@ export function LayerInspector({
                   onClick={() => onSelectTemplate(tpl.id)}
                   aria-pressed={isActive}
                   title={tpl.description}
-                  className={`flex cursor-pointer flex-col rounded-xl border px-2 py-2 text-left transition ${
+                  className={`flex cursor-pointer flex-col rounded-xl border px-2.5 py-2 text-left transition ${
                     isActive
                       ? 'border-rose-500 bg-rose-50/70 ring-1 ring-rose-300'
                       : 'border-zinc-200 bg-zinc-50/40 hover:border-zinc-300 hover:bg-white'
@@ -275,6 +298,130 @@ export function LayerInspector({
               );
             })}
           </div>
+
+          {/* 舊版奶油膠連結向下相容提示 */}
+          {templateId === 'cream_glue' && (
+            <p className="rounded-xl border border-amber-200 bg-amber-50/70 px-2.5 py-1.5 text-[10.5px] leading-relaxed text-amber-900">
+              目前載入的是舊版奶油膠配方（奶油膠細節精修中，切換風格即可使用全新三層絲帶卡套）。
+            </p>
+          )}
+
+          {/* Milestone 8.7：絲帶痛卡套三層可組合邊框控制列（底層大蕾絲／中層單雙層緞帶／內圈滾邊） */}
+          {templateId === 'ribbon_ita' && onUpdateRibbonBorderConfig && (
+            <div className="flex flex-col gap-1.5 rounded-xl border border-[#f2e4e0] bg-[#fffaf8] p-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-bold text-zinc-800">
+                  絲帶邊框三層結構
+                </span>
+                <span className="text-[10px] text-zinc-400">
+                  點畫布邊框可各別換色／換花色
+                </span>
+              </div>
+
+              {/* 第 1 層：底層大蕾絲裙邊（選配，超出 B8 邊框） */}
+              <div className="flex items-center justify-between gap-2 text-[11px]">
+                <span className="shrink-0 font-medium text-zinc-600">
+                  底層大蕾絲
+                </span>
+                <div className="grid w-36 grid-cols-2 gap-0.5 rounded-lg bg-zinc-200/70 p-0.5">
+                  {(
+                    [
+                      { label: '無', value: false },
+                      { label: '開啟', value: true },
+                    ] as const
+                  ).map((opt) => {
+                    const active = resolvedRibbonConfig.outerLace === opt.value;
+                    return (
+                      <button
+                        key={opt.label}
+                        type="button"
+                        onClick={() =>
+                          onUpdateRibbonBorderConfig({ outerLace: opt.value })
+                        }
+                        aria-pressed={active}
+                        className={`cursor-pointer rounded-md py-0.5 text-[10.5px] font-semibold transition ${
+                          active
+                            ? 'bg-white text-rose-600 shadow-2xs'
+                            : 'text-zinc-500 hover:text-zinc-800'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* 第 2 層：中層緞帶裙邊（必選：單層／雙層） */}
+              <div className="flex items-center justify-between gap-2 text-[11px]">
+                <span className="shrink-0 font-medium text-zinc-600">
+                  中層緞帶裙
+                </span>
+                <div className="grid w-36 grid-cols-2 gap-0.5 rounded-lg bg-zinc-200/70 p-0.5">
+                  {(
+                    [
+                      { label: '單層', value: 1 as const },
+                      { label: '雙層', value: 2 as const },
+                    ] as const
+                  ).map((opt) => {
+                    const active = resolvedRibbonConfig.ribbonLayers === opt.value;
+                    return (
+                      <button
+                        key={opt.label}
+                        type="button"
+                        onClick={() =>
+                          onUpdateRibbonBorderConfig({ ribbonLayers: opt.value })
+                        }
+                        aria-pressed={active}
+                        className={`cursor-pointer rounded-md py-0.5 text-[10.5px] font-semibold transition ${
+                          active
+                            ? 'bg-white text-rose-600 shadow-2xs'
+                            : 'text-zinc-500 hover:text-zinc-800'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* 第 3 層：最內圈細帶滾邊（無／細緞帶／細蕾絲） */}
+              <div className="flex items-center justify-between gap-2 text-[11px]">
+                <span className="shrink-0 font-medium text-zinc-600">
+                  內圈滾邊
+                </span>
+                <div className="grid w-36 grid-cols-3 gap-0.5 rounded-lg bg-zinc-200/70 p-0.5">
+                  {(
+                    [
+                      { label: '無', value: 'none' as RibbonInnerTrimStyle },
+                      { label: '細緞帶', value: 'satin' as RibbonInnerTrimStyle },
+                      { label: '細蕾絲', value: 'lace' as RibbonInnerTrimStyle },
+                    ] as const
+                  ).map((opt) => {
+                    const active = resolvedRibbonConfig.innerTrim === opt.value;
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        onClick={() =>
+                          onUpdateRibbonBorderConfig({ innerTrim: opt.value })
+                        }
+                        aria-pressed={active}
+                        className={`cursor-pointer rounded-md py-0.5 text-[10.5px] font-semibold transition ${
+                          active
+                            ? 'bg-white text-rose-600 shadow-2xs'
+                            : 'text-zinc-500 hover:text-zinc-800'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* 桌機左欄奶油膠專屬：單色／雙色交錯擠花切換（因調色盤已精簡移除底層邊框區） */}
           {sectionMode === 'all' &&
@@ -344,6 +491,9 @@ export function LayerInspector({
                         </p>
                         <p className="font-mono text-[10px] text-zinc-500">
                           {seg.color}
+                          {seg.pattern && seg.pattern !== 'solid'
+                            ? ` · ${RIBBON_PATTERN_META[seg.pattern].shortName}`
+                            : ''}
                         </p>
                       </div>
                     </button>
@@ -392,7 +542,7 @@ export function LayerInspector({
                         className="inline-flex cursor-pointer items-center gap-0.5 font-semibold text-rose-600 hover:text-rose-800"
                       >
                         <Paintbrush className="h-3 w-3" />
-                        更多顏色 →
+                        進調色盤（花色／自訂） →
                       </button>
                     )}
                   </div>
@@ -588,6 +738,9 @@ export function LayerInspector({
                             def.dualColor?.defaultAccentColor ??
                             '#FFFFFF'
                           }
+                          pattern={sampleItem?.pattern}
+                          accentPattern={sampleItem?.accentPattern}
+                          scopeTag={borderless ? 'board-m' : 'board-d'}
                           className="h-8 w-8"
                         />
                         <span className="mt-1 max-w-full truncate text-[10px] font-semibold text-zinc-700">

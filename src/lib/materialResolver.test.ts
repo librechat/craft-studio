@@ -4,6 +4,7 @@ import {
   addAccessoryInstance,
   addCustomAccessoryInstance,
   createTemplateDesign,
+  updateRibbonBorderConfig,
 } from '@/data/templates';
 import { DEFAULT_OVERLAY_TRANSFORM } from '@/lib/b8Geometry';
 import type { CustomAccessoryAsset, CustomOverlayState } from '@/types/canvas';
@@ -119,5 +120,30 @@ describe('materialResolver', () => {
     expect(
       collectExtraBoardHexes(tintedDesign, ['#E87996', '#5B3A82', '#F3C969'])
     ).toContain('#2288EE');
+  });
+
+  it('resolves 3-layer ribbon border segments and pattern labels accurately', () => {
+    let design = createTemplateDesign('ribbon_ita', ['#E87996', '#2E4374', '#E6BE5A']);
+    design = updateRibbonBorderConfig(design, {
+      outerLace: true,
+      ribbonLayers: 2,
+      innerTrim: 'lace',
+    });
+    design = {
+      ...design,
+      borderSegments: design.borderSegments.map((seg) =>
+        seg.id === 'ribbon_outer' ? { ...seg, pattern: 'plaid' } : seg
+      ),
+    };
+
+    const list = resolveMaterialSummary(design);
+    expect(list.some((m) => m.id === 'mat-border-ribbon-lace-skirt')).toBe(true);
+    expect(list.some((m) => m.id === 'mat-border-ribbon-mid')).toBe(true);
+    expect(
+      list.find((m) => m.id === 'mat-border-ribbon-outer')?.itemName
+    ).toContain('學院格紋');
+    expect(
+      list.find((m) => m.id === 'mat-border-ribbon-inner')?.itemName
+    ).toContain('細蕾絲');
   });
 });
