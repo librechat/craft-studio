@@ -8,7 +8,6 @@ import {
   ImagePlus,
   Lock,
   Move,
-  Paintbrush,
   Plus,
   RotateCcw,
   Shapes,
@@ -23,10 +22,8 @@ import {
   TEMPLATE_DEFINITIONS,
   VISIBLE_TEMPLATE_LIST,
 } from '@/data/templates';
-import {
-  normalizeRibbonBorderConfig,
-  RIBBON_PATTERN_META,
-} from '@/lib/ribbonPatterns';
+import { normalizeRibbonBorderConfig } from '@/lib/ribbonPatterns';
+import { HorizontalScrollStrip } from './HorizontalScrollStrip';
 import type {
   AccessoryDefinition,
   AccessoryGroupId,
@@ -40,38 +37,26 @@ import type {
   SelectedTarget,
   TemplateStyleId,
 } from '@/types/canvas';
-import type { ColorPalette } from '@/types/color';
 
 export type LayerInspectorSectionMode = 'all' | 'border_only' | 'accessories_only';
-
-const QUICK_BORDER_COLORS = [
-  { name: '金', hex: '#D4AF37' },
-  { name: '銀', hex: '#C8D0D8' },
-  { name: '玫瑰金', hex: '#E0A29A' },
-  { name: '黑', hex: '#1F1D24' },
-  { name: '白', hex: '#FFFFFF' },
-  { name: '蕾絲米白', hex: '#FAF1E4' },
-] as const;
 
 interface LayerInspectorProps {
   /** 控制顯示範圍：桌機左欄用 'all'（風格＋配件）；手機分頁分別用 'border_only' 與 'accessories_only' */
   sectionMode?: LayerInspectorSectionMode;
   /** 手機抽屜內可取消卡片外框避免雙重邊框 */
   borderless?: boolean;
+  /** 手機緊湊模式：配件庫改為橫向分類膠囊＋5 欄磚格，免除 7 大手風琴垂直捲動 */
+  mobileCompact?: boolean;
   templateId: TemplateStyleId;
   ribbonBorderConfig?: RibbonBorderConfig;
   borderSegments: BorderSegmentState[];
   decorItems: DecorItemInstance[];
   customAssets: CustomAccessoryAsset[];
   selectedTarget: SelectedTarget;
-  activePalette?: ColorPalette;
   onSelectTemplate: (templateId: TemplateStyleId) => void;
   onResetLayout: () => void;
-  onSelectBorderSegment?: (segmentId: string) => void;
   onUpdateRibbonBorderConfig?: (patch: Partial<RibbonBorderConfig>) => void;
   onToggleCreamGlueMode?: (mode: 'single' | 'dual') => void;
-  onPaintTargetColor?: (hex: string) => void;
-  onOpenPaletteForTarget?: () => void;
   onCycleSelectAccessoryType: (typeId: AccessoryTypeId) => void;
   onAddAccessory: (typeId: AccessoryTypeId) => void;
   // 自定義配件上傳與管理
@@ -136,20 +121,17 @@ const DEFAULT_OPEN_GROUPS: Record<TemplateStyleId, AccessoryGroupId> = {
 export function LayerInspector({
   sectionMode = 'all',
   borderless = false,
+  mobileCompact = false,
   templateId,
   ribbonBorderConfig,
   borderSegments,
   decorItems,
   customAssets,
   selectedTarget,
-  activePalette,
   onSelectTemplate,
   onResetLayout,
-  onSelectBorderSegment,
   onUpdateRibbonBorderConfig,
   onToggleCreamGlueMode,
-  onPaintTargetColor,
-  onOpenPaletteForTarget,
   onCycleSelectAccessoryType,
   onAddAccessory,
   onUploadCustomAccessory,
@@ -162,6 +144,9 @@ export function LayerInspector({
   >(() => ({
     [DEFAULT_OPEN_GROUPS[templateId]]: true,
   }));
+  const [mobileAccessoryPill, setMobileAccessoryPill] = useState<
+    'active' | AccessoryGroupId | 'custom'
+  >('active');
   const [prevTemplateId, setPrevTemplateId] = useState<TemplateStyleId>(templateId);
   if (templateId !== prevTemplateId) {
     setPrevTemplateId(templateId);
@@ -423,9 +408,8 @@ export function LayerInspector({
             </div>
           )}
 
-          {/* 桌機左欄奶油膠專屬：單色／雙色交錯擠花切換（因調色盤已精簡移除底層邊框區） */}
-          {sectionMode === 'all' &&
-            activeTemplateDef.supportsDualBorderToggle &&
+          {/* 奶油膠舊版連結專屬：單色／雙色交錯擠花切換 */}
+          {activeTemplateDef.supportsDualBorderToggle &&
             onToggleCreamGlueMode && (
               <div className="flex items-center gap-1 rounded-xl bg-zinc-100/80 p-1 text-[11px]">
                 <button
@@ -452,135 +436,6 @@ export function LayerInspector({
                 </button>
               </div>
             )}
-
-          {/* 手機「邊框」分頁專屬：底層邊框分區點選、奶油膠單／雙色切換與快捷換色列 */}
-          {sectionMode === 'border_only' && onSelectBorderSegment && (
-            <div className="flex flex-col gap-2.5 border-t border-zinc-100 pt-2.5">
-              <div className="flex items-center justify-between text-xs">
-                <span className="inline-flex items-center gap-1 font-semibold text-zinc-700">
-                  <Lock className="h-3 w-3 text-zinc-400" />
-                  底層邊框分區（點選換色）
-                </span>
-                <span className="text-[10px] text-zinc-400">不可移動</span>
-              </div>
-
-              <div className="grid grid-cols-2 gap-1.5">
-                {borderSegments.map((seg) => {
-                  const isSelected =
-                    selectedTarget?.kind === 'border_segment' &&
-                    selectedTarget.segmentId === seg.id;
-                  return (
-                    <button
-                      key={seg.id}
-                      type="button"
-                      onClick={() => onSelectBorderSegment(seg.id)}
-                      aria-pressed={isSelected}
-                      className={`flex cursor-pointer items-center gap-2 rounded-xl border px-2.5 py-2 text-left transition ${
-                        isSelected
-                          ? 'border-rose-500 bg-rose-50/80 ring-2 ring-rose-300/70'
-                          : 'border-zinc-200 bg-zinc-50/60 hover:border-zinc-300 hover:bg-white'
-                      }`}
-                    >
-                      <span
-                        className="h-4.5 w-4.5 shrink-0 rounded-full border border-black/15"
-                        style={{ backgroundColor: seg.color }}
-                      />
-                      <div className="min-w-0">
-                        <p className="truncate text-[11px] font-semibold text-zinc-800">
-                          {seg.label}
-                        </p>
-                        <p className="font-mono text-[10px] text-zinc-500">
-                          {seg.color}
-                          {seg.pattern && seg.pattern !== 'solid'
-                            ? ` · ${RIBBON_PATTERN_META[seg.pattern].shortName}`
-                            : ''}
-                        </p>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {activeTemplateDef.supportsDualBorderToggle && onToggleCreamGlueMode && (
-                <div className="flex items-center gap-1 rounded-xl bg-zinc-100/80 p-1 text-[11px]">
-                  <button
-                    type="button"
-                    onClick={() => onToggleCreamGlueMode('single')}
-                    className={`flex-1 cursor-pointer rounded-lg py-1 font-semibold transition ${
-                      !isCreamDual
-                        ? 'bg-white text-zinc-900 shadow-2xs'
-                        : 'text-zinc-500 hover:text-zinc-800'
-                    }`}
-                  >
-                    單色擠花
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onToggleCreamGlueMode('dual')}
-                    className={`flex-1 cursor-pointer rounded-lg py-1 font-semibold transition ${
-                      isCreamDual
-                        ? 'bg-white text-rose-600 shadow-2xs'
-                        : 'text-zinc-500 hover:text-zinc-800'
-                    }`}
-                  >
-                    雙色交錯
-                  </button>
-                </div>
-              )}
-
-              {/* 選中邊框分區時提供精簡單排快選色票，不需跳出邊框分頁即可即時換色 */}
-              {selectedBorder && onPaintTargetColor && (
-                <div className="rounded-xl border border-rose-200/80 bg-rose-50/40 p-2.5">
-                  <div className="mb-1.5 flex items-center justify-between text-[11px]">
-                    <span className="font-bold text-rose-900">
-                      快速幫「{selectedBorder.label}」換色
-                    </span>
-                    {onOpenPaletteForTarget && (
-                      <button
-                        type="button"
-                        onClick={onOpenPaletteForTarget}
-                        className="inline-flex cursor-pointer items-center gap-0.5 font-semibold text-rose-600 hover:text-rose-800"
-                      >
-                        <Paintbrush className="h-3 w-3" />
-                        進調色盤（花色／自訂） →
-                      </button>
-                    )}
-                  </div>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {activePalette &&
-                      [
-                        activePalette.swatches.primary,
-                        activePalette.swatches.secondary,
-                        activePalette.swatches.accent,
-                      ].map((sw) => (
-                        <button
-                          key={`quick-border-rec-${sw.role}`}
-                          type="button"
-                          onClick={() => onPaintTargetColor(sw.hex)}
-                          title={`套用配方色 ${sw.materialColorName} (${sw.hex})`}
-                          className="h-6.5 w-6.5 cursor-pointer rounded-full border-2 border-white shadow-2xs ring-1 ring-black/15 transition hover:scale-110 active:scale-95"
-                          style={{ backgroundColor: sw.hex }}
-                        />
-                      ))}
-                    <span
-                      className="mx-0.5 h-4 w-px bg-rose-200"
-                      aria-hidden="true"
-                    />
-                    {QUICK_BORDER_COLORS.map((c) => (
-                      <button
-                        key={`quick-border-common-${c.hex}`}
-                        type="button"
-                        onClick={() => onPaintTargetColor(c.hex)}
-                        title={`套用${c.name} (${c.hex})`}
-                        className="h-6 w-6 cursor-pointer rounded-full border border-black/20 transition hover:scale-110 active:scale-95"
-                        style={{ backgroundColor: c.hex }}
-                      />
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
         </>
       )}
 
@@ -651,9 +506,303 @@ export function LayerInspector({
         ) : null)}
 
       {/* =====================================================================
-          區塊 B：畫板使用中配件 ＋ 可摺疊分類配件庫 ＋ 自定義配件上傳
+          區塊 B：畫板使用中配件 ＋ 分類配件庫 ＋ 自定義配件上傳
+          - 手機緊湊模式（mobileCompact）：頂部橫向分類膠囊（使用中 / 7 分類 / ＋自訂）＋ 5 欄磚格，極大幅減少垂直捲動
+          - 桌機寬版：保留使用中區塊 ＋ 可摺疊 7 大分類配件庫 ＋ 自定義配件上傳
          ===================================================================== */}
-      {showAccessoriesSection && (
+      {showAccessoriesSection && mobileCompact ? (
+        <div className="flex flex-col gap-2">
+          <input
+            ref={customAccessoryInputRef}
+            type="file"
+            accept="image/*"
+            onChange={handleAccessoryFileChange}
+            className="sr-only"
+            aria-label="上傳自定義透明去背配件圖"
+          />
+
+          {/* 橫向可滑動分類膠囊列（支援手機觸控滑動 ＋ 桌機滑鼠滾輪／按住拖曳／左右箭頭） */}
+          <HorizontalScrollStrip
+            role="tablist"
+            ariaLabel="手機配件分類"
+            className="gap-1.5 pb-1"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mobileAccessoryPill === 'active'}
+              onClick={() => setMobileAccessoryPill('active')}
+              className={`inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold transition ${
+                mobileAccessoryPill === 'active'
+                  ? 'bg-rose-500 text-white shadow-2xs'
+                  : 'border border-zinc-200 bg-zinc-50 text-zinc-700 hover:border-rose-300'
+              }`}
+            >
+              <span>使用中</span>
+              <span
+                className={`rounded-full px-1 font-mono text-[9.5px] ${
+                  mobileAccessoryPill === 'active'
+                    ? 'bg-white/25 text-white'
+                    : 'bg-zinc-200 text-zinc-700'
+                }`}
+              >
+                {decorItems.length}
+              </span>
+            </button>
+
+            {groupedLibrary.map(({ group, items }) => {
+              const isSelected = mobileAccessoryPill === group.id;
+              const placedCount = items.reduce(
+                (sum, def) =>
+                  sum + decorItems.filter((i) => i.typeId === def.typeId).length,
+                0
+              );
+              return (
+                <button
+                  key={`pill-${group.id}`}
+                  type="button"
+                  role="tab"
+                  aria-selected={isSelected}
+                  onClick={() => setMobileAccessoryPill(group.id)}
+                  className={`inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold transition ${
+                    isSelected
+                      ? 'bg-zinc-900 text-white shadow-2xs'
+                      : 'border border-zinc-200 bg-white text-zinc-600 hover:border-zinc-300 hover:text-zinc-900'
+                  }`}
+                >
+                  <span>{group.shortLabel}</span>
+                  {placedCount > 0 && (
+                    <span
+                      className={`h-1.5 w-1.5 rounded-full ${
+                        isSelected ? 'bg-rose-400' : 'bg-rose-500'
+                      }`}
+                      aria-hidden="true"
+                    />
+                  )}
+                </button>
+              );
+            })}
+
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mobileAccessoryPill === 'custom'}
+              onClick={() => setMobileAccessoryPill('custom')}
+              className={`inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold transition ${
+                mobileAccessoryPill === 'custom'
+                  ? 'bg-indigo-600 text-white shadow-2xs'
+                  : 'border border-dashed border-rose-300 bg-rose-50/60 text-rose-700 hover:bg-rose-50'
+              }`}
+            >
+              <ImagePlus className="h-3 w-3" />
+              <span>自訂{customAssets.length > 0 ? `(${customAssets.length})` : ''}</span>
+            </button>
+          </HorizontalScrollStrip>
+
+          {/* 依目前選中膠囊呈現精簡 5 欄磚格或自訂上傳區 */}
+          {mobileAccessoryPill === 'active' ? (
+            activeBoardDefs.length > 0 ? (
+              <div className="grid grid-cols-5 gap-1.5">
+                {activeBoardDefs.map((def) => {
+                  const matches = decorItems.filter(
+                    (item) => item.typeId === def.typeId
+                  );
+                  const count = matches.length;
+                  const isFull = count >= def.maxCount;
+                  const activeIndex = selectedItem
+                    ? matches.findIndex(
+                        (i) => i.instanceId === selectedItem.instanceId
+                      )
+                    : -1;
+                  const isActiveType = activeIndex !== -1;
+                  const sampleItem = isActiveType ? selectedItem : matches[0];
+
+                  return (
+                    <div
+                      key={`m-board-${def.typeId}`}
+                      className={`relative flex flex-col items-center rounded-xl border p-1 transition ${
+                        isActiveType
+                          ? 'border-rose-400 bg-rose-50/75 ring-1 ring-rose-200'
+                          : 'border-zinc-200/90 bg-zinc-50/50'
+                      }`}
+                    >
+                      <span
+                        className={`pointer-events-none absolute top-0.5 left-0.5 rounded-full px-1 font-mono text-[8.5px] leading-tight font-bold ${
+                          isActiveType
+                            ? 'bg-rose-500 text-white'
+                            : 'bg-zinc-200/90 text-zinc-700'
+                        }`}
+                      >
+                        {isActiveType && count > 1
+                          ? `${activeIndex + 1}/${count}`
+                          : `×${count}`}
+                      </span>
+
+                      <button
+                        type="button"
+                        disabled={isFull}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onAddAccessory(def.typeId);
+                        }}
+                        aria-label={`新增一個${def.name}`}
+                        className="absolute top-0.5 right-0.5 flex h-4 w-4 cursor-pointer items-center justify-center rounded-full border border-zinc-200 bg-white text-zinc-600 shadow-2xs transition hover:border-rose-400 hover:bg-rose-500 hover:text-white disabled:cursor-not-allowed disabled:opacity-35"
+                      >
+                        <Plus className="h-2.5 w-2.5" />
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => onCycleSelectAccessoryType(def.typeId)}
+                        className="flex w-full cursor-pointer flex-col items-center pt-2"
+                      >
+                        <AccessoryVectorThumb
+                          def={def}
+                          color={sampleItem?.color ?? '#FFFFFF'}
+                          accentColor={
+                            sampleItem?.accentColor ??
+                            def.dualColor?.defaultAccentColor ??
+                            '#FFFFFF'
+                          }
+                          pattern={sampleItem?.pattern}
+                          accentPattern={sampleItem?.accentPattern}
+                          scopeTag="board-m"
+                          className="h-7 w-7"
+                        />
+                        <span className="mt-0.5 max-w-full truncate text-[9.5px] font-semibold text-zinc-700">
+                          {def.shortName}
+                        </span>
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-zinc-200 bg-zinc-50/60 px-3 py-3 text-center">
+                <p className="text-[11px] text-zinc-500">
+                  畫板目前尚無小配件，請點上方任一分類挑選新增
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setMobileAccessoryPill('ribbons_chains')}
+                  className="cursor-pointer rounded-full bg-rose-500 px-3 py-1 text-[11px] font-bold text-white"
+                >
+                  前往緞帶與鍊條 →
+                </button>
+              </div>
+            )
+          ) : mobileAccessoryPill === 'custom' ? (
+            <div className="flex flex-col gap-2">
+              <button
+                type="button"
+                onClick={() => customAccessoryInputRef.current?.click()}
+                className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-dashed border-rose-300 bg-rose-50/40 px-3 py-2 text-xs font-semibold text-rose-700 transition hover:border-rose-400 hover:bg-rose-50"
+              >
+                <ImagePlus className="h-3.5 w-3.5" />
+                上傳自定義去背配件圖（PNG / WebP）
+              </button>
+              {customAssets.length > 0 && (
+                <div className="flex flex-col gap-1.5">
+                  {customAssets.map((asset) => {
+                    const matches = decorItems.filter(
+                      (i) =>
+                        i.typeId === 'custom_image' &&
+                        i.customAssetId === asset.assetId
+                    );
+                    const count = matches.length;
+                    const isFull = count >= ACCESSORY_REGISTRY.custom_image.maxCount;
+                    return (
+                      <div
+                        key={`m-asset-${asset.assetId}`}
+                        className="flex items-center justify-between gap-2 rounded-xl border border-zinc-200 bg-zinc-50/60 px-2 py-1.5"
+                      >
+                        <button
+                          type="button"
+                          disabled={count === 0}
+                          onClick={() => onCycleSelectCustomAsset(asset.assetId)}
+                          className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-left disabled:cursor-default"
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={asset.objectUrl}
+                            alt={asset.name}
+                            className="h-7 w-7 shrink-0 rounded border border-zinc-200 bg-white object-contain"
+                          />
+                          <span className="truncate text-[11px] font-semibold text-zinc-800">
+                            {asset.name}
+                          </span>
+                          <span className="rounded-full bg-zinc-200 px-1.5 font-mono text-[9.5px] font-bold text-zinc-700">
+                            {count}
+                          </span>
+                        </button>
+                        <div className="flex shrink-0 items-center gap-1">
+                          <button
+                            type="button"
+                            disabled={isFull}
+                            onClick={() => onAddCustomAccessoryInstance(asset.assetId)}
+                            className="inline-flex cursor-pointer items-center gap-0.5 rounded-lg border border-zinc-200 bg-white px-2 py-1 text-[10px] font-semibold text-zinc-700 disabled:opacity-40"
+                          >
+                            <Plus className="h-3 w-3" />
+                            新增
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onDeleteCustomAsset(asset.assetId)}
+                            aria-label={`移除臨時配件 ${asset.name}`}
+                            className="cursor-pointer rounded-lg p-1 text-zinc-400 hover:bg-red-50 hover:text-red-600"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="grid grid-cols-5 gap-1.5">
+              {(
+                groupedLibrary.find((entry) => entry.group.id === mobileAccessoryPill)
+                  ?.items ?? []
+              ).map((def) => {
+                const count = decorItems.filter((i) => i.typeId === def.typeId).length;
+                const isFull = count >= def.maxCount;
+                return (
+                  <button
+                    key={`m-lib-${def.typeId}`}
+                    type="button"
+                    disabled={isFull}
+                    onClick={() => onAddAccessory(def.typeId)}
+                    title={
+                      isFull
+                        ? `${def.name}已達上限 (${def.maxCount})`
+                        : `新增「${def.name}」到畫板`
+                    }
+                    className="relative flex cursor-pointer flex-col items-center rounded-xl border border-zinc-200/80 bg-zinc-50/50 px-1 py-1.5 transition hover:border-rose-300 hover:bg-rose-50/50 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    {count > 0 && (
+                      <span className="absolute top-0.5 right-0.5 rounded-full bg-rose-500 px-1 font-mono text-[8.5px] leading-tight font-bold text-white">
+                        {count}
+                      </span>
+                    )}
+                    <AccessoryVectorThumb
+                      def={def}
+                      color="#FFFFFF"
+                      accentColor="#FFFFFF"
+                      scopeTag="lib-m"
+                      className="h-7 w-7"
+                    />
+                    <span className="mt-0.5 max-w-full truncate text-[9.5px] font-medium text-zinc-700">
+                      {def.shortName}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      ) : showAccessoriesSection ? (
         <>
           <div className={showBorderSection ? 'border-t border-zinc-100 pt-2.5' : ''}>
             <div className="mb-1.5 flex items-center justify-between text-xs">
@@ -991,7 +1140,7 @@ export function LayerInspector({
             )}
           </div>
         </>
-      )}
+      ) : null}
     </div>
   );
 }

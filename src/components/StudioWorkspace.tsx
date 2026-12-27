@@ -12,6 +12,8 @@ import {
   ImagePlus,
   Layers,
   Link2,
+  Maximize2,
+  Minimize2,
   Palette,
   Redo2,
   RotateCcw,
@@ -122,6 +124,7 @@ import { StencilExportModal } from './StencilExportModal';
 import { SwatchPanel, type ColorPanelTab } from './SwatchPanel';
 
 type MobileToolTab = 'border' | 'accessories' | 'palette' | 'overlay';
+type MobileDrawerHeight = 'collapsed' | 'standard' | 'tall';
 
 const DEMO_CARD_URL = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ''}/demo-card.svg`;
 
@@ -191,12 +194,16 @@ export function StudioWorkspace({
   const [swatches, setSwatches] = useState<ExtractedSwatch[]>([]);
   const [recentCustomColors, setRecentCustomColors] = useState<string[]>([]);
 
-  // 右側面板分頁（全域整卡配方 vs. 單件換色）與手機／窄版 4 格工具抽屜狀態
+  // 右側面板分頁（全域整卡配方 vs. 單件換色）與手機／窄版 4 格三段高度抽屜狀態（收合 0% / 標準 35% / 加高 62%）
   const [colorPanelTab, setColorPanelTab] =
     useState<ColorPanelTab>('global_recipe');
   const [mobileToolTab, setMobileToolTab] = useState<MobileToolTab>('border');
-  const [isMobileToolsCollapsed, setIsMobileToolsCollapsed] =
-    useState<boolean>(false);
+  const [mobileDrawerHeight, setMobileDrawerHeight] =
+    useState<MobileDrawerHeight>('standard');
+  const isMobileToolsCollapsed = mobileDrawerHeight === 'collapsed';
+  const snapMobileDrawerFromTall = () => {
+    setMobileDrawerHeight((prev) => (prev === 'tall' ? 'standard' : prev));
+  };
   const [exportMenuOpen, setExportMenuOpen] = useState<boolean>(false);
   const headerPhotoInputRef = useRef<HTMLInputElement | null>(null);
   const exportMenuRef = useRef<HTMLDivElement | null>(null);
@@ -966,6 +973,7 @@ export function StudioWorkspace({
           ),
         },
       }));
+      snapMobileDrawerFromTall();
       return;
     }
 
@@ -991,6 +999,7 @@ export function StudioWorkspace({
           }),
         },
       }));
+      snapMobileDrawerFromTall();
     }
   };
 
@@ -1053,9 +1062,10 @@ export function StudioWorkspace({
     if (target || (customOverlay && innerControlMode === 'overlay')) {
       setColorPanelTab('part_color');
       // 只有「直接點擊畫板上的配件或邊框」且工具抽屜未收合時，才自動切換底部工具至調色盤；
-      // 若是從配件庫或邊框面板內點選，則保留目前分頁以方便輪替選取多個物件
+      // 若是從配件庫面板內點選，則保留目前分頁以方便輪替選取多個物件
       if (target && options?.source === 'canvas' && !isMobileToolsCollapsed) {
         setMobileToolTab('palette');
+        snapMobileDrawerFromTall();
       }
     } else {
       setColorPanelTab('global_recipe');
@@ -1224,6 +1234,7 @@ export function StudioWorkspace({
       activePaletteStyleId: palette.styleId,
       design: recolorDesignWithPalette(prev.design, palette),
     }));
+    snapMobileDrawerFromTall();
     trackEvent({
       name: 'select_style',
       params: {
@@ -1306,6 +1317,7 @@ export function StudioWorkspace({
       activePaletteStyleId: palette.styleId,
       design: recolorDesignWithPalette(prev.design, palette),
     }));
+    snapMobileDrawerFromTall();
     trackEvent({
       name: 'select_style',
       params: {
@@ -1320,6 +1332,7 @@ export function StudioWorkspace({
   const handlePaintTargetColor = (hex: string) => {
     pendingAppliedCustomHexRef.current = null;
     applyColorToSelectedTarget(hex);
+    snapMobileDrawerFromTall();
   };
 
   const handlePreviewPartCustomColor = (hex: string) => {
@@ -1483,6 +1496,7 @@ export function StudioWorkspace({
       instanceId: result.addedItem.instanceId,
     });
     setColorPanelTab('part_color');
+    snapMobileDrawerFromTall();
   };
 
   const handleCycleSelectAccessoryType = (typeId: AccessoryTypeId) => {
@@ -2026,7 +2040,7 @@ export function StudioWorkspace({
 
   const handleSelectMobileTab = (tab: MobileToolTab) => {
     setMobileToolTab(tab);
-    setIsMobileToolsCollapsed(false);
+    setMobileDrawerHeight((prev) => (prev === 'collapsed' ? 'standard' : prev));
   };
 
   const sharedSwatchProps = {
@@ -2089,17 +2103,10 @@ export function StudioWorkspace({
     decorItems: design.decorItems,
     customAssets: Object.values(customAssets),
     selectedTarget: effectiveTarget,
-    activePalette,
     onSelectTemplate: handleSelectTemplate,
     onResetLayout: handleResetLayout,
-    onSelectBorderSegment: (segmentId: string) =>
-      handleSelectTarget(
-        { kind: 'border_segment', segmentId },
-        { source: 'panel' }
-      ),
     onUpdateRibbonBorderConfig: handleUpdateRibbonBorderConfig,
     onToggleCreamGlueMode: handleToggleCreamGlueMode,
-    onPaintTargetColor: handlePaintTargetColor,
     onCycleSelectAccessoryType: handleCycleSelectAccessoryType,
     onAddAccessory: handleAddAccessory,
     onUploadCustomAccessory: (file: File) => {
@@ -2456,52 +2463,91 @@ export function StudioWorkspace({
           <OverlayPanel {...sharedOverlayProps} />
         </div>
 
-        {/* 【手機／窄版專屬】可收合工具抽屜（高度約 35%，為上方畫板保留寬敞操作空間） */}
+        {/* 【手機／窄版專屬】三段高度工具抽屜（收合 0% ↔ 標準 35% ↔ 加高瀏覽 62%，挑選物件或配方後自動回 35%） */}
         <div
-          className={`order-2 flex shrink-0 flex-col bg-white lg:hidden ${
-            isMobileToolsCollapsed
+          data-drawer-height={mobileDrawerHeight}
+          className={`order-2 flex shrink-0 flex-col bg-white transition-[height] duration-200 ease-out lg:hidden ${
+            mobileDrawerHeight === 'collapsed'
               ? 'h-auto'
-              : 'h-[35dvh] max-h-[38dvh] min-h-[188px]'
+              : mobileDrawerHeight === 'tall'
+                ? 'h-[62dvh] max-h-[65dvh] min-h-[296px]'
+                : 'h-[35dvh] max-h-[38dvh] min-h-[192px]'
           }`}
         >
-          {/* 抽屜頂條：目前分頁標題 ＋ 一鍵收合／展開工具鈕 */}
-          <div className="flex shrink-0 items-center justify-between border-b border-[#f0e4e0] bg-zinc-50/90 px-3 py-1.5">
-            <span className="text-[11px] font-bold text-zinc-700">
+          {/* 抽屜頂條：目前分頁標題 ＋ 三段高度切換（加高／恢復高度 ＋ 收合／展開） */}
+          <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[#f0e4e0] bg-zinc-50/90 px-3 py-1.5">
+            <span className="truncate text-[11px] font-bold text-zinc-700">
               {isMobileToolsCollapsed
                 ? '已收合工具區（可自由拖拉／縮放畫布配件）'
                 : mobileTabLabels[mobileToolTab]}
             </span>
-            <button
-              type="button"
-              onClick={() => setIsMobileToolsCollapsed((prev) => !prev)}
-              aria-expanded={!isMobileToolsCollapsed}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-zinc-200 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-zinc-700 shadow-2xs transition hover:border-rose-300 hover:text-rose-600"
-            >
-              {isMobileToolsCollapsed ? (
-                <>
-                  <ChevronUp className="h-3.5 w-3.5 text-rose-500" />
-                  展開工具
-                </>
-              ) : (
-                <>
-                  <ChevronDown className="h-3.5 w-3.5 text-zinc-500" />
-                  收合工具
-                </>
+            <div className="flex shrink-0 items-center gap-1.5">
+              {!isMobileToolsCollapsed && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setMobileDrawerHeight((prev) =>
+                      prev === 'tall' ? 'standard' : 'tall'
+                    )
+                  }
+                  aria-pressed={mobileDrawerHeight === 'tall'}
+                  title={
+                    mobileDrawerHeight === 'tall'
+                      ? '恢復 35% 標準高度'
+                      : '暫時加高至 62% 方便瀏覽配件與靈感庫（點選後自動縮回）'
+                  }
+                  className={`inline-flex cursor-pointer items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold shadow-2xs transition ${
+                    mobileDrawerHeight === 'tall'
+                      ? 'border-rose-300 bg-rose-50 text-rose-700'
+                      : 'border-zinc-200 bg-white text-zinc-600 hover:border-rose-300 hover:text-rose-600'
+                  }`}
+                >
+                  {mobileDrawerHeight === 'tall' ? (
+                    <>
+                      <Minimize2 className="h-3 w-3" />
+                      恢復高度
+                    </>
+                  ) : (
+                    <>
+                      <Maximize2 className="h-3 w-3" />
+                      加高
+                    </>
+                  )}
+                </button>
               )}
-            </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setMobileDrawerHeight((prev) =>
+                    prev === 'collapsed' ? 'standard' : 'collapsed'
+                  )
+                }
+                aria-expanded={!isMobileToolsCollapsed}
+                className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-zinc-200 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-zinc-700 shadow-2xs transition hover:border-rose-300 hover:text-rose-600"
+              >
+                {isMobileToolsCollapsed ? (
+                  <>
+                    <ChevronUp className="h-3.5 w-3.5 text-rose-500" />
+                    展開工具
+                  </>
+                ) : (
+                  <>
+                    <ChevronDown className="h-3.5 w-3.5 text-zinc-500" />
+                    收合工具
+                  </>
+                )}
+              </button>
+            </div>
           </div>
 
           {!isMobileToolsCollapsed && (
-            <div className="min-h-0 flex-1 overflow-y-auto px-3.5 py-3">
+            <div className="min-h-0 flex-1 overflow-y-auto px-3 py-2.5">
               {mobileToolTab === 'border' && (
                 <LayerInspector
                   sectionMode="border_only"
                   borderless
+                  mobileCompact
                   {...sharedLayerProps}
-                  onOpenPaletteForTarget={() => {
-                    setColorPanelTab('part_color');
-                    setMobileToolTab('palette');
-                  }}
                 />
               )}
               {mobileToolTab === 'overlay' && (
@@ -2513,6 +2559,7 @@ export function StudioWorkspace({
                     setInnerControlMode('overlay');
                     setColorPanelTab('part_color');
                     setMobileToolTab('palette');
+                    snapMobileDrawerFromTall();
                   }}
                 />
               )}
@@ -2520,11 +2567,16 @@ export function StudioWorkspace({
                 <LayerInspector
                   sectionMode="accessories_only"
                   borderless
+                  mobileCompact
                   {...sharedLayerProps}
                 />
               )}
               {mobileToolTab === 'palette' && (
-                <SwatchPanel borderless {...sharedSwatchProps} />
+                <SwatchPanel
+                  borderless
+                  mobileCompact
+                  {...sharedSwatchProps}
+                />
               )}
             </div>
           )}

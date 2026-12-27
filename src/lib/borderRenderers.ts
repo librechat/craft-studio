@@ -214,7 +214,8 @@ function buildPleatedRibbonSkirtLayer(
     cornerOutReach: number;
     backBandOutset: number;
     highlightOutset: number;
-    showInnerHem: boolean;
+    /** 無內圈滾邊時，改以立體褶皺裙邊收口（內緣向內自然延伸出波浪褶裙，不再是生硬直角方框） */
+    innerRuffleReach?: number;
   }
 ): RenderedBorderSegment {
   const color = sanitizeHex(seg.color, '#FFFFFF');
@@ -223,6 +224,8 @@ function buildPleatedRibbonSkirtLayer(
 
   const skirtBaseX = opts.baseInset;
   const skirtBaseY = opts.baseInset;
+  const hasInnerRuffle = Boolean(opts.innerRuffleReach && opts.innerRuffleReach > 0);
+  const innerReachBase = opts.innerRuffleReach ?? 0;
   const outerPleatsDecor: string[] = [];
   const outerPleatsShadow: string[] = [];
 
@@ -237,7 +240,17 @@ function buildPleatedRibbonSkirtLayer(
   ) => {
     const fillVal = isRaised || ot.isUncoloredWhite ? surface.fill : surface.recessedFill;
     const fillOp = isRaised || ot.isUncoloredWhite ? surface.fillOpacity : surface.recessedOpacity;
-    const d = `M ${(-halfInner).toFixed(1)} 2 L ${(-halfOuter).toFixed(1)} ${(-outReach).toFixed(1)} Q 0 ${(-outReach - 2.4).toFixed(1)} ${halfOuter.toFixed(1)} ${(-outReach).toFixed(1)} L ${halfInner.toFixed(1)} 2 Z`;
+    const inReach = hasInnerRuffle
+      ? isRaised
+        ? innerReachBase
+        : Math.max(3, innerReachBase - 2.4)
+      : 2;
+    const inHalf = hasInnerRuffle
+      ? halfInner * (isRaised ? 1.08 : 0.95)
+      : halfInner;
+    const d = hasInnerRuffle
+      ? `M ${(-inHalf).toFixed(1)} ${inReach.toFixed(1)} L ${(-halfOuter).toFixed(1)} ${(-outReach).toFixed(1)} Q 0 ${(-outReach - 2.4).toFixed(1)} ${halfOuter.toFixed(1)} ${(-outReach).toFixed(1)} L ${inHalf.toFixed(1)} ${inReach.toFixed(1)} Q 0 ${(inReach + 2.6).toFixed(1)} ${(-inHalf).toFixed(1)} ${inReach.toFixed(1)} Z`
+      : `M ${(-halfInner).toFixed(1)} 2 L ${(-halfOuter).toFixed(1)} ${(-outReach).toFixed(1)} Q 0 ${(-outReach - 2.4).toFixed(1)} ${halfOuter.toFixed(1)} ${(-outReach).toFixed(1)} L ${halfInner.toFixed(1)} 2 Z`;
 
     outerPleatsShadow.push(
       `<g transform="translate(${(cx + 2).toFixed(1)} ${(cy + 3).toFixed(1)}) rotate(${angle})">
@@ -250,25 +263,35 @@ function buildPleatedRibbonSkirtLayer(
          <path d="M ${(-halfOuter + 2).toFixed(1)} ${(-outReach + 2.8).toFixed(1)} Q 0 ${(-outReach + 0.3).toFixed(1)} ${(halfOuter - 2).toFixed(1)} ${(-outReach + 2.8).toFixed(1)}" fill="none" stroke="${surface.goldHighlight}" stroke-width="0.95" stroke-dasharray="3 2.5" stroke-linecap="round"/>`
       : `<path d="M ${(-halfOuter + 1.5).toFixed(1)} ${(-outReach + 2.6).toFixed(1)} Q 0 ${(-outReach + 0.4).toFixed(1)} ${(halfOuter - 1.5).toFixed(1)} ${(-outReach + 2.6).toFixed(1)}" fill="none" stroke="${surface.isSheer ? ot.fill : ot.detailInk}" stroke-opacity="${surface.isSheer ? '0.86' : (ot.detailInkOpacity * 0.45).toFixed(2)}" stroke-width="${surface.isSheer ? '1.65' : '0.85'}" stroke-linecap="round"/>`;
 
+    const innerRuffleEdgeMarkup = hasInnerRuffle
+      ? surface.hasGoldEdge
+        ? `<path d="M ${(-inHalf + 1.8).toFixed(1)} ${(inReach - 1.2).toFixed(1)} Q 0 ${(inReach + 1.2).toFixed(1)} ${(inHalf - 1.8).toFixed(1)} ${(inReach - 1.2).toFixed(1)}" fill="none" stroke="${surface.goldStroke}" stroke-width="2.2" stroke-linecap="round"/>
+           <path d="M ${(-inHalf + 2.2).toFixed(1)} ${(inReach - 1.2).toFixed(1)} Q 0 ${(inReach + 1.2).toFixed(1)} ${(inHalf - 2.2).toFixed(1)} ${(inReach - 1.2).toFixed(1)}" fill="none" stroke="${surface.goldHighlight}" stroke-width="0.85" stroke-dasharray="2.8 2.2" stroke-linecap="round"/>`
+        : `<path d="M ${(-inHalf + 1.6).toFixed(1)} ${(inReach - 1.1).toFixed(1)} Q 0 ${(inReach + 1.1).toFixed(1)} ${(inHalf - 1.6).toFixed(1)} ${(inReach - 1.1).toFixed(1)}" fill="none" stroke="${surface.isSheer ? ot.fill : ot.detailInk}" stroke-opacity="${surface.isSheer ? '0.84' : (ot.detailInkOpacity * 0.45).toFixed(2)}" stroke-width="${surface.isSheer ? '1.5' : '0.85'}" stroke-linecap="round"/>`
+      : '';
+
     const sheerEdgeHighlight = surface.isSheer
       ? `<path d="M ${(-halfOuter + 2).toFixed(1)} ${(-outReach + 1.2).toFixed(1)} Q 0 ${(-outReach - 1).toFixed(1)} ${(halfOuter - 2).toFixed(1)} ${(-outReach + 1.2).toFixed(1)}" fill="none" stroke="#FFFFFF" stroke-opacity="0.72" stroke-width="1.05" stroke-linecap="round"/>`
       : '';
+
+    const creaseStartY = hasInnerRuffle ? inReach - 2.2 : 0.5;
 
     outerPleatsDecor.push(
       `<g transform="translate(${cx.toFixed(1)} ${cy.toFixed(1)}) rotate(${angle})">
         <path d="${d}" fill="${fillVal}" fill-opacity="${fillOp}" stroke="${ot.ink}" stroke-width="1.45" stroke-linejoin="round"/>
         ${
           !ot.isUncoloredWhite && isRaised && !surface.isSheer
-            ? `<path d="M ${(-halfOuter + 2).toFixed(1)} ${(-outReach + 2).toFixed(1)} L ${(-halfInner + 1.5).toFixed(1)} 1 L ${(-halfInner + 5).toFixed(1)} 1 L ${(-halfOuter + 5.5).toFixed(1)} ${(-outReach + 1.5).toFixed(1)} Z" fill="${ot.shade}" fill-opacity="${(ot.shadeOpacity * 0.56).toFixed(2)}"/>`
+            ? `<path d="M ${(-halfOuter + 2).toFixed(1)} ${(-outReach + 2).toFixed(1)} L ${(-inHalf + 1.5).toFixed(1)} ${(inReach - 1).toFixed(1)} L ${(-inHalf + 5).toFixed(1)} ${(inReach - 1).toFixed(1)} L ${(-halfOuter + 5.5).toFixed(1)} ${(-outReach + 1.5).toFixed(1)} Z" fill="${ot.shade}" fill-opacity="${(ot.shadeOpacity * 0.56).toFixed(2)}"/>`
             : ''
         }
-        <path d="M ${(-halfInner * 0.45).toFixed(1)} 0.5 L ${(-halfOuter * 0.52).toFixed(1)} ${(-outReach + 3.2).toFixed(1)} M ${(halfInner * 0.45).toFixed(1)} 0.5 L ${(halfOuter * 0.52).toFixed(1)} ${(-outReach + 3.2).toFixed(1)}" fill="none" stroke="${ot.detailInk}" stroke-opacity="${(ot.detailInkOpacity * (surface.isSheer ? 0.38 : 0.6)).toFixed(2)}" stroke-width="0.95" stroke-linecap="round"/>
+        <path d="M ${(-inHalf * 0.45).toFixed(1)} ${creaseStartY.toFixed(1)} L ${(-halfOuter * 0.52).toFixed(1)} ${(-outReach + 3.2).toFixed(1)} M ${(inHalf * 0.45).toFixed(1)} ${creaseStartY.toFixed(1)} L ${(halfOuter * 0.52).toFixed(1)} ${(-outReach + 3.2).toFixed(1)}" fill="none" stroke="${ot.detailInk}" stroke-opacity="${(ot.detailInkOpacity * (surface.isSheer ? 0.38 : 0.6)).toFixed(2)}" stroke-width="0.95" stroke-linecap="round"/>
         ${
           isRaised && (ot.glintOpacity > 0 || surface.isSheer)
             ? `<path d="M ${(-halfOuter * 0.55).toFixed(1)} ${(-outReach * 0.58).toFixed(1)} Q 0 ${(-outReach * 0.68).toFixed(1)} ${(halfOuter * 0.55).toFixed(1)} ${(-outReach * 0.58).toFixed(1)}" fill="none" stroke="#FFFFFF" stroke-opacity="${surface.isSheer ? '0.68' : (ot.glintOpacity * 0.72).toFixed(2)}" stroke-width="${surface.isSheer ? '2.4' : '2.0'}" stroke-linecap="round"/>`
             : ''
         }
         ${goldEdgeMarkup}
+        ${innerRuffleEdgeMarkup}
         ${sheerEdgeHighlight}
       </g>`
     );
@@ -365,17 +388,14 @@ function buildPleatedRibbonSkirtLayer(
     buildBoxPleatFlap(p.cx, p.cy, p.angle, p.halfInner, p.halfOuter, p.outReach, true);
   }
 
-  // 外側裙邊打底環帶（微透雪紡降不透明度以維持透膚感；其餘確保褶片縫隙不漏白）
+  // 外側裙邊打底環帶（微透雪紡降不透明度維持透膚感；無內圈滾邊時不繪生硬內框線，讓摺裙自然收邊）
   const o = opts.backBandOutset;
   const r = Math.max(8, 18 - Math.max(0, o));
-  const skirtBackBand = `M ${o} ${o + r} Q ${o} ${o} ${o + r} ${o} L ${W - o - r} ${o} Q ${W - o} ${o} ${W - o} ${o + r} L ${W - o} ${H - o - r} Q ${W - o} ${H - o} ${W - o - r} ${H - o} L ${o + r} ${H - o} Q ${o} ${H - o} ${o} ${H - o - r} Z M ${skirtBaseX} ${skirtBaseY} L ${skirtBaseX} ${H - skirtBaseY} L ${W - skirtBaseX} ${H - skirtBaseY} L ${W - skirtBaseX} ${skirtBaseY} Z`;
-
-  // 若使用者關閉最內圈滾邊（innerTrim === 'none'），於緞帶裙邊內緣繪製俐落收口縫線
-  const innerHemLine = opts.showInnerHem
-    ? `<rect x="${skirtBaseX}" y="${skirtBaseY}" width="${W - skirtBaseX * 2}" height="${H - skirtBaseY * 2}" rx="6" fill="none" stroke="${ot.ink}" stroke-width="1.5"/>`
-    : '';
+  const bandIn = hasInnerRuffle ? skirtBaseX - 1.5 : skirtBaseX;
+  const skirtBackBand = `M ${o} ${o + r} Q ${o} ${o} ${o + r} ${o} L ${W - o - r} ${o} Q ${W - o} ${o} ${W - o} ${o + r} L ${W - o} ${H - o - r} Q ${W - o} ${H - o} ${W - o - r} ${H - o} L ${o + r} ${H - o} Q ${o} ${H - o} ${o} ${H - o - r} Z M ${bandIn} ${bandIn} L ${bandIn} ${H - bandIn} L ${W - bandIn} ${H - bandIn} L ${W - bandIn} ${bandIn} Z`;
 
   const ho = opts.highlightOutset;
+  const hiIn = hasInnerRuffle ? skirtBaseX + innerReachBase : skirtBaseX;
 
   return {
     id: seg.id,
@@ -383,17 +403,16 @@ function buildPleatedRibbonSkirtLayer(
     color,
     decorMarkup: `
       ${surface.defs}
-      <path d="${skirtBackBand}" fill="${surface.isSheer ? surface.fill : ot.isUncoloredWhite ? '#FFFFFF' : ot.shade}" fill-opacity="${surface.isSheer ? '0.45' : '0.82'}" fill-rule="evenodd" stroke="${ot.ink}" stroke-width="1.15"/>
+      <path d="${skirtBackBand}" fill="${surface.isSheer ? surface.fill : ot.isUncoloredWhite ? '#FFFFFF' : ot.shade}" fill-opacity="${surface.isSheer ? '0.45' : '0.82'}" fill-rule="evenodd" stroke="${hasInnerRuffle ? 'none' : ot.ink}" stroke-width="1.15"/>
       ${outerPleatsDecor.join('')}
-      ${innerHemLine}
     `,
     shadowMarkup: `
       ${outerPleatsShadow.join('')}
-      <rect x="${skirtBaseX + 2}" y="${skirtBaseY + 2}" width="${W - (skirtBaseX + 2) * 2}" height="${H - (skirtBaseY + 2) * 2}" rx="8" fill="none" stroke="${MANGA_SHADOW_FILL}" stroke-opacity="${(0.16 * surface.shadowFactor).toFixed(2)}" stroke-width="4.5"/>
+      <rect x="${hiIn + 1.5}" y="${hiIn + 1.5}" width="${W - (hiIn + 1.5) * 2}" height="${H - (hiIn + 1.5) * 2}" rx="8" fill="none" stroke="${MANGA_SHADOW_FILL}" stroke-opacity="${(0.14 * surface.shadowFactor).toFixed(2)}" stroke-width="4"/>
     `,
     highlightMarkup: `
       <rect x="${ho}" y="${ho}" width="${W - ho * 2}" height="${H - ho * 2}" rx="20" fill="none" stroke="#F43F5E" stroke-width="3" stroke-dasharray="8 5"/>
-      <rect x="${skirtBaseX}" y="${skirtBaseY}" width="${W - skirtBaseX * 2}" height="${H - skirtBaseY * 2}" rx="7" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-dasharray="8 5"/>
+      <rect x="${hiIn}" y="${hiIn}" width="${W - hiIn * 2}" height="${H - hiIn * 2}" rx="7" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-dasharray="8 5"/>
     `,
   };
 }
@@ -556,7 +575,8 @@ function renderRibbonItaBorders(
       cornerOutReach: 34,
       backBandOutset: -4,
       highlightOutset: -12,
-      showInnerHem: cfg.ribbonLayers === 1 && cfg.innerTrim === 'none',
+      innerRuffleReach:
+        cfg.innerTrim === 'none' ? (cfg.ribbonLayers === 1 ? 8.5 : 5.5) : 0,
     })
   );
 
@@ -580,7 +600,7 @@ function renderRibbonItaBorders(
         cornerOutReach: 23,
         backBandOutset: 6,
         highlightOutset: -1,
-        showInnerHem: cfg.innerTrim === 'none',
+        innerRuffleReach: cfg.innerTrim === 'none' ? 8.5 : 0,
       })
     );
   }

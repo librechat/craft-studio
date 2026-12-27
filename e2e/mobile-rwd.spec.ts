@@ -32,40 +32,84 @@ test.describe('手機／窄版 RWD 一屏雙區工作台（M8.5）', () => {
       '透明片',
     ]);
 
-    // 3. 驗證工具抽屜收合與展開，並確保收合時畫板高度明顯放大
+    // 3. 驗證三段式工具抽屜高度（收合 0% ↔ 標準 35% ↔ 加高瀏覽 62%），且收合時畫板高度明顯放大
+    const drawer = page.locator('[data-drawer-height]');
     const stageCard = page.locator('svg[aria-label="B8 硬卡套裝飾圖層"]');
+    await expect(drawer).toHaveAttribute('data-drawer-height', 'standard');
     const beforeBox = await stageCard.boundingBox();
+    const standardDrawerBox = await drawer.boundingBox();
     expect(beforeBox).not.toBeNull();
+    expect(standardDrawerBox).not.toBeNull();
 
     await page.getByRole('button', { name: '收合工具' }).click();
+    await expect(drawer).toHaveAttribute('data-drawer-height', 'collapsed');
     await expect(page.getByRole('button', { name: '展開工具' })).toBeVisible();
     const collapsedBox = await stageCard.boundingBox();
     expect(collapsedBox).not.toBeNull();
     expect(collapsedBox!.height).toBeGreaterThan(beforeBox!.height);
 
     await page.getByRole('button', { name: '展開工具' }).click();
-    await expect(page.getByRole('button', { name: '收合工具' })).toBeVisible();
+    await expect(drawer).toHaveAttribute('data-drawer-height', 'standard');
 
-    // 4. 來源區分連動（重點）：
-    //    (A) 切到「配件」分頁後，從「畫板使用中」點擊配件圖示 → 畫板高亮，但底部工具維持停留在「配件」不跳走
+    // 加高至 62% 瀏覽模式
+    await page.getByRole('button', { name: '加高' }).click();
+    await expect(drawer).toHaveAttribute('data-drawer-height', 'tall');
+    const tallDrawerBox = await drawer.boundingBox();
+    expect(tallDrawerBox).not.toBeNull();
+    expect(tallDrawerBox!.height).toBeGreaterThan(standardDrawerBox!.height + 80);
+
+    // 4. 來源區分連動 ＋ 橫向分類膠囊 ＋ 加高模式點選配件自動縮回 35%：
+    //    (A) 切到「配件」分頁：顯示橫向分類膠囊，點「使用中」配件輪替高亮但不跳去調色盤
     const accessoriesTab = mobileNav.getByRole('button', { name: /配件/ });
     const paletteTab = mobileNav.getByRole('button', { name: /調色盤/ });
     await accessoriesTab.click();
     await expect(accessoriesTab).toHaveAttribute('aria-pressed', 'true');
 
-    await visibleOf(
-      page.getByRole('button', { name: /有尾結/ })
-    ).click();
+    const pillList = page.getByRole('tablist', { name: '手機配件分類' });
+    await expect(pillList).toBeVisible();
+    // 驗證橫向分類膠囊支援按鈕捲動（桌機窄版滑鼠也能順利捲動）
+    const scrollRightBtn = page.getByRole('button', { name: '向右捲動分類' });
+    await expect(scrollRightBtn).toBeVisible();
+    await scrollRightBtn.click();
+    await expect
+      .poll(() => pillList.evaluate((el) => el.scrollLeft))
+      .toBeGreaterThan(0);
+    await page.getByRole('button', { name: '向左捲動分類' }).click();
+
+    await visibleOf(page.getByRole('button', { name: /有尾結/ })).click();
     await expect(accessoriesTab).toHaveAttribute('aria-pressed', 'true');
     await expect(paletteTab).toHaveAttribute('aria-pressed', 'false');
 
-    //    (B) 反過來「直接點擊畫板上的配件（蝴蝶結結耳）」→ 底部工具立即自動切換至「調色盤 → 單件換色」
+    //    (B) 切換橫向分類膠囊「緞帶鍊條」並新增一顆配件 → 自動從「加高 62%」縮回「標準 35%」看畫布
+    await pillList.getByRole('tab', { name: /緞帶鍊條/ }).click();
+    await visibleOf(page.getByRole('button', { name: '緞帶花', exact: true })).click();
+    await expect(drawer).toHaveAttribute('data-drawer-height', 'standard');
+
+    //    (C) 反過來「直接點擊畫板上的配件（蝴蝶結結耳）」→ 底部工具立即自動切換至「調色盤 → 單件換色（雙區色點＋單排花色）」
     await clickBowWingOnCanvas(page, 'bow-1');
     await expect(paletteTab).toHaveAttribute('aria-pressed', 'true');
     await expect(visibleOf(page.getByText('正在上色：雙層有尾蝴蝶結 #1'))).toBeVisible();
+    await expect(visibleOf(page.getByRole('button', { name: '學院格', exact: true }))).toBeVisible();
+    // 第一排拆為「應援配方」與「小卡主色」兩區（不再顯示圖色1等色點下標）
+    await expect(visibleOf(page.getByText('應援配方', { exact: true }))).toBeVisible();
+    await expect(visibleOf(page.getByText('小卡主色', { exact: true }))).toBeVisible();
+    await expect(page.getByText('圖色1')).toHaveCount(0);
 
-    // 5. 調色盤單件換色內不可再出現獨立「底層邊框分區」清單
+    // 展開最下方自訂顏色：左半色碼＋套用、右半顯示用過的自訂色
+    await visibleOf(page.getByRole('button', { name: '自訂', exact: true })).click();
+    const hexInput = visibleOf(page.getByRole('textbox', { name: '手動輸入此部件 Hex 色碼' }));
+    await hexInput.fill('#11AA99');
+    await visibleOf(page.getByRole('button', { name: '套用', exact: true })).click();
+    const recentRegion = visibleOf(page.getByLabel('最近使用的自訂色'));
+    await expect(
+      recentRegion.getByRole('button', { name: '套用最近自訂色 #11AA99' })
+    ).toBeVisible();
+
+    // 5. 調色盤「整卡應援配方」拆為「主色與 5 風格」與「靈感配色庫」子頁籤；且無多餘底層邊框清單
     await expect(visibleOf(page.getByText('底層邊框分區（點選目標）'))).toHaveCount(0);
+    await visibleOf(page.getByRole('tab', { name: '整卡應援配方' })).click();
+    await visibleOf(page.getByRole('button', { name: '靈感配色庫' })).click();
+    await expect(visibleOf(page.getByRole('button', { name: /甜美粉嫩/ }))).toBeVisible();
 
     // 6. 切換至「透明片」分頁並啟用內建星幻閃膜
     await mobileNav.getByRole('button', { name: /透明片/ }).click();
