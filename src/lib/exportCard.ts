@@ -25,6 +25,7 @@ import {
   collectExtraBoardHexes,
   resolveMaterialSummary,
 } from '@/lib/materialResolver';
+import { resolveWatermarkHost } from '@/lib/siteOrigin';
 import { buildTwoLayerSvgStrings } from '@/lib/svgRenderer';
 import type { ResolvedMaterialItem } from '@/types/affiliate';
 import type {
@@ -176,7 +177,7 @@ export async function renderBlueprintPng(
     activePalette,
     customAssets = {},
     customOverlay = null,
-    watermarkSite = 'librechat.github.io/craft-studio',
+    watermarkSite = resolveWatermarkHost(),
     locale = DEFAULT_LOCALE,
   } = input;
 

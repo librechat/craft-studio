@@ -86,6 +86,7 @@ import {
   saveRecipeToStorage,
 } from '@/lib/recipeShare';
 import { DEFAULT_PUBLIC_SITE_URL } from '@/lib/shareHelpers';
+import { resolvePublicSiteUrl } from '@/lib/siteOrigin';
 import {
   borderSegmentSupportsPattern,
   normalizeRibbonPattern,
@@ -281,6 +282,7 @@ export function StudioWorkspace({
 
   // Milestone 7：URL 配方分享與本機 localStorage 自動暫存狀態
   const [shareBaseUrl, setShareBaseUrl] = useState<string>(DEFAULT_PUBLIC_SITE_URL);
+  const [publicSiteUrl, setPublicSiteUrl] = useState<string>(DEFAULT_PUBLIC_SITE_URL);
   const [isRecipeHydrated, setIsRecipeHydrated] = useState<boolean>(false);
   const [copiedFooterLink, setCopiedFooterLink] = useState<boolean>(false);
   const [footerLinkNote, setFooterLinkNote] = useState<string | null>(null);
@@ -346,6 +348,7 @@ export function StudioWorkspace({
 
     const cleanOriginPath = `${window.location.origin}${window.location.pathname}`;
     setShareBaseUrl(cleanOriginPath);
+    setPublicSiteUrl(resolvePublicSiteUrl());
 
     const rawParam = extractRecipeParamFromSearch(window.location.search);
     if (rawParam) {
@@ -2754,6 +2757,7 @@ export function StudioWorkspace({
         activePalette={activePalette}
         decorCount={design.decorItems.length}
         recipeShareUrl={recipeShareUrl}
+        siteUrl={publicSiteUrl}
         nonShareableSummary={nonShareableSummary}
         onClose={() => setExportModalOpen(false)}
         onRetryRender={() => void handleOpenExportModal(exportModalFocus)}

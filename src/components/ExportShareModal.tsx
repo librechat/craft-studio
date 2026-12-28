@@ -43,6 +43,8 @@ interface ExportShareModalProps {
   decorCount: number;
   /** Milestone 7：可一鍵還原同款排版的純前端配方分享網址 (?r=v1_...) */
   recipeShareUrl: string;
+  /** 動態對外站點首頁網址（不帶配方時使用，自動跟隨目前部署網域） */
+  siteUrl?: string;
   /** Milestone 7：標示畫板是否含有無法編入網址的自定義上傳圖檔 */
   nonShareableSummary: NonShareableCustomSummary;
   /** Milestone 11 預留：分享內文附加之採購清單短網址 */
@@ -62,6 +64,7 @@ export function ExportShareModal({
   activePalette,
   decorCount,
   recipeShareUrl,
+  siteUrl,
   nonShareableSummary,
   affiliateLinksText,
   onClose,
@@ -82,6 +85,7 @@ export function ExportShareModal({
         palette: activePalette,
         decorCount,
         locale,
+        siteUrl,
         recipeUrl: recipeShareUrl,
         includeRecipeUrl,
         affiliateLinksText,
@@ -94,6 +98,7 @@ export function ExportShareModal({
       includeRecipeUrl,
       locale,
       recipeShareUrl,
+      siteUrl,
       templateId,
     ]
   );

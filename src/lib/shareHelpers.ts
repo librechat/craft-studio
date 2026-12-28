@@ -9,11 +9,12 @@ import {
 } from '@/i18n';
 import { DEFAULT_CARRIER_ID } from '@/lib/carrierGeometry';
 import { classifyMaterialColor } from '@/lib/colorEngine';
+import { DEFAULT_PUBLIC_SITE_URL, resolvePublicSiteUrl } from '@/lib/siteOrigin';
 import type { SocialPlatform } from '@/types/affiliate';
 import type { CarrierId, TemplateStyleId } from '@/types/canvas';
 import type { ColorPalette } from '@/types/color';
 
-export const DEFAULT_PUBLIC_SITE_URL = 'https://librechat.github.io/craft-studio/';
+export { DEFAULT_PUBLIC_SITE_URL };
 
 export interface ShareTextOptions {
   templateId: TemplateStyleId;
@@ -76,7 +77,7 @@ export function buildSocialShareText(options: ShareTextOptions): string {
     decorCount,
     carrierId = DEFAULT_CARRIER_ID,
     locale = DEFAULT_LOCALE,
-    siteUrl = DEFAULT_PUBLIC_SITE_URL,
+    siteUrl = resolvePublicSiteUrl(),
     recipeUrl,
     includeRecipeUrl = false,
     affiliateLinksText,
