@@ -1,5 +1,5 @@
 import { ACCESSORY_REGISTRY, sanitizeHex } from '@/data/accessories';
-import { B8_GEOMETRY } from '@/lib/b8Geometry';
+import { DEFAULT_CARRIER_GEOMETRY } from '@/lib/carrierGeometry';
 import {
   DEFAULT_RIBBON_BORDER_CONFIG,
   normalizeRibbonBorderConfig,
@@ -8,6 +8,7 @@ import type {
   AccessoryTypeId,
   BorderSegmentState,
   CardDesignState,
+  CarrierGeometry,
   CustomAccessoryAsset,
   DecorItemInstance,
   RibbonBorderConfig,
@@ -640,11 +641,15 @@ export function recolorDesignWithPalette(
   };
 }
 
-/** 限制配件中心點落在 B8 畫布周邊合理工作範圍內（允許表層配件自然超出卡框邊緣） */
-export function clampDecorPosition(x: number, y: number): { x: number; y: number } {
+/** 限制配件中心點落在載體畫布周邊合理工作範圍內（允許表層配件自然超出卡框邊緣） */
+export function clampDecorPosition(
+  x: number,
+  y: number,
+  carrier: CarrierGeometry = DEFAULT_CARRIER_GEOMETRY
+): { x: number; y: number } {
   return {
-    x: Math.round(Math.max(-12, Math.min(B8_GEOMETRY.viewBoxWidth + 12, x))),
-    y: Math.round(Math.max(-16, Math.min(B8_GEOMETRY.viewBoxHeight + 16, y))),
+    x: Math.round(Math.max(-12, Math.min(carrier.viewBoxWidth + 12, x))),
+    y: Math.round(Math.max(-16, Math.min(carrier.viewBoxHeight + 16, y))),
   };
 }
 

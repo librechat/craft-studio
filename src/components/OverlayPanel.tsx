@@ -3,7 +3,9 @@
 import { useRef, type ChangeEvent } from 'react';
 import { Check, Layers, Paintbrush, Sparkles, Trash2 } from 'lucide-react';
 import { BUILTIN_OVERLAY_LIST } from '@/data/overlayPresets';
-import { clampOverlayZoom } from '@/lib/b8Geometry';
+import { getLocalizedOverlayPreset } from '@/i18n';
+import { useI18n } from '@/i18n/I18nProvider';
+import { clampOverlayZoom } from '@/lib/carrierGeometry';
 import { clampOverlayOpacity } from '@/lib/imageTint';
 import type {
   BuiltinOverlayPresetId,
@@ -37,6 +39,8 @@ export function OverlayPanel({
   onResetOverlayTransform,
   onOpenTintPalette,
 }: OverlayPanelProps) {
+  const { locale, messages } = useI18n();
+  const om = messages.overlay;
   const customOverlayInputRef = useRef<HTMLInputElement | null>(null);
 
   const handleOverlayFileChange = (event: ChangeEvent<HTMLInputElement>) => {
@@ -56,22 +60,23 @@ export function OverlayPanel({
       <div className="flex items-center justify-between text-xs">
         <span className="inline-flex items-center gap-1.5 font-bold text-zinc-900">
           <Layers className="h-3.5 w-3.5 text-indigo-500" />
-          卡套內透明片
+          {om.sectionTitle}
         </span>
-        <span className="text-[10px] text-zinc-400">卡套內 · 底圖之上</span>
+        <span className="text-[10px] text-zinc-400">{om.privacyHint}</span>
       </div>
 
       {/* 3 款免上傳內建透明片快速切換列 */}
       <div className="grid grid-cols-3 gap-1.5">
         {BUILTIN_OVERLAY_LIST.map((preset) => {
           const isActive = customOverlay?.presetId === preset.id;
+          const localizedPreset = getLocalizedOverlayPreset(preset.id, locale);
           return (
             <button
               key={preset.id}
               type="button"
               onClick={() => onSelectBuiltinOverlay(preset.id)}
               aria-pressed={isActive}
-              title={`${preset.name}：${preset.description}${isActive ? '（再點一次可卸除）' : ''}`}
+              title={`${localizedPreset.name}: ${localizedPreset.description}`}
               className={`relative flex cursor-pointer flex-col items-center gap-1 rounded-xl border px-1.5 py-2 transition ${
                 isActive
                   ? 'border-indigo-500 bg-indigo-50/80 ring-1 ring-indigo-300'
@@ -93,7 +98,7 @@ export function OverlayPanel({
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={preset.dataUrl}
-                  alt={preset.name}
+                  alt={localizedPreset.name}
                   className="h-full w-full object-cover"
                 />
               </span>
@@ -102,7 +107,7 @@ export function OverlayPanel({
                   isActive ? 'text-indigo-700' : 'text-zinc-700'
                 }`}
               >
-                {preset.shortName}
+                {localizedPreset.shortName}
               </span>
             </button>
           );
@@ -115,7 +120,7 @@ export function OverlayPanel({
         accept="image/*"
         onChange={handleOverlayFileChange}
         className="sr-only"
-        aria-label="上傳自定義全版透明底圖"
+        aria-label={om.uploadInputAria}
       />
 
       <button
@@ -125,8 +130,8 @@ export function OverlayPanel({
       >
         <Layers className="h-3.5 w-3.5" />
         {customOverlay && !customOverlay.presetId
-          ? '更換自定義透明片（PNG / SVG）'
-          : '上傳自定義透明片（PNG / SVG）'}
+          ? om.replaceUploadBtn
+          : om.uploadBtn}
       </button>
 
       {customOverlay && (
@@ -143,7 +148,11 @@ export function OverlayPanel({
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={customOverlay.objectUrl}
-                  alt={customOverlay.fileName}
+                  alt={
+                    customOverlay.presetId
+                      ? getLocalizedOverlayPreset(customOverlay.presetId, locale).name
+                      : customOverlay.fileName
+                  }
                   className="h-full w-full object-cover"
                 />
               </span>
@@ -151,18 +160,24 @@ export function OverlayPanel({
                 <div className="flex items-center gap-1">
                   <span
                     className="truncate text-[11px] font-semibold text-zinc-800"
-                    title={customOverlay.fileName}
+                    title={
+                      customOverlay.presetId
+                        ? getLocalizedOverlayPreset(customOverlay.presetId, locale).name
+                        : customOverlay.fileName
+                    }
                   >
-                    {customOverlay.fileName}
+                    {customOverlay.presetId
+                      ? getLocalizedOverlayPreset(customOverlay.presetId, locale).name
+                      : customOverlay.fileName}
                   </span>
                   <span className="inline-flex shrink-0 items-center gap-0.5 rounded bg-indigo-100 px-1 py-0.2 text-[9px] font-bold text-indigo-700">
                     {customOverlay.presetId ? (
                       <>
                         <Sparkles className="h-2.5 w-2.5" />
-                        內建
+                        {om.builtinBadge}
                       </>
                     ) : (
-                      '自訂'
+                      om.uploadedBadge
                     )}
                   </span>
                 </div>
@@ -172,8 +187,8 @@ export function OverlayPanel({
             <button
               type="button"
               onClick={onRemoveCustomOverlay}
-              aria-label="移除卡套內透明片"
-              title="移除透明片"
+              aria-label={om.removeAria}
+              title={om.removeBtn}
               className="cursor-pointer rounded-md p-1 text-zinc-400 transition hover:bg-red-50 hover:text-red-600"
             >
               <Trash2 className="h-3.5 w-3.5" />
@@ -182,7 +197,9 @@ export function OverlayPanel({
 
           {/* 透明度滑桿（0%～100%） */}
           <div className="flex items-center gap-2 rounded-lg bg-white/90 px-2 py-1.5 text-[11px]">
-            <span className="shrink-0 font-medium text-zinc-600">透明度</span>
+            <span className="shrink-0 font-medium text-zinc-600">
+              {om.opacityLabel}
+            </span>
             <input
               type="range"
               min={0}
@@ -194,7 +211,7 @@ export function OverlayPanel({
                   clampOverlayOpacity(Number.parseFloat(e.target.value))
                 )
               }
-              aria-label="調整全版透明片透明度"
+              aria-label={om.opacityAria}
               className="h-1.5 min-w-0 flex-1 cursor-pointer accent-indigo-600"
             />
             <span className="w-8 shrink-0 text-right font-mono text-[10px] font-bold text-zinc-700">
@@ -204,7 +221,9 @@ export function OverlayPanel({
 
           {/* 透明片縮放滑桿（50%～300%）＋ 歸位 */}
           <div className="flex items-center gap-2 rounded-lg bg-white/90 px-2 py-1.5 text-[11px]">
-            <span className="shrink-0 font-medium text-zinc-600">縮放</span>
+            <span className="shrink-0 font-medium text-zinc-600">
+              {om.zoomLabel}
+            </span>
             <input
               type="range"
               min={0.5}
@@ -216,7 +235,7 @@ export function OverlayPanel({
                   clampOverlayZoom(Number.parseFloat(e.target.value))
                 )
               }
-              aria-label="調整全版透明片縮放比例"
+              aria-label={om.zoomAria}
               className="h-1.5 min-w-0 flex-1 cursor-pointer accent-indigo-600"
             />
             <span className="w-8 shrink-0 text-right font-mono text-[10px] font-bold text-zinc-700">
@@ -225,10 +244,10 @@ export function OverlayPanel({
             <button
               type="button"
               onClick={onResetOverlayTransform}
-              title="重設透明片位移與縮放"
+              title={om.resetAlignBtn}
               className="cursor-pointer rounded border border-zinc-200 bg-zinc-50 px-1.5 py-0.5 text-[10px] font-semibold text-zinc-600 transition hover:bg-zinc-200 hover:text-zinc-900"
             >
-              歸位
+              {om.resetAlignBtn}
             </button>
           </div>
 
@@ -241,10 +260,14 @@ export function OverlayPanel({
                 className="inline-flex cursor-pointer items-center gap-1 font-semibold text-indigo-600 hover:text-indigo-800"
               >
                 <Paintbrush className="h-3 w-3" />
-                前往調色盤套用偏色 →
+                {om.openTintPaletteBtn}
               </button>
             ) : (
-              <span>切畫布「控制透明片」可拖移並直接於調色盤偏色</span>
+              <span>
+                {customOverlay.tintColor
+                  ? om.tintActiveHint.replace('{hex}', customOverlay.tintColor)
+                  : om.tintOriginalHint}
+              </span>
             )}
             {customOverlay.tintColor && (
               <span className="inline-flex shrink-0 items-center gap-1 font-mono font-semibold text-zinc-700">

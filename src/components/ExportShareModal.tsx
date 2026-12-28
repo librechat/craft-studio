@@ -13,7 +13,10 @@ import {
   Smartphone,
   X,
 } from 'lucide-react';
+import { getLocalizedCarrierName } from '@/i18n';
+import { useI18n } from '@/i18n/I18nProvider';
 import { trackEvent } from '@/lib/analytics';
+import { resolveCarrierGeometry } from '@/lib/carrierGeometry';
 import type { ExportBlueprintResult } from '@/lib/exportCard';
 import type { NonShareableCustomSummary } from '@/lib/recipeShare';
 import {
@@ -25,7 +28,7 @@ import {
   tryCopyPngToClipboard,
 } from '@/lib/shareHelpers';
 import type { SocialPlatform } from '@/types/affiliate';
-import type { TemplateStyleId } from '@/types/canvas';
+import type { CarrierId, TemplateStyleId } from '@/types/canvas';
 import type { ColorPalette } from '@/types/color';
 
 interface ExportShareModalProps {
@@ -35,6 +38,7 @@ interface ExportShareModalProps {
   renderError: string | null;
   result: ExportBlueprintResult | null;
   templateId: TemplateStyleId;
+  carrierId?: CarrierId;
   activePalette: ColorPalette;
   decorCount: number;
   /** Milestone 7：可一鍵還原同款排版的純前端配方分享網址 (?r=v1_...) */
@@ -54,6 +58,7 @@ export function ExportShareModal({
   renderError,
   result,
   templateId,
+  carrierId,
   activePalette,
   decorCount,
   recipeShareUrl,
@@ -62,6 +67,10 @@ export function ExportShareModal({
   onClose,
   onRetryRender,
 }: ExportShareModalProps) {
+  const { locale, messages, format } = useI18n();
+  const em = messages.exportModal;
+  const carrier = resolveCarrierGeometry(carrierId);
+  const carrierName = getLocalizedCarrierName(carrier.id, locale);
   const [includeRecipeUrl, setIncludeRecipeUrl] = useState<boolean>(true);
   const [copiedRecipeUrl, setCopiedRecipeUrl] = useState<boolean>(false);
 
@@ -69,8 +78,10 @@ export function ExportShareModal({
     () =>
       buildSocialShareText({
         templateId,
+        carrierId: carrier.id,
         palette: activePalette,
         decorCount,
+        locale,
         recipeUrl: recipeShareUrl,
         includeRecipeUrl,
         affiliateLinksText,
@@ -78,8 +89,10 @@ export function ExportShareModal({
     [
       activePalette,
       affiliateLinksText,
+      carrier.id,
       decorCount,
       includeRecipeUrl,
+      locale,
       recipeShareUrl,
       templateId,
     ]
@@ -125,7 +138,7 @@ export function ExportShareModal({
         method: 'download',
       },
     });
-    setStatusMessage('已開始下載 PNG 施工圖！若手機內建瀏覽器未彈出下載，請直接長按上方圖片儲存。');
+    setStatusMessage(em.statusDownloaded);
   };
 
   const handleNativeShare = async () => {
@@ -133,7 +146,7 @@ export function ExportShareModal({
     try {
       const file = new File([result.blob], result.fileName, { type: 'image/png' });
       await navigator.share({
-        title: '我的推活 B8 硬卡套施工圖',
+        title: em.title,
         text: shareText,
         files: [file],
       });
@@ -145,10 +158,10 @@ export function ExportShareModal({
           method: 'web_share',
         },
       });
-      setStatusMessage('已開啟系統原生分享選單！');
+      setStatusMessage(em.statusSharedWithImg);
     } catch (err: unknown) {
       if (err instanceof DOMException && err.name === 'AbortError') return;
-      setStatusMessage('系統分享未完成，請直接點擊下載或長按圖片儲存。');
+      setStatusMessage(em.iosLongPressTip);
     }
   };
 
@@ -158,7 +171,7 @@ export function ExportShareModal({
       setCopiedText(true);
       window.setTimeout(() => setCopiedText(false), 1600);
     } catch {
-      setStatusMessage('無法自動複製，請手動全選上方文字框複製。');
+      setStatusMessage(em.statusCopyFallback);
     }
   };
 
@@ -175,13 +188,9 @@ export function ExportShareModal({
           source: 'share_modal',
         },
       });
-      setStatusMessage(
-        nonShareableSummary.hasAny
-          ? '已複製配方連結！提醒：本機上傳的自定義配件／透明片不會隨連結分享。'
-          : '已複製同款配方連結！朋友點開即可還原你的排版與配色並換上自己的小卡。'
-      );
+      setStatusMessage(em.statusRecipeCopied);
     } catch {
-      setStatusMessage('瀏覽器限制自動複製，請開啟「分享內文帶入配方網址」後從文字框手動複製。');
+      setStatusMessage(em.statusCopyFallback);
     }
   };
 
@@ -197,7 +206,6 @@ export function ExportShareModal({
       },
     });
 
-    // Instagram：手機端優先透過系統原生帶圖分享（可直達 IG 限動／貼文），桌面端下載圖＋複製內文＋開啟 IG
     if (platform === 'instagram') {
       try {
         await navigator.clipboard.writeText(shareText);
@@ -209,11 +217,11 @@ export function ExportShareModal({
         try {
           const file = new File([result.blob], result.fileName, { type: 'image/png' });
           await navigator.share({
-            title: '推活 B8 硬卡套施工圖',
+            title: em.title,
             text: shareText,
             files: [file],
           });
-          setStatusMessage('已複製推活貼文並開啟系統分享（可直接選擇 Instagram 發佈）！');
+          setStatusMessage(em.statusSharedWithImg);
           return;
         } catch (err: unknown) {
           if (err instanceof DOMException && err.name === 'AbortError') return;
@@ -222,13 +230,10 @@ export function ExportShareModal({
 
       triggerPngDownload(result.blob, result.fileName);
       window.open(buildPlatformShareUrl('instagram', shareText), '_blank', 'noopener,noreferrer');
-      setStatusMessage(
-        '已下載 PNG 施工圖、複製分享內文並開啟 Instagram，貼上即可發文！'
-      );
+      setStatusMessage(em.statusIgDownloaded);
       return;
     }
 
-    // X / Threads / LINE：先準備圖片（桌機優先複製進剪貼簿可直接 Ctrl+V，否則自動下載），再跳轉帶入內文的官方分享頁
     const copiedImage = await tryCopyPngToClipboard(result.blob);
     if (!copiedImage) {
       triggerPngDownload(result.blob, result.fileName);
@@ -242,16 +247,32 @@ export function ExportShareModal({
 
     setStatusMessage(
       copiedImage
-        ? `已開啟 ${platformLabel} 分享頁並自動帶入內文，同時已將 PNG 施工圖複製到剪貼簿（可直接貼上附圖）！`
-        : `已下載 PNG 施工圖並開啟 ${platformLabel} 分享頁（已自動帶入內文），點選附圖即可發佈！`
+        ? format(em.statusClipboardAndOpen, { platform: platformLabel })
+        : format(em.statusDownloadedAndOpen, { platform: platformLabel })
     );
   };
+
+  const platformNoteMap: Record<SocialPlatform, string> = {
+    threads: em.platformThreadsNote,
+    x: em.platformXNote,
+    instagram: em.platformIgNote,
+    line: em.platformLineNote,
+  };
+
+  const nonShareableDetail = [
+    nonShareableSummary.customDecorCount > 0
+      ? format(em.nonShareableDecor, { count: nonShareableSummary.customDecorCount })
+      : null,
+    nonShareableSummary.hasCustomOverlay ? em.nonShareableOverlay : null,
+  ]
+    .filter(Boolean)
+    .join(' / ');
 
   return (
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="匯出施工圖與社群分享"
+      aria-label={em.dialogAria}
       onClick={onClose}
       className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/60 p-3 backdrop-blur-xs sm:p-5"
     >
@@ -263,18 +284,14 @@ export function ExportShareModal({
         <div className="flex items-center justify-between gap-3 border-b border-[#efe2dd] bg-white px-5 py-3.5">
           <div>
             <h2 className="text-base font-bold text-zinc-900">
-              {initialFocus === 'share'
-                ? '分享施工圖到社群（X / Threads / IG / LINE）'
-                : 'B8 硬卡套施工圖匯出（1080×1350 PNG）'}
+              {initialFocus === 'share' ? em.shareSectionTitle : em.title}
             </h2>
-            <p className="text-[11px] text-zinc-500">
-              純瀏覽器本機 Canvas 2D 合成 · 含試妝成品、60:30:10 色票與精簡材料清單
-            </p>
+            <p className="text-[11px] text-zinc-500">{em.subtitle}</p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="關閉視窗"
+            aria-label={em.closeAria}
             className="cursor-pointer rounded-full p-1.5 text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900"
           >
             <X className="h-5 w-5" />
@@ -289,7 +306,7 @@ export function ExportShareModal({
               {isRendering ? (
                 <div className="flex aspect-[4/5] w-full flex-col items-center justify-center gap-2 text-zinc-500">
                   <Loader2 className="h-7 w-7 animate-spin text-rose-500" />
-                  <p className="text-xs font-medium">正在本機合成高畫質施工圖...</p>
+                  <p className="text-xs font-medium">{em.renderingText}</p>
                 </div>
               ) : renderError ? (
                 <div className="flex aspect-[4/5] w-full flex-col items-center justify-center gap-3 p-6 text-center">
@@ -299,14 +316,14 @@ export function ExportShareModal({
                     onClick={onRetryRender}
                     className="cursor-pointer rounded-xl bg-rose-500 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-600"
                   >
-                    重新合成
+                    {em.retryBtn}
                   </button>
                 </div>
               ) : result ? (
                 /* eslint-disable-next-line @next/next/no-img-element */
                 <img
                   src={result.dataUrl}
-                  alt="B8 硬卡套試妝施工圖 PNG"
+                  alt={format(em.previewImgAlt, { carrier: carrierName })}
                   className="block h-auto w-full select-auto"
                 />
               ) : null}
@@ -322,7 +339,7 @@ export function ExportShareModal({
                     className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-rose-500 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-rose-600"
                   >
                     <Download className="h-4 w-4" />
-                    下載 PNG 施工圖
+                    {em.downloadPngBtn}
                   </button>
 
                   {supportsNativeFileShare && (
@@ -332,17 +349,14 @@ export function ExportShareModal({
                       className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-zinc-700"
                     >
                       <Share2 className="h-4 w-4" />
-                      系統帶圖分享
+                      {em.systemShareBtn}
                     </button>
                   )}
                 </div>
 
                 <div className="flex w-full max-w-[380px] items-start gap-2 rounded-xl border border-amber-200/80 bg-amber-50/70 px-3 py-2 text-[11px] leading-relaxed text-amber-900">
                   <Smartphone className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
-                  <span>
-                    <strong>iOS Safari／LINE／IG 內建瀏覽器提示：</strong>
-                    若點下載鈕無反應，請直接<strong>長按上方施工圖 → 儲存影像</strong>即可完整存進手機相簿。
-                  </span>
+                  <span>{em.iosLongPressTip}</span>
                 </div>
               </>
             )}
@@ -353,7 +367,9 @@ export function ExportShareModal({
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5">
                 <Share2 className="h-4 w-4 text-rose-500" />
-                <h3 className="text-sm font-bold text-zinc-900">分享到社群</h3>
+                <h3 className="text-sm font-bold text-zinc-900">
+                  {em.shareSectionTitle}
+                </h3>
               </div>
               <button
                 type="button"
@@ -363,12 +379,12 @@ export function ExportShareModal({
                 {copiedText ? (
                   <>
                     <Check className="h-3 w-3 text-emerald-600" />
-                    已複製內文
+                    {em.copiedShort}
                   </>
                 ) : (
                   <>
                     <Copy className="h-3 w-3" />
-                    複製內文
+                    {em.copyTextBtn}
                   </>
                 )}
               </button>
@@ -380,12 +396,12 @@ export function ExportShareModal({
                 <div className="min-w-0">
                   <p className="inline-flex items-center gap-1 text-xs font-bold text-zinc-800">
                     <Link2 className="h-3.5 w-3.5 text-rose-500" />
-                    分享內文帶入同款配方網址
+                    {em.includeRecipeToggleLabel}
                   </p>
                   <p className="mt-0.5 text-[10px] leading-snug text-zinc-500">
                     {includeRecipeUrl
-                      ? '開啟：附專屬配方網址，朋友點開可直接載入同款排版'
-                      : '關閉：僅附網站首頁網址，不帶入目前卡套排版參數'}
+                      ? em.includeRecipeToggleOnSub
+                      : em.includeRecipeToggleOffSub}
                   </p>
                 </div>
 
@@ -393,7 +409,7 @@ export function ExportShareModal({
                   type="button"
                   role="switch"
                   aria-checked={includeRecipeUrl}
-                  aria-label="切換分享內文是否帶入同款配方網址"
+                  aria-label={em.includeRecipeSwitchAria}
                   onClick={() => setIncludeRecipeUrl((prev) => !prev)}
                   className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors ${
                     includeRecipeUrl ? 'bg-rose-500' : 'bg-zinc-300'
@@ -421,12 +437,12 @@ export function ExportShareModal({
                       {copiedRecipeUrl ? (
                         <>
                           <Check className="h-3 w-3 text-emerald-600" />
-                          已複製連結
+                          {em.copiedShort}
                         </>
                       ) : (
                         <>
                           <Link2 className="h-3 w-3" />
-                          複製配方連結
+                          {em.copyRecipeBtn}
                         </>
                       )}
                     </button>
@@ -436,7 +452,7 @@ export function ExportShareModal({
                     <p className="flex items-start gap-1.5 rounded-lg bg-amber-50 px-2 py-1.5 text-[10px] leading-snug text-amber-800">
                       <AlertCircle className="mt-0.5 h-3 w-3 shrink-0 text-amber-600" />
                       <span>
-                        配方連結僅保留內建邊框與配件；本機上傳的自定義配件／透明片不會隨連結分享。
+                        {format(em.nonShareableWarning, { detail: nonShareableDetail })}
                       </span>
                     </p>
                   )}
@@ -448,7 +464,7 @@ export function ExportShareModal({
               value={shareText}
               onChange={(e) => setShareText(e.target.value)}
               rows={5}
-              aria-label="社群分享預填內文"
+              aria-label={em.shareCopyLabel}
               className="w-full resize-none rounded-xl border border-zinc-200 bg-zinc-50/70 p-2.5 text-xs leading-relaxed text-zinc-800 focus:border-rose-400 focus:bg-white focus:outline-none"
             />
 
@@ -470,7 +486,9 @@ export function ExportShareModal({
                     <span>{platform.label}</span>
                     <ExternalLink className="h-3.5 w-3.5 opacity-80" />
                   </span>
-                  <span className="text-[10px] opacity-80">{platform.shortNote}</span>
+                  <span className="text-[10px] opacity-80">
+                    {platformNoteMap[platform.id]}
+                  </span>
                 </button>
               ))}
             </div>
@@ -485,7 +503,7 @@ export function ExportShareModal({
             )}
 
             <p className="mt-auto text-[10px] leading-relaxed text-zinc-400">
-              小提醒：網頁跳轉 X / Threads / LINE 發文頁時會自動帶入上方文字，同時為你複製或下載 PNG 施工圖，直接貼上／附圖就能發佈！
+              {em.privacyFooter}
             </p>
           </div>
         </div>

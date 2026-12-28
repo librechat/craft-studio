@@ -46,7 +46,8 @@ import {
   computePhotoCoverLayout,
   DEFAULT_OVERLAY_TRANSFORM,
   DEFAULT_PHOTO_TRANSFORM,
-} from '@/lib/b8Geometry';
+  resolveCarrierGeometry,
+} from '@/lib/carrierGeometry';
 import {
   buildColorPaletteFromHexes,
   generateSupportPaletteList,
@@ -114,6 +115,14 @@ import type {
   ExtractedSwatch,
   PaletteStyleId,
 } from '@/types/color';
+import {
+  getLocalizedAccessory,
+  getLocalizedBorderSegmentLabel,
+  getLocalizedCarrierName,
+  getLocalizedDecorItemLabel,
+  getLocalizedOverlayPreset,
+} from '@/i18n';
+import { LanguageSwitcher, useI18n } from '@/i18n/I18nProvider';
 import { useUndoHistory } from '@/hooks/useUndoHistory';
 import { DEFAULT_HISTORY_LIMIT } from '@/lib/historyStack';
 import { B8Stage } from './B8Stage';
@@ -180,6 +189,7 @@ interface StudioWorkspaceProps {
 export function StudioWorkspace({
   colorExtractor = defaultColorExtractor,
 }: StudioWorkspaceProps) {
+  const { locale, messages, format } = useI18n();
   const [cardSource, setCardSource] = useState<CardSourceState>({
     url: DEMO_CARD_URL,
     source: 'demo',
@@ -274,10 +284,12 @@ export function StudioWorkspace({
   const [isRecipeHydrated, setIsRecipeHydrated] = useState<boolean>(false);
   const [copiedFooterLink, setCopiedFooterLink] = useState<boolean>(false);
   const [footerLinkNote, setFooterLinkNote] = useState<string | null>(null);
-  const [recipeBanner, setRecipeBanner] = useState<{
-    kind: 'shared' | 'autosaved' | 'invalid_url';
-    message: string;
-  } | null>(null);
+  const [recipeBanner, setRecipeBanner] = useState<
+    | { kind: 'shared' }
+    | { kind: 'autosaved'; hasMedia: boolean }
+    | { kind: 'invalid_url' }
+    | null
+  >(null);
 
   // 即時由 OKLCH 引擎計算 5 套 60:30:10 應援配色方案；支援「自訂配方」與「Color Hunt 靈感庫」覆蓋
   const palettes = useMemo(
@@ -289,8 +301,8 @@ export function StudioWorkspace({
       return buildColorPaletteFromHexes({
         isCustomRecipe: true,
         styleId: activePaletteStyleId,
-        name: '自訂應援配方',
-        tagline: '由你自由調配的 60:30:10 專屬配方',
+        name: messages.palette.customRecipeName,
+        tagline: messages.palette.customRecipeTagline,
         primaryHex: customRecipeHexes[0],
         secondaryHex: customRecipeHexes[1],
         accentHex: customRecipeHexes[2],
@@ -307,6 +319,8 @@ export function StudioWorkspace({
     activePaletteStyleId,
     customRecipeHexes,
     isCustomRecipeActive,
+    messages.palette.customRecipeName,
+    messages.palette.customRecipeTagline,
     palettes,
     supportSeedHex,
   ]);
@@ -320,6 +334,10 @@ export function StudioWorkspace({
   photoTransformRef.current = photoTransform;
   const designRef = useRef<CardDesignState>(design);
   designRef.current = design;
+  const activeCarrier = useMemo(
+    () => resolveCarrierGeometry(design.carrierId),
+    [design.carrierId]
+  );
 
   // Milestone 7：首次於瀏覽器掛載時，依優先序還原「1. 網址分享配方 (?r=...)」→「2. 本機 IndexedDB 完整快取（含上傳圖片／素材檔）」→「3. localStorage 輕量備援」
   useEffect(() => {
@@ -346,16 +364,9 @@ export function StudioWorkspace({
           activePaletteStyleId: decoded.recipe.activePaletteStyleId,
           customOverlay: restoredBuiltinOverlay ?? null,
         });
-        setRecipeBanner({
-          kind: 'shared',
-          message:
-            '已套用分享連結中的 B8 硬卡套配方！直接上傳你的偶像小卡即可試妝。',
-        });
+        setRecipeBanner({ kind: 'shared' });
       } else {
-        setRecipeBanner({
-          kind: 'invalid_url',
-          message: `分享配方連結不完整（${decoded.error}），已為你載入預設工作區。`,
-        });
+        setRecipeBanner({ kind: 'invalid_url' });
         try {
           const url = new URL(window.location.href);
           url.searchParams.delete(RECIPE_QUERY_PARAM);
@@ -460,9 +471,7 @@ export function StudioWorkspace({
         }
         setRecipeBanner({
           kind: 'autosaved',
-          message: restored.hasAnyRestoredMedia
-            ? '已自動還原你上次編輯的排版、配色，以及本機上傳的小卡與素材檔。'
-            : '已自動還原你上次編輯的卡套排版與應援配色。',
+          hasMedia: restored.hasAnyRestoredMedia,
         });
         setIsRecipeHydrated(true);
         return;
@@ -489,7 +498,7 @@ export function StudioWorkspace({
         }
         setRecipeBanner({
           kind: 'autosaved',
-          message: '已自動還原你上次編輯的卡套排版與應援配色。',
+          hasMedia: false,
         });
       }
 
@@ -640,7 +649,8 @@ export function StudioWorkspace({
       cardSource.url,
       colorExtractor,
       3,
-      photoTransformRef.current
+      photoTransformRef.current,
+      resolveCarrierGeometry(designRef.current.carrierId)
     )
       .then((extracted) => {
         if (cancelled) return;
@@ -675,7 +685,7 @@ export function StudioWorkspace({
       .catch((err: unknown) => {
         if (cancelled) return;
         setErrorMessage(
-          err instanceof Error ? err.message : '取色過程發生錯誤，請重新上傳圖片'
+          err instanceof Error ? err.message : messages.errors.extractFailed
         );
       })
       .finally(() => {
@@ -717,8 +727,15 @@ export function StudioWorkspace({
       };
     }
     if (effectiveTarget.kind === 'custom_overlay') {
+      const overlayName = customOverlay
+        ? customOverlay.presetId
+          ? getLocalizedOverlayPreset(customOverlay.presetId, locale).name
+          : customOverlay.fileName
+        : null;
       return {
-        label: customOverlay ? `卡套透明片（${customOverlay.fileName}）` : null,
+        label: overlayName
+          ? `${messages.overlay.sectionTitle}（${overlayName}）`
+          : null,
         color: customOverlay?.tintColor ?? null,
         dualColor: undefined,
         ribbonPattern: undefined,
@@ -740,7 +757,13 @@ export function StudioWorkspace({
           ? borderSegmentSupportsPattern(seg.id, design.ribbonBorderConfig)
           : false;
       return {
-        label: seg?.label ?? null,
+        label: seg
+          ? getLocalizedBorderSegmentLabel(
+              seg.id,
+              locale,
+              design.ribbonBorderConfig
+            )
+          : null,
         color: seg?.color ?? null,
         dualColor: undefined,
         ribbonPattern: supportsPattern
@@ -754,6 +777,9 @@ export function StudioWorkspace({
     );
     const isCustom = item?.typeId === 'custom_image';
     const def = item ? ACCESSORY_REGISTRY[item.typeId] : undefined;
+    const localizedAcc = item
+      ? getLocalizedAccessory(item.typeId, locale)
+      : undefined;
     const dualSpec = def?.dualColor;
     const activeChannel: DecorColorChannel = dualSpec ? selectedColorChannel : 'primary';
     const accentHex =
@@ -771,13 +797,15 @@ export function StudioWorkspace({
         : undefined;
 
     return {
-      label: item?.label ?? null,
+      label: item ? getLocalizedDecorItemLabel(item, locale) : null,
       color: activeColor,
       dualColor:
         item && dualSpec
           ? {
-              primaryLabel: dualSpec.primaryLabel,
-              accentLabel: dualSpec.accentLabel,
+              primaryLabel:
+                localizedAcc?.dualColor?.primary ?? dualSpec.primaryLabel,
+              accentLabel:
+                localizedAcc?.dualColor?.accent ?? dualSpec.accentLabel,
               primaryHex: item.color,
               accentHex,
               activeChannel,
@@ -799,6 +827,8 @@ export function StudioWorkspace({
     design.ribbonBorderConfig,
     design.templateId,
     effectiveTarget,
+    locale,
+    messages.overlay.sectionTitle,
     selectedColorChannel,
   ]);
 
@@ -1103,6 +1133,7 @@ export function StudioWorkspace({
   const handlePhotoZoomChange = (nextZoom: number) => {
     commitWorkspace(
       (prev) => {
+        const carrier = resolveCarrierGeometry(prev.design.carrierId);
         const clamped = computePhotoCoverLayout(
           photoNaturalSize.width,
           photoNaturalSize.height,
@@ -1110,7 +1141,9 @@ export function StudioWorkspace({
             zoom: nextZoom,
             offsetX: prev.photoTransform.offsetX,
             offsetY: prev.photoTransform.offsetY,
-          }
+          },
+          carrier.innerSlot.width,
+          carrier.innerSlot.height
         );
         return { ...prev, photoTransform: clamped.transform };
       },
@@ -1134,14 +1167,21 @@ export function StudioWorkspace({
   const handlePhotoNaturalSizeChange = (width: number, height: number) => {
     setPhotoNaturalSize({ width, height });
     replaceWorkspace((prev) => {
-      const clamped = computePhotoCoverLayout(width, height, prev.photoTransform);
+      const carrier = resolveCarrierGeometry(prev.design.carrierId);
+      const clamped = computePhotoCoverLayout(
+        width,
+        height,
+        prev.photoTransform,
+        carrier.innerSlot.width,
+        carrier.innerSlot.height
+      );
       return { ...prev, photoTransform: clamped.transform };
     });
   };
 
   const handleSelectFile = (file: File) => {
     if (!file.type.startsWith('image/')) {
-      setErrorMessage('請選擇圖片檔案（支援 JPG、PNG、WebP 等格式）');
+      setErrorMessage(messages.errors.invalidPhotoFile);
       return;
     }
 
@@ -1256,8 +1296,8 @@ export function StudioWorkspace({
     const customPalette = buildColorPaletteFromHexes({
       isCustomRecipe: true,
       styleId: activePaletteStyleId,
-      name: '自訂應援配方',
-      tagline: '由你自由調配的 60:30:10 專屬配方',
+      name: messages.palette.customRecipeName,
+      tagline: messages.palette.customRecipeTagline,
       primaryHex: nextHexes[0],
       secondaryHex: nextHexes[1],
       accentHex: nextHexes[2],
@@ -1289,8 +1329,8 @@ export function StudioWorkspace({
         const customPalette = buildColorPaletteFromHexes({
           isCustomRecipe: true,
           styleId: prev.activePaletteStyleId,
-          name: '自訂應援配方',
-          tagline: '由你自由調配的 60:30:10 專屬配方',
+          name: messages.palette.customRecipeName,
+          tagline: messages.palette.customRecipeTagline,
           primaryHex: nextHexes[0],
           secondaryHex: nextHexes[1],
           accentHex: nextHexes[2],
@@ -1595,7 +1635,7 @@ export function StudioWorkspace({
   // --- Milestone 6：自定義配件上傳與管理 ---
   const handleUploadCustomAccessory = async (file: File) => {
     if (!file.type.startsWith('image/')) {
-      setErrorMessage('自定義配件僅支援圖片檔（推薦透明背景 PNG / WebP / SVG）');
+      setErrorMessage(messages.errors.invalidCustomAccessoryFile);
       return;
     }
 
@@ -1643,7 +1683,7 @@ export function StudioWorkspace({
     } catch (err: unknown) {
       URL.revokeObjectURL(objectUrl);
       setErrorMessage(
-        err instanceof Error ? err.message : '自定義配件圖片讀取失敗'
+        err instanceof Error ? err.message : messages.errors.customAccessoryLoadFailed
       );
     }
   };
@@ -1731,15 +1771,17 @@ export function StudioWorkspace({
 
   const handleUploadCustomOverlay = async (file: File) => {
     if (!file.type.startsWith('image/')) {
-      setErrorMessage('全版透明片僅支援圖片檔（推薦透明背景 PNG / WebP / SVG）');
+      setErrorMessage(messages.errors.invalidOverlayFile);
       return;
     }
 
     const objectUrl = URL.createObjectURL(file);
     try {
       const img = await loadLocalImageElement(objectUrl);
-      const naturalWidth = img.naturalWidth || img.width || 380;
-      const naturalHeight = img.naturalHeight || img.height || 505;
+      const naturalWidth =
+        img.naturalWidth || img.width || activeCarrier.viewBoxWidth;
+      const naturalHeight =
+        img.naturalHeight || img.height || activeCarrier.viewBoxHeight;
 
       retainedOverlayUrlsRef.current.add(objectUrl);
       void saveCachedMediaBlob(MEDIA_KEY_OVERLAY, file);
@@ -1775,7 +1817,7 @@ export function StudioWorkspace({
     } catch (err: unknown) {
       URL.revokeObjectURL(objectUrl);
       setErrorMessage(
-        err instanceof Error ? err.message : '全版透明片讀取失敗，請確認檔案格式'
+        err instanceof Error ? err.message : messages.errors.overlayLoadFailed
       );
     }
   };
@@ -1818,6 +1860,7 @@ export function StudioWorkspace({
     commitWorkspace(
       (prev) => {
         if (!prev.customOverlay) return prev;
+        const carrier = resolveCarrierGeometry(prev.design.carrierId);
         const clamped = computeOverlayLayout(
           prev.customOverlay.naturalWidth,
           prev.customOverlay.naturalHeight,
@@ -1825,7 +1868,9 @@ export function StudioWorkspace({
             zoom: nextZoom,
             offsetX: prev.customOverlay.transform.offsetX,
             offsetY: prev.customOverlay.transform.offsetY,
-          }
+          },
+          carrier.innerSlot.width,
+          carrier.innerSlot.height
         );
         return {
           ...prev,
@@ -1866,6 +1911,7 @@ export function StudioWorkspace({
         activePalette,
         customAssets,
         customOverlay,
+        locale,
       });
       setExportResult(generated);
       trackEvent({
@@ -1878,7 +1924,7 @@ export function StudioWorkspace({
       });
     } catch (err: unknown) {
       setExportError(
-        err instanceof Error ? err.message : '施工圖合成失敗，請再試一次'
+        err instanceof Error ? err.message : messages.errors.exportFailed
       );
     } finally {
       setIsRenderingPng(false);
@@ -1905,6 +1951,7 @@ export function StudioWorkspace({
         customAssets,
         customOverlay,
         colorMode: mode,
+        locale,
       });
       setStencilResult(generated);
       trackEvent({
@@ -1917,7 +1964,7 @@ export function StudioWorkspace({
       });
     } catch (err: unknown) {
       setStencilError(
-        err instanceof Error ? err.message : '1:1 描圖輔助底紙合成失敗，請再試一次'
+        err instanceof Error ? err.message : messages.errors.stencilFailed
       );
     } finally {
       setIsRenderingStencil(false);
@@ -1926,24 +1973,29 @@ export function StudioWorkspace({
 
   const recipeShareUrl = useMemo(
     () =>
-      buildRecipeShareUrl(shareBaseUrl, {
-        design,
-        supportSeedHex,
-        supportSeedSource,
-        activePaletteStyleId,
-        builtinOverlay: customOverlay?.presetId
-          ? {
-              presetId: customOverlay.presetId,
-              opacity: customOverlay.opacity,
-              tintColor: customOverlay.tintColor,
-              tintStrength: customOverlay.tintStrength,
-            }
-          : null,
-      }),
+      buildRecipeShareUrl(
+        shareBaseUrl,
+        {
+          design,
+          supportSeedHex,
+          supportSeedSource,
+          activePaletteStyleId,
+          builtinOverlay: customOverlay?.presetId
+            ? {
+                presetId: customOverlay.presetId,
+                opacity: customOverlay.opacity,
+                tintColor: customOverlay.tintColor,
+                tintStrength: customOverlay.tintStrength,
+              }
+            : null,
+        },
+        locale
+      ),
     [
       activePaletteStyleId,
       customOverlay,
       design,
+      locale,
       shareBaseUrl,
       supportSeedHex,
       supportSeedSource,
@@ -1962,8 +2014,8 @@ export function StudioWorkspace({
       setCopiedFooterLink(true);
       setFooterLinkNote(
         nonShareableSummary.hasAny
-          ? '已複製配方連結（提醒：僅含內建邊框與配件，自定義上傳圖片不隨連結分享）'
-          : '已複製同款配方連結！貼給同擔點開即可直接套用這組排版與配色。'
+          ? messages.banners.copiedRecipePartialNotice
+          : messages.banners.copiedRecipeNotice
       );
       trackEvent({
         name: 'share_recipe_link',
@@ -1975,7 +2027,7 @@ export function StudioWorkspace({
       });
       window.setTimeout(() => setCopiedFooterLink(false), 2000);
     } catch {
-      setFooterLinkNote('瀏覽器限制自動複製，請點「分享到社群」手動複製配方連結。');
+      setFooterLinkNote(messages.banners.copyFailedNotice);
     }
   };
 
@@ -2032,11 +2084,23 @@ export function StudioWorkspace({
   };
 
   const mobileTabLabels: Record<MobileToolTab, string> = {
-    border: '卡套邊框風格',
-    accessories: '畫板與配件庫',
-    palette: '調色盤與應援配方',
-    overlay: '卡套內透明片',
+    border: messages.mobile.drawerTitleBorder,
+    accessories: messages.mobile.drawerTitleAccessories,
+    palette: messages.mobile.drawerTitlePalette,
+    overlay: messages.mobile.drawerTitleOverlay,
   };
+
+  const localizedCarrierName = getLocalizedCarrierName(activeCarrier.id, locale);
+  const recipeBannerMessage = recipeBanner
+    ? recipeBanner.kind === 'shared'
+      ? format(messages.banners.sharedRestored, { carrier: localizedCarrierName })
+      : recipeBanner.kind === 'invalid_url'
+        ? messages.banners.sharedInvalid
+        : recipeBanner.hasMedia
+          ? messages.banners.localRestoredFull
+          : messages.banners.localRestoredLight
+    : null;
+  const innerMmCompact = `${activeCarrier.physicalInnerMm.width}×${activeCarrier.physicalInnerMm.height}mm`;
 
   const handleSelectMobileTab = (tab: MobileToolTab) => {
     setMobileToolTab(tab);
@@ -2119,36 +2183,37 @@ export function StudioWorkspace({
 
   return (
     <div className="mx-auto flex h-dvh max-w-6xl flex-col overflow-hidden lg:h-auto lg:min-h-dvh lg:overflow-visible lg:px-6 lg:py-5">
-      {/* 精簡統一頂欄（桌機＆手機一致：左側品牌＋隱私標章；右側復原／反復原＋上傳小卡＋匯出選單） */}
-      <header className="relative z-40 flex shrink-0 items-center justify-between gap-2 border-b border-[#efe2de] bg-white/95 px-2.5 py-2 backdrop-blur-xs sm:px-3 lg:mb-4 lg:rounded-2xl lg:border lg:px-4 lg:py-2.5 lg:shadow-2xs">
+      {/* 精簡統一頂欄（桌機＆手機一致：左側品牌＋隱私標章；右側語系切換＋復原／反復原＋上傳小卡＋匯出選單） */}
+      <header className="relative z-40 flex shrink-0 items-center justify-between gap-1.5 border-b border-[#efe2de] bg-white/95 px-2 py-2 backdrop-blur-xs sm:gap-2 sm:px-3 lg:mb-4 lg:rounded-2xl lg:border lg:px-4 lg:py-2.5 lg:shadow-2xs">
         <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
           <div className="flex h-7.5 w-7.5 shrink-0 items-center justify-center rounded-xl bg-rose-500 text-white shadow-2xs sm:h-8 sm:w-8 lg:h-9 lg:w-9">
             <Sparkles className="h-3.5 w-3.5 sm:h-4 sm:w-4 lg:h-4.5 lg:w-4.5" />
           </div>
           <div className="min-w-0">
             <h1 className="truncate text-sm font-bold tracking-tight text-zinc-900 lg:text-base">
-              <span className="min-[410px]:hidden">B8 卡套</span>
-              <span className="hidden min-[410px]:inline sm:hidden">B8 硬卡套試妝</span>
-              <span className="hidden sm:inline">推活 B8 硬卡套試妝工作室</span>
+              <span className="sm:hidden">{messages.meta.brandTitleCompact}</span>
+              <span className="hidden sm:inline">{messages.meta.brandTitleFull}</span>
             </h1>
             <p className="hidden text-[11px] text-zinc-500 lg:block">
-              選邊框風格 → 上傳小卡 → 自由搭配件調色 → 一鍵匯出施工圖與 1:1 底紙
+              {messages.header.brandSubtitle}
             </p>
           </div>
           <span
-            title="所有上傳小卡照片全程僅於本機瀏覽器運算，絕不上傳至任何伺服器"
+            title={messages.meta.privacyDetail}
             className="hidden items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700 md:inline-flex"
           >
             <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
-            <span>本機運算不上傳</span>
+            <span>{messages.meta.privacyShort}</span>
           </span>
         </div>
 
-        {/* 右側精簡動作鈕列：復原／反復原 ＋ 上傳小卡 ＋ 匯出 */}
-        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+        {/* 右側精簡動作鈕列：語系切換 ＋ 復原／反復原 ＋ 上傳小卡 ＋ 匯出 */}
+        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+          <LanguageSwitcher />
+
           <div
             role="group"
-            aria-label="操作歷史復原與反復原"
+            aria-label={messages.header.historyGroupAria}
             className="inline-flex items-center overflow-hidden rounded-xl border border-zinc-200 bg-zinc-50"
           >
             <button
@@ -2157,10 +2222,10 @@ export function StudioWorkspace({
               disabled={!canUndo}
               title={
                 canUndo
-                  ? `復原上一步（可復原 ${undoCount} 步｜Ctrl+Z）`
-                  : '目前沒有可復原的步驟（Ctrl+Z）'
+                  ? format(messages.header.undoTooltip, { count: undoCount })
+                  : messages.header.undoEmptyTooltip
               }
-              aria-label="復原上一步"
+              aria-label={messages.header.undo}
               className="inline-flex h-7.5 w-7.5 cursor-pointer items-center justify-center text-zinc-700 transition hover:bg-rose-50 hover:text-rose-600 active:scale-95 disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-zinc-700 sm:h-8 sm:w-8"
             >
               <Undo2 className="h-3.5 w-3.5" />
@@ -2172,10 +2237,10 @@ export function StudioWorkspace({
               disabled={!canRedo}
               title={
                 canRedo
-                  ? `反復原下一步（可反復原 ${redoCount} 步｜Ctrl+Y）`
-                  : '目前沒有可反復原的步驟（Ctrl+Y）'
+                  ? format(messages.header.redoTooltip, { count: redoCount })
+                  : messages.header.redoEmptyTooltip
               }
-              aria-label="反復原下一步"
+              aria-label={messages.header.redo}
               className="inline-flex h-7.5 w-7.5 cursor-pointer items-center justify-center text-zinc-700 transition hover:bg-rose-50 hover:text-rose-600 active:scale-95 disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-zinc-700 sm:h-8 sm:w-8"
             >
               <Redo2 className="h-3.5 w-3.5" />
@@ -2188,20 +2253,24 @@ export function StudioWorkspace({
             accept="image/*"
             onChange={handleHeaderPhotoChange}
             className="sr-only"
-            aria-label="選擇本機偶像小卡照片"
+            aria-label={messages.header.uploadAriaLabel}
           />
           <button
             type="button"
             onClick={() => headerPhotoInputRef.current?.click()}
-            title="上傳本機偶像小卡照片（全程僅於裝置本機處理，不上傳伺服器）"
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-zinc-200 bg-zinc-50 px-2 py-1.5 text-xs font-bold text-zinc-800 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 active:scale-[0.98] sm:px-3 sm:py-2"
+            title={messages.header.uploadTooltip}
+            className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-zinc-200 bg-zinc-50 px-2 py-1.5 text-xs font-bold text-zinc-800 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 active:scale-[0.98] sm:gap-1.5 sm:px-3 sm:py-2"
           >
-            <ImagePlus className="h-3.5 w-3.5 text-rose-500" />
-            <span className="min-[410px]:hidden">
-              {cardSource.source === 'file' ? '換圖' : '上傳'}
+            <ImagePlus className="h-3.5 w-3.5 shrink-0 text-rose-500" />
+            <span className="min-[440px]:hidden">
+              {cardSource.source === 'file'
+                ? messages.header.changeCardShort
+                : messages.header.uploadCardShort}
             </span>
-            <span className="hidden min-[410px]:inline">
-              {cardSource.source === 'file' ? '更換小卡' : '上傳小卡'}
+            <span className="hidden min-[440px]:inline">
+              {cardSource.source === 'file'
+                ? messages.header.changeCard
+                : messages.header.uploadCard}
             </span>
           </button>
 
@@ -2212,10 +2281,10 @@ export function StudioWorkspace({
               onClick={() => setExportMenuOpen((prev) => !prev)}
               aria-expanded={exportMenuOpen}
               aria-haspopup="menu"
-              className="inline-flex cursor-pointer items-center gap-1 rounded-xl bg-rose-500 px-3 py-1.5 text-xs font-bold text-white shadow-2xs transition hover:bg-rose-600 active:scale-[0.98] sm:px-3.5 sm:py-2"
+              className="inline-flex cursor-pointer items-center gap-1 rounded-xl bg-rose-500 px-2.5 py-1.5 text-xs font-bold text-white shadow-2xs transition hover:bg-rose-600 active:scale-[0.98] sm:px-3.5 sm:py-2"
             >
-              <Download className="h-3.5 w-3.5" />
-              <span>匯出</span>
+              <Download className="h-3.5 w-3.5 shrink-0" />
+              <span>{messages.header.exportBtn}</span>
               <ChevronDown
                 className={`h-3.5 w-3.5 transition-transform ${
                   exportMenuOpen ? 'rotate-180' : ''
@@ -2226,8 +2295,8 @@ export function StudioWorkspace({
             {exportMenuOpen && (
               <div
                 role="menu"
-                aria-label="匯出與分享功能選單"
-                className="absolute right-0 mt-1.5 w-60 origin-top-right overflow-hidden rounded-2xl border border-[#eee1dc] bg-white p-1.5 shadow-xl ring-1 ring-black/5"
+                aria-label={messages.header.exportMenuAria}
+                className="absolute right-0 mt-1.5 w-64 origin-top-right overflow-hidden rounded-2xl border border-[#eee1dc] bg-white p-1.5 shadow-xl ring-1 ring-black/5"
               >
                 <button
                   type="button"
@@ -2243,10 +2312,10 @@ export function StudioWorkspace({
                   </span>
                   <div className="min-w-0">
                     <p className="text-xs font-bold text-zinc-900">
-                      匯出施工圖 (PNG)
+                      {messages.header.exportPngTitle}
                     </p>
                     <p className="text-[10px] text-zinc-500">
-                      1080×1350 成品預覽＋色票清單
+                      {messages.header.exportPngSub}
                     </p>
                   </div>
                 </button>
@@ -2265,10 +2334,12 @@ export function StudioWorkspace({
                   </span>
                   <div className="min-w-0">
                     <p className="text-xs font-bold text-zinc-900">
-                      1:1 描圖底紙 (A4)
+                      {messages.header.exportStencilTitle}
                     </p>
                     <p className="text-[10px] text-zinc-500">
-                      對照施工圖＋69×98mm 裁剪底紙
+                      {format(messages.header.exportStencilSub, {
+                        innerMm: innerMmCompact,
+                      })}
                     </p>
                   </div>
                 </button>
@@ -2290,10 +2361,12 @@ export function StudioWorkspace({
                   </span>
                   <div className="min-w-0">
                     <p className="text-xs font-bold text-zinc-900">
-                      {copiedFooterLink ? '已複製配方連結！' : '複製配方連結'}
+                      {copiedFooterLink
+                        ? messages.header.copyRecipeCopied
+                        : messages.header.copyRecipeTitle}
                     </p>
                     <p className="text-[10px] text-zinc-500">
-                      免上傳照片，讓同擔直接套同款
+                      {messages.header.copyRecipeSub}
                     </p>
                   </div>
                 </button>
@@ -2311,9 +2384,11 @@ export function StudioWorkspace({
                     <Share2 className="h-4 w-4" />
                   </span>
                   <div className="min-w-0">
-                    <p className="text-xs font-bold text-zinc-900">分享到社群</p>
+                    <p className="text-xs font-bold text-zinc-900">
+                      {messages.header.shareTitle}
+                    </p>
                     <p className="text-[10px] text-zinc-500">
-                      帶圖與短文分享至 Threads / IG / X / LINE
+                      {messages.header.shareSub}
                     </p>
                   </div>
                 </button>
@@ -2333,7 +2408,7 @@ export function StudioWorkspace({
           <button
             type="button"
             onClick={() => setErrorMessage(null)}
-            aria-label="關閉錯誤提示"
+            aria-label={messages.banners.dismissAria}
             className="cursor-pointer rounded-full p-0.5 hover:bg-red-100"
           >
             <X className="h-3.5 w-3.5" />
@@ -2350,7 +2425,7 @@ export function StudioWorkspace({
           <button
             type="button"
             onClick={() => setFooterLinkNote(null)}
-            aria-label="關閉連結提示"
+            aria-label={messages.banners.dismissAria}
             className="cursor-pointer rounded-full p-0.5 hover:bg-emerald-100"
           >
             <X className="h-3.5 w-3.5" />
@@ -2359,7 +2434,7 @@ export function StudioWorkspace({
       )}
 
       {/* Milestone 7：分享配方載入／本機自動暫存還原通知條 */}
-      {recipeBanner && (
+      {recipeBanner && recipeBannerMessage && (
         <div
           role="status"
           className={`flex shrink-0 flex-wrap items-center justify-between gap-2 border-b px-3 py-1.5 text-[11px] lg:mb-3 lg:rounded-2xl lg:border lg:px-4 lg:py-2 lg:text-xs ${
@@ -2378,7 +2453,7 @@ export function StudioWorkspace({
             ) : (
               <History className="h-3.5 w-3.5 shrink-0 text-indigo-600" />
             )}
-            <span className="truncate">{recipeBanner.message}</span>
+            <span className="truncate">{recipeBannerMessage}</span>
           </div>
 
           <div className="flex shrink-0 items-center gap-1">
@@ -2389,13 +2464,13 @@ export function StudioWorkspace({
                 className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-black/10 bg-white/90 px-2 py-0.5 text-[10.5px] font-semibold text-zinc-700 transition hover:bg-white hover:text-zinc-950"
               >
                 <RotateCcw className="h-2.5 w-2.5" />
-                恢復預設
+                {messages.banners.restoreDefault}
               </button>
             )}
             <button
               type="button"
               onClick={() => setRecipeBanner(null)}
-              aria-label="關閉提示"
+              aria-label={messages.banners.dismissAria}
               className="cursor-pointer rounded-full p-0.5 text-current opacity-60 transition hover:bg-black/5 hover:opacity-100"
             >
               <X className="h-3.5 w-3.5" />
@@ -2421,8 +2496,8 @@ export function StudioWorkspace({
             imageUrl={cardSource.url}
             imageLabel={
               cardSource.source === 'demo'
-                ? '預設無版權示範小卡'
-                : `本機小卡：${cardSource.fileName ?? '未命名圖片'}`
+                ? messages.header.demoCardLabel
+                : `${messages.stage.localBadge}: ${cardSource.fileName ?? ''}`
             }
             isDemo={cardSource.source === 'demo'}
             isToolsCollapsed={isMobileToolsCollapsed}
@@ -2478,7 +2553,7 @@ export function StudioWorkspace({
           <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[#f0e4e0] bg-zinc-50/90 px-3 py-1.5">
             <span className="truncate text-[11px] font-bold text-zinc-700">
               {isMobileToolsCollapsed
-                ? '已收合工具區（可自由拖拉／縮放畫布配件）'
+                ? messages.mobile.collapsedHint
                 : mobileTabLabels[mobileToolTab]}
             </span>
             <div className="flex shrink-0 items-center gap-1.5">
@@ -2493,8 +2568,8 @@ export function StudioWorkspace({
                   aria-pressed={mobileDrawerHeight === 'tall'}
                   title={
                     mobileDrawerHeight === 'tall'
-                      ? '恢復 35% 標準高度'
-                      : '暫時加高至 62% 方便瀏覽配件與靈感庫（點選後自動縮回）'
+                      ? messages.mobile.normalHeightToolsAria
+                      : messages.mobile.tallToolsAria
                   }
                   className={`inline-flex cursor-pointer items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold shadow-2xs transition ${
                     mobileDrawerHeight === 'tall'
@@ -2505,12 +2580,12 @@ export function StudioWorkspace({
                   {mobileDrawerHeight === 'tall' ? (
                     <>
                       <Minimize2 className="h-3 w-3" />
-                      恢復高度
+                      {messages.mobile.normalHeightTools}
                     </>
                   ) : (
                     <>
                       <Maximize2 className="h-3 w-3" />
-                      加高
+                      {messages.mobile.tallTools}
                     </>
                   )}
                 </button>
@@ -2523,17 +2598,22 @@ export function StudioWorkspace({
                   )
                 }
                 aria-expanded={!isMobileToolsCollapsed}
+                title={
+                  isMobileToolsCollapsed
+                    ? messages.mobile.expandToolsAria
+                    : messages.mobile.collapseToolsAria
+                }
                 className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-zinc-200 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-zinc-700 shadow-2xs transition hover:border-rose-300 hover:text-rose-600"
               >
                 {isMobileToolsCollapsed ? (
                   <>
                     <ChevronUp className="h-3.5 w-3.5 text-rose-500" />
-                    展開工具
+                    {messages.mobile.expandTools}
                   </>
                 ) : (
                   <>
                     <ChevronDown className="h-3.5 w-3.5 text-zinc-500" />
-                    收合工具
+                    {messages.mobile.collapseTools}
                   </>
                 )}
               </button>
@@ -2584,20 +2664,20 @@ export function StudioWorkspace({
 
         {/* 【手機／窄版專屬】底部固定 4 分頁導覽列：邊框 / 配件 / 調色盤 / 透明片 */}
         <nav
-          aria-label="手機版工作區工具分頁"
+          aria-label={messages.mobile.navAria}
           className="order-3 grid shrink-0 grid-cols-4 border-t border-[#efe2de] bg-white/98 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_-10px_rgba(24,24,27,0.12)] lg:hidden"
         >
           {(
             [
               {
                 id: 'border' as const,
-                label: '邊框',
+                label: messages.mobile.tabBorder,
                 icon: Frame,
                 badge: null,
               },
               {
                 id: 'accessories' as const,
-                label: '配件',
+                label: messages.mobile.tabAccessories,
                 icon: Shapes,
                 badge:
                   design.decorItems.length > 0
@@ -2606,13 +2686,13 @@ export function StudioWorkspace({
               },
               {
                 id: 'palette' as const,
-                label: '調色盤',
+                label: messages.mobile.tabPalette,
                 icon: Palette,
                 badge: effectiveTarget ? 'dot-rose' : null,
               },
               {
                 id: 'overlay' as const,
-                label: '透明片',
+                label: messages.mobile.tabOverlay,
                 icon: Layers,
                 badge: customOverlay ? 'dot-indigo' : null,
               },
@@ -2670,6 +2750,7 @@ export function StudioWorkspace({
         renderError={exportError}
         result={exportResult}
         templateId={design.templateId}
+        carrierId={design.carrierId}
         activePalette={activePalette}
         decorCount={design.decorItems.length}
         recipeShareUrl={recipeShareUrl}
@@ -2687,6 +2768,7 @@ export function StudioWorkspace({
         colorMode={stencilColorMode}
         includePhotoInRef={stencilIncludePhoto}
         templateId={design.templateId}
+        carrierId={design.carrierId}
         onChangeColorMode={(mode) => void generateStencil(mode, stencilIncludePhoto)}
         onToggleIncludePhotoInRef={(include) =>
           void generateStencil(stencilColorMode, include)

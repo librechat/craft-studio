@@ -8,26 +8,53 @@ export type SelectedTarget =
   | { kind: 'custom_overlay' }
   | null;
 
-export interface B8Geometry {
-  viewBoxWidth: 380;
-  viewBoxHeight: 505;
-  outerRatio: { width: 76; height: 101 };
-  innerRatio: { width: 69; height: 98 };
-  innerSlot: {
-    x: number;
-    y: number;
-    width: number;
-    height: number;
-    rx: number;
-  };
-  safeFaceZone: {
-    x: number;
-    y: number;
-    width: number;
-    height: number;
-    rx: number;
-  };
+/** 推活載體規格 ID（目前啟用 B8 硬卡套；預留未來擴充明信片套／名牌套／應援扇／徽章托） */
+export type CarrierId = 'b8_toploader';
+
+/** 載體外殼幾何形狀（預留圓形徽章托與團扇等非矩形載體擴充） */
+export type CarrierShape = 'rounded_rect' | 'circle' | 'uchiwa';
+
+/** SVG viewBox 座標系中的圓角矩形區段 */
+export interface CarrierRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  rx: number;
 }
+
+/** 通用載體幾何規格（預覽、取色、兩層 SVG、施工圖與 1:1 描圖底紙共用單一來源） */
+export interface CarrierGeometry {
+  id: CarrierId;
+  /** 簡短規格代碼（如 'B8'、'A6'、'58mm'） */
+  code: string;
+  /** 載體顯示名稱（預留供多語系依 id 對應翻譯） */
+  name: string;
+  /** 外殼幾何形狀 */
+  shape: CarrierShape;
+  /** 邏輯 SVG 座標系寬高（以 5 units/mm 基準換算） */
+  viewBoxWidth: number;
+  viewBoxHeight: number;
+  /** 實體外框尺寸（mm，供 1:1 描圖底紙與材料清單規格） */
+  physicalOuterMm: { width: number; height: number };
+  /** 實體內框可視／裁剪尺寸（mm，供 1:1 描圖底紙精準裁剪） */
+  physicalInnerMm: { width: number; height: number };
+  /** 外框圓角（SVG viewBox 單位） */
+  outerRx: number;
+  /** 外框比例（對應 physicalOuterMm） */
+  outerRatio: { width: number; height: number };
+  /** 內框比例（對應 physicalInnerMm） */
+  innerRatio: { width: number; height: number };
+  /** 內框小卡／透明片可視槽（SVG viewBox 座標系） */
+  innerSlot: CarrierRect;
+  /** 中央臉部／主角安全可視區（SVG viewBox 座標系） */
+  safeFaceZone: CarrierRect;
+  /** 兩層 SVG 匯出預設四周外擴出血（SVG viewBox 單位） */
+  exportBleed: number;
+}
+
+/** 向下相容別名（所有新程式碼建議直接使用 CarrierGeometry） */
+export type B8Geometry = CarrierGeometry;
 
 /** 緞帶花色／紋理樣式（套用於絲帶邊框之緞帶分區與緞帶類配件） */
 export type RibbonPatternId =
@@ -242,6 +269,8 @@ export interface TemplateDefinition {
 }
 
 export interface CardDesignState {
+  /** 載體規格 ID（未指定時預設 'b8_toploader'，向下相容既有分享連結與暫存檔） */
+  carrierId?: CarrierId;
   templateId: TemplateStyleId;
   borderSegments: BorderSegmentState[];
   decorItems: DecorItemInstance[];

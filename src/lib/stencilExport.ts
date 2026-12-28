@@ -1,11 +1,25 @@
 import { ACCESSORY_REGISTRY } from '@/data/accessories';
-import { TEMPLATE_DEFINITIONS } from '@/data/templates';
 import {
-  B8_GEOMETRY,
+  DEFAULT_LOCALE,
+  formatMessage,
+  getCanvasFontSans,
+  getLocalizedAccessory,
+  getLocalizedBorderSegmentLabel,
+  getLocalizedCarrierName,
+  getLocalizedPaletteInfo,
+  getLocalizedTemplate,
+  getMessages,
+  type Locale,
+} from '@/i18n';
+import {
+  computeCarrierA4DualLayout,
   computeOverlayLayout,
   computePhotoCoverLayout,
+  DEFAULT_CARRIER_GEOMETRY,
   DEFAULT_PHOTO_TRANSFORM,
-} from '@/lib/b8Geometry';
+  getCarrierSafeZoneRatio,
+  resolveCarrierGeometry,
+} from '@/lib/carrierGeometry';
 import { classifyMaterialColor } from '@/lib/colorEngine';
 import {
   computeAspectFitBox,
@@ -16,12 +30,10 @@ import {
   buildSinglePageA4PdfBlob,
   jpegDataUrlToBytes,
 } from '@/lib/pdfBuilder';
-import {
-  buildTwoLayerSvgStrings,
-  DEFAULT_EXPORT_BLEED,
-} from '@/lib/svgRenderer';
+import { buildTwoLayerSvgStrings } from '@/lib/svgRenderer';
 import type {
   CardDesignState,
+  CarrierGeometry,
   CustomAccessoryAsset,
   CustomOverlayState,
   PhotoTransform,
@@ -31,27 +43,29 @@ import type { ColorPalette } from '@/types/color';
 /** 7-ELEVEN ibon 雲端列印官方上傳網址 */
 export const IBON_CLOUD_PRINT_URL = 'https://print.ibon.com.tw';
 
+const DEFAULT_A4_LAYOUT = computeCarrierA4DualLayout(DEFAULT_CARRIER_GEOMETRY);
+
 /**
  * A4 實體規格（210 × 297 mm）與 300 DPI 精準像素畫布。
- * 左右並排 1:1 實體 B8（76×101mm）：20 + 76 + 18 + 76 + 20 = 210 mm，零浪費且各留 18~20mm 配件出血空間。
+ * 預設 B8（76×101mm）左右並排：20 + 76 + 18 + 76 + 20 = 210 mm，零浪費且各留 18~20mm 配件出血空間。
  */
 export const STENCIL_A4_SPEC = {
-  widthMm: 210,
-  heightMm: 297,
+  widthMm: DEFAULT_A4_LAYOUT.a4WidthMm,
+  heightMm: DEFAULT_A4_LAYOUT.a4HeightMm,
   dpi: 300,
   widthPx: 2480,
   heightPx: 3508,
-  b8OuterWidthMm: 76,
-  b8OuterHeightMm: 101,
-  b8InnerWidthMm: 69,
-  b8InnerHeightMm: 98,
+  b8OuterWidthMm: DEFAULT_A4_LAYOUT.outerWidthMm,
+  b8OuterHeightMm: DEFAULT_A4_LAYOUT.outerHeightMm,
+  b8InnerWidthMm: DEFAULT_A4_LAYOUT.innerWidthMm,
+  b8InnerHeightMm: DEFAULT_A4_LAYOUT.innerHeightMm,
   calibrationRulerMm: 50,
   /** 左側 1:1 完整施工對照圖外框左上角 X（mm） */
-  leftRefXmm: 20,
+  leftRefXmm: DEFAULT_A4_LAYOUT.leftRefXmm,
   /** 右側 1:1 剪裁描圖底紙外框左上角 X（mm） */
-  rightStencilXmm: 114,
-  /** 兩張 1:1 B8 卡片外框頂端 Y（mm） */
-  cardsTopYmm: 63,
+  rightStencilXmm: DEFAULT_A4_LAYOUT.rightStencilXmm,
+  /** 兩張 1:1 卡片外框頂端 Y（mm） */
+  cardsTopYmm: DEFAULT_A4_LAYOUT.cardsTopYmm,
 } as const;
 
 export type StencilColorMode = 'grayscale' | 'color_faint';
@@ -67,6 +81,7 @@ export interface StencilExportInput {
   customOverlay?: CustomOverlayState | null;
   colorMode?: StencilColorMode;
   watermarkSite?: string;
+  locale?: Locale;
 }
 
 export interface StencilPlacementRow {
@@ -97,8 +112,6 @@ export interface StencilExportResult {
   placements: StencilPlacementRow[];
 }
 
-const FONT_SANS =
-  '"Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif';
 const FONT_MONO =
   'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
 
@@ -111,15 +124,17 @@ export function mmToPxY(mm: number): number {
   return (mm / STENCIL_A4_SPEC.heightMm) * STENCIL_A4_SPEC.heightPx;
 }
 
-/** 將畫板上每個裝飾配件的 B8 viewBox 座標換算為 1:1 實體毫米標記資訊（純函式，便於測試） */
+/** 將畫板上每個裝飾配件的載體 viewBox 座標換算為 1:1 實體毫米標記資訊（純函式，便於測試） */
 export function buildStencilPlacementRows(
   design: CardDesignState,
-  customAssets?: Record<string, CustomAccessoryAsset>
+  customAssets?: Record<string, CustomAccessoryAsset>,
+  carrierOverride?: CarrierGeometry,
+  locale: Locale = DEFAULT_LOCALE
 ): StencilPlacementRow[] {
-  const mmPerViewBoxX =
-    STENCIL_A4_SPEC.b8OuterWidthMm / B8_GEOMETRY.viewBoxWidth; // 0.2 mm/unit
-  const mmPerViewBoxY =
-    STENCIL_A4_SPEC.b8OuterHeightMm / B8_GEOMETRY.viewBoxHeight; // 0.2 mm/unit
+  const carrier = carrierOverride ?? resolveCarrierGeometry(design.carrierId);
+  const sm = getMessages(locale).stencilModal;
+  const mmPerViewBoxX = carrier.physicalOuterMm.width / carrier.viewBoxWidth;
+  const mmPerViewBoxY = carrier.physicalOuterMm.height / carrier.viewBoxHeight;
 
   return design.decorItems.map((item, idx) => {
     const def = ACCESSORY_REGISTRY[item.typeId];
@@ -127,11 +142,12 @@ export function buildStencilPlacementRows(
     const customAsset =
       isCustom && item.customAssetId ? customAssets?.[item.customAssetId] : undefined;
     const isOriginalImage = isCustom && !item.tintEnabled;
-    const classified = classifyMaterialColor(item.color);
+    const classified = classifyMaterialColor(item.color, locale);
+    const localizedAcc = getLocalizedAccessory(item.typeId, locale);
 
     const accessoryName = isCustom
-      ? customAsset?.name || item.label.replace(/\s+#\d+$/, '') || def.name
-      : def.name;
+      ? customAsset?.name || item.label.replace(/\s+#\d+$/, '') || localizedAcc.name
+      : localizedAcc.name;
 
     return {
       index: idx + 1,
@@ -140,9 +156,9 @@ export function buildStencilPlacementRows(
       accessoryName,
       hex: isOriginalImage ? '#D4D4D8' : item.color.toUpperCase(),
       colorName: isOriginalImage
-        ? '原圖原色'
+        ? sm.canvasOriginalColor
         : isCustom
-          ? `偏色 ${classified.name}`
+          ? formatMessage(sm.canvasTintedPrefix, { name: classified.name })
           : classified.name,
       isOriginalImage,
       scalePct: Math.round(item.scale * 100),
@@ -296,16 +312,25 @@ export async function renderB8StencilSheet(
     customOverlay = null,
     colorMode = 'color_faint',
     watermarkSite = 'librechat.github.io/craft-studio',
+    locale = DEFAULT_LOCALE,
   } = input;
 
   const isGray = colorMode === 'grayscale';
-  const templateDef = TEMPLATE_DEFINITIONS[design.templateId];
-  const placements = buildStencilPlacementRows(design, customAssets);
+  const fontSans = getCanvasFontSans(locale);
+  const msg = getMessages(locale);
+  const sm = msg.stencilModal;
+  const carrier = resolveCarrierGeometry(design.carrierId);
+  const carrierName = getLocalizedCarrierName(carrier.id, locale);
+  const a4Layout = computeCarrierA4DualLayout(carrier);
+  const templateInfo = getLocalizedTemplate(design.templateId, locale);
+  const paletteInfo = getLocalizedPaletteInfo(activePalette, locale);
+  const placements = buildStencilPlacementRows(design, customAssets, carrier, locale);
 
   // 平行載入：兩層純淨 SVG（含出血邊）、（選用）本機小卡圖、自定義配件圖與全版透明片
   const { decorSvg, shadowSvg, bleed } = buildTwoLayerSvgStrings(
     design,
-    DEFAULT_EXPORT_BLEED
+    carrier.exportBleed,
+    carrier
   );
 
   const usedCustomAssetIds = Array.from(
@@ -360,21 +385,32 @@ export async function renderB8StencilSheet(
   // 1. 頁首標題與列印規格（y = 11..29 mm）
   // =========================================================================
   ctx.fillStyle = '#18181B';
-  ctx.font = `700 ${Math.round(mmToPxY(6))}px ${FONT_SANS}`;
+  ctx.font = `700 ${Math.round(mmToPxY(5.6))}px ${fontSans}`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
-  ctx.fillText('B8 硬卡套 1:1 施工對照＋描圖輔助底紙（A4 一紙雙用）', marginX, mmToPxY(19));
+  drawTruncatedText(
+    ctx,
+    `${carrierName} ${sm.canvasTitle}`,
+    marginX,
+    mmToPxY(19),
+    contentW - mmToPxX(38)
+  );
 
   ctx.fillStyle = '#52525B';
-  ctx.font = `500 ${Math.round(mmToPxY(3.2))}px ${FONT_SANS}`;
-  ctx.fillText(
-    `${templateDef.name} × ${activePalette.name}  ｜  列印請選「A4 · 實際大小 100%（勿自動縮放）」`,
+  ctx.font = `500 ${Math.round(mmToPxY(3.0))}px ${fontSans}`;
+  drawTruncatedText(
+    ctx,
+    formatMessage(sm.canvasSubtitle, {
+      template: templateInfo.name,
+      palette: paletteInfo.name,
+    }),
     marginX,
-    mmToPxY(25.2)
+    mmToPxY(25.2),
+    contentW
   );
 
   // 右上模式標章
-  const badgeW = mmToPxX(34);
+  const badgeW = mmToPxX(36);
   const badgeH = mmToPxY(7);
   traceRoundedRect(
     ctx,
@@ -390,11 +426,11 @@ export async function renderB8StencilSheet(
   ctx.lineWidth = 2;
   ctx.stroke();
   ctx.fillStyle = isGray ? '#27272A' : '#BE123C';
-  ctx.font = `700 ${Math.round(mmToPxY(2.9))}px ${FONT_SANS}`;
+  ctx.font = `700 ${Math.round(mmToPxY(2.75))}px ${fontSans}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(
-    isGray ? '黑白省墨版' : '彩色雙用版',
+    isGray ? sm.modeGrayTitle : sm.modeColorTitle,
     canvas.width - marginX - badgeW * 0.5,
     mmToPxY(13.5) + badgeH * 0.5
   );
@@ -442,10 +478,10 @@ export async function renderB8StencilSheet(
   }
 
   ctx.fillStyle = '#3F3F46';
-  ctx.font = `600 ${Math.round(mmToPxY(2.6))}px ${FONT_SANS}`;
+  ctx.font = `600 ${Math.round(mmToPxY(2.55))}px ${fontSans}`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
-  ctx.fillText('▲ 實體校準尺規（請用尺實測 = 5.0 cm）', rulerStartX, mmToPxY(43.8));
+  ctx.fillText(sm.canvasRulerLabel, rulerStartX, mmToPxY(43.8));
 
   // 右側使用說明卡
   const guideX = mmToPxX(76);
@@ -457,23 +493,31 @@ export async function renderB8StencilSheet(
   ctx.lineWidth = 2;
   ctx.stroke();
 
+  const innerMmCompact = `${a4Layout.innerWidthMm}×${a4Layout.innerHeightMm}mm`;
+  const innerMmSpaced = `${a4Layout.innerWidthMm} × ${a4Layout.innerHeightMm} mm`;
+  const outerMmSpaced = `${a4Layout.outerWidthMm} × ${a4Layout.outerHeightMm} mm`;
+
   ctx.fillStyle = '#27272A';
-  ctx.font = `700 ${Math.round(mmToPxY(2.8))}px ${FONT_SANS}`;
+  ctx.font = `700 ${Math.round(mmToPxY(2.8))}px ${fontSans}`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
-  ctx.fillText('一紙雙用施工步驟', guideX + mmToPxX(3.5), mmToPxY(37.4));
+  ctx.fillText(sm.canvasStepsHeading, guideX + mmToPxX(3.5), mmToPxY(37.4));
 
   ctx.fillStyle = '#52525B';
-  ctx.font = `500 ${Math.round(mmToPxY(2.55))}px ${FONT_SANS}`;
-  ctx.fillText(
-    '① 左邊保留當 1:1 完整成品對照圖；右邊沿粗虛線剪下 69×98mm 描圖底紙',
+  ctx.font = `500 ${Math.round(mmToPxY(2.45))}px ${fontSans}`;
+  drawTruncatedText(
+    ctx,
+    formatMessage(sm.canvasStep1, { innerMmCompact }),
     guideX + mmToPxX(3.5),
-    mmToPxY(41.8)
+    mmToPxY(41.8),
+    guideW - mmToPxX(7)
   );
-  ctx.fillText(
-    '② 將描圖底紙塞進空白 B8 硬卡套，照輪廓與標記 ①②③ 黏貼／擠花，完成抽出換偶像小卡！',
+  drawTruncatedText(
+    ctx,
+    formatMessage(sm.canvasStep2, { carrier: carrierName }),
     guideX + mmToPxX(3.5),
-    mmToPxY(45.6)
+    mmToPxY(45.6),
+    guideW - mmToPxX(7)
   );
 
   // =========================================================================
@@ -481,10 +525,10 @@ export async function renderB8StencilSheet(
   // =========================================================================
   const dualAreaTopY = mmToPxY(51);
   const dualAreaH = mmToPxY(127);
-  const outerWmm = STENCIL_A4_SPEC.b8OuterWidthMm; // 76
-  const outerHmm = STENCIL_A4_SPEC.b8OuterHeightMm; // 101
-  const innerWmm = STENCIL_A4_SPEC.b8InnerWidthMm; // 69
-  const innerHmm = STENCIL_A4_SPEC.b8InnerHeightMm; // 98
+  const outerWmm = a4Layout.outerWidthMm;
+  const outerHmm = a4Layout.outerHeightMm;
+  const innerWmm = a4Layout.innerWidthMm;
+  const innerHmm = a4Layout.innerHeightMm;
 
   const outerW = mmToPxX(outerWmm);
   const outerH = mmToPxY(outerHmm);
@@ -493,14 +537,14 @@ export async function renderB8StencilSheet(
   const innerInsetX = (outerW - innerW) * 0.5;
   const innerInsetY = (outerH - innerH) * 0.5;
 
-  const scaleX = outerW / B8_GEOMETRY.viewBoxWidth;
-  const scaleY = outerH / B8_GEOMETRY.viewBoxHeight;
+  const scaleX = outerW / carrier.viewBoxWidth;
+  const scaleY = outerH / carrier.viewBoxHeight;
   const bleedPxX = bleed * scaleX;
   const bleedPxY = bleed * scaleY;
 
-  const leftOuterX = mmToPxX(STENCIL_A4_SPEC.leftRefXmm);
-  const rightOuterX = mmToPxX(STENCIL_A4_SPEC.rightStencilXmm);
-  const cardsY = mmToPxY(STENCIL_A4_SPEC.cardsTopYmm);
+  const leftOuterX = mmToPxX(a4Layout.leftRefXmm);
+  const rightOuterX = mmToPxX(a4Layout.rightStencilXmm);
+  const cardsY = mmToPxY(a4Layout.cardsTopYmm);
 
   // 淡外框包覆左右雙區，中間畫一條垂直分區虛線（x = 105 mm）
   traceRoundedRect(ctx, marginX, dualAreaTopY, contentW, dualAreaH, mmToPxX(3));
@@ -523,19 +567,11 @@ export async function renderB8StencilSheet(
 
   // 左右欄頂部小標題
   ctx.fillStyle = '#18181B';
-  ctx.font = `700 ${Math.round(mmToPxY(3.1))}px ${FONT_SANS}`;
+  ctx.font = `700 ${Math.round(mmToPxY(2.9))}px ${fontSans}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
-  ctx.fillText(
-    '◀ 左側：1:1 完整施工對照圖（保留放桌上參考）',
-    leftOuterX + outerW * 0.5,
-    mmToPxY(57.2)
-  );
-  ctx.fillText(
-    '▶ 右側：1:1 描圖輔助底紙（✂ 剪下塞進空硬卡套）',
-    rightOuterX + outerW * 0.5,
-    mmToPxY(57.2)
-  );
+  ctx.fillText(sm.canvasLeftHeading, leftOuterX + outerW * 0.5, mmToPxY(57.2));
+  ctx.fillText(sm.canvasRightHeading, rightOuterX + outerW * 0.5, mmToPxY(57.2));
 
   // -------------------------------------------------------------------------
   // 3A. 左半部：1:1 完整成品對照圖（76 × 101 mm，完整不透明裝飾＋Multiply 立體陰影）
@@ -564,9 +600,15 @@ export async function renderB8StencilSheet(
   ctx.clip();
 
   if (photoImg) {
-    const naturalW = photoImg.naturalWidth || photoImg.width || 690;
-    const naturalH = photoImg.naturalHeight || photoImg.height || 980;
-    const { crop } = computePhotoCoverLayout(naturalW, naturalH, photoTransform);
+    const naturalW = photoImg.naturalWidth || photoImg.width || carrier.innerSlot.width * 2;
+    const naturalH = photoImg.naturalHeight || photoImg.height || carrier.innerSlot.height * 2;
+    const { crop } = computePhotoCoverLayout(
+      naturalW,
+      naturalH,
+      photoTransform,
+      carrier.innerSlot.width,
+      carrier.innerSlot.height
+    );
 
     if (isGray) {
       const grayPhoto = rasterizeGrayscaleCanvas(photoImg, innerW, innerH, {
@@ -591,11 +633,11 @@ export async function renderB8StencilSheet(
     ctx.fillStyle = '#F4F4F5';
     ctx.fillRect(leftInnerX, leftInnerY, innerW, innerH);
     ctx.fillStyle = '#A1A1AA';
-    ctx.font = `600 ${Math.round(mmToPxY(2.8))}px ${FONT_SANS}`;
+    ctx.font = `600 ${Math.round(mmToPxY(2.65))}px ${fontSans}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(
-      '小卡照片已隱藏（保護隱私）',
+      sm.canvasPhotoHiddenLabel,
       leftInnerX + innerW * 0.5,
       leftInnerY + innerH * 0.5
     );
@@ -613,20 +655,22 @@ export async function renderB8StencilSheet(
           )
         : overlayImg;
     const overlayLayout = computeOverlayLayout(
-      customOverlay.naturalWidth || overlayImg.naturalWidth || 345,
-      customOverlay.naturalHeight || overlayImg.naturalHeight || 490,
-      customOverlay.transform
+      customOverlay.naturalWidth || overlayImg.naturalWidth || carrier.innerSlot.width,
+      customOverlay.naturalHeight || overlayImg.naturalHeight || carrier.innerSlot.height,
+      customOverlay.transform,
+      carrier.innerSlot.width,
+      carrier.innerSlot.height
     );
     const dstX =
       leftInnerX +
-      (overlayLayout.slotRect.left / B8_GEOMETRY.innerSlot.width) * innerW;
+      (overlayLayout.slotRect.left / carrier.innerSlot.width) * innerW;
     const dstY =
       leftInnerY +
-      (overlayLayout.slotRect.top / B8_GEOMETRY.innerSlot.height) * innerH;
+      (overlayLayout.slotRect.top / carrier.innerSlot.height) * innerH;
     const dstW =
-      (overlayLayout.slotRect.width / B8_GEOMETRY.innerSlot.width) * innerW;
+      (overlayLayout.slotRect.width / carrier.innerSlot.width) * innerW;
     const dstH =
-      (overlayLayout.slotRect.height / B8_GEOMETRY.innerSlot.height) * innerH;
+      (overlayLayout.slotRect.height / carrier.innerSlot.height) * innerH;
 
     ctx.save();
     ctx.globalAlpha = customOverlay.opacity;
@@ -713,8 +757,8 @@ export async function renderB8StencilSheet(
   ctx.textBaseline = 'top';
   ctx.fillText(
     photoImg
-      ? '1:1 成品參考（76 × 101 mm · 含小卡對照）'
-      : '1:1 成品參考（76 × 101 mm · 純卡套外框）',
+      ? formatMessage(sm.canvasLeftCaptionWithPhoto, { outerMm: outerMmSpaced })
+      : formatMessage(sm.canvasLeftCaptionNoPhoto, { outerMm: outerMmSpaced }),
     leftOuterX + outerW * 0.5,
     mmToPxY(170.2)
   );
@@ -742,20 +786,22 @@ export async function renderB8StencilSheet(
           )
         : overlayImg;
     const overlayLayout = computeOverlayLayout(
-      customOverlay.naturalWidth || overlayImg.naturalWidth || 345,
-      customOverlay.naturalHeight || overlayImg.naturalHeight || 490,
-      customOverlay.transform
+      customOverlay.naturalWidth || overlayImg.naturalWidth || carrier.innerSlot.width,
+      customOverlay.naturalHeight || overlayImg.naturalHeight || carrier.innerSlot.height,
+      customOverlay.transform,
+      carrier.innerSlot.width,
+      carrier.innerSlot.height
     );
     const dstX =
       rightInnerX +
-      (overlayLayout.slotRect.left / B8_GEOMETRY.innerSlot.width) * innerW;
+      (overlayLayout.slotRect.left / carrier.innerSlot.width) * innerW;
     const dstY =
       rightInnerY +
-      (overlayLayout.slotRect.top / B8_GEOMETRY.innerSlot.height) * innerH;
+      (overlayLayout.slotRect.top / carrier.innerSlot.height) * innerH;
     const dstW =
-      (overlayLayout.slotRect.width / B8_GEOMETRY.innerSlot.width) * innerW;
+      (overlayLayout.slotRect.width / carrier.innerSlot.width) * innerW;
     const dstH =
-      (overlayLayout.slotRect.height / B8_GEOMETRY.innerSlot.height) * innerH;
+      (overlayLayout.slotRect.height / carrier.innerSlot.height) * innerH;
 
     ctx.save();
     traceRoundedRect(ctx, rightInnerX, rightInnerY, innerW, innerH, mmToPxX(2));
@@ -863,11 +909,12 @@ export async function renderB8StencilSheet(
     ctx.stroke();
   }
 
-  // 中央 65% 臉部安全區柔和參考框
-  const safeX = rightOuterX + B8_GEOMETRY.safeFaceZone.x * scaleX;
-  const safeY = cardsY + B8_GEOMETRY.safeFaceZone.y * scaleY;
-  const safeW = B8_GEOMETRY.safeFaceZone.width * scaleX;
-  const safeH = B8_GEOMETRY.safeFaceZone.height * scaleY;
+  // 中央臉部安全區柔和參考框
+  const safeX = rightOuterX + carrier.safeFaceZone.x * scaleX;
+  const safeY = cardsY + carrier.safeFaceZone.y * scaleY;
+  const safeW = carrier.safeFaceZone.width * scaleX;
+  const safeH = carrier.safeFaceZone.height * scaleY;
+  const safePct = Math.floor(getCarrierSafeZoneRatio(carrier) * 100);
   ctx.save();
   ctx.setLineDash([mmToPxX(1.8), mmToPxX(2)]);
   traceRoundedRect(ctx, safeX, safeY, safeW, safeH, mmToPxX(3));
@@ -889,12 +936,23 @@ export async function renderB8StencilSheet(
   ctx.stroke();
 
   ctx.fillStyle = '#71717A';
-  ctx.font = `600 ${Math.round(mmToPxY(2.65))}px ${FONT_SANS}`;
+  ctx.font = `600 ${Math.round(mmToPxY(2.55))}px ${fontSans}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('中央 65% 臉部保留區', rightCenterX, rightCenterY - mmToPxY(7.5));
+  ctx.fillText(
+    formatMessage(sm.canvasRightSafeLabel, { pct: safePct }),
+    rightCenterX,
+    rightCenterY - mmToPxY(7.5)
+  );
   ctx.font = `500 ${Math.round(mmToPxY(2.25))}px ${FONT_MONO}`;
-  ctx.fillText('CUT 69 × 98 mm (B8)', rightCenterX, rightCenterY + mmToPxY(7.5));
+  ctx.fillText(
+    formatMessage(sm.canvasRightCutLabel, {
+      innerMm: innerMmSpaced,
+      code: carrier.code,
+    }),
+    rightCenterX,
+    rightCenterY + mmToPxY(7.5)
+  );
 
   // 在右側描圖底紙的精準 1:1 實體位置繪製配件十字準心、範圍虛線與編號 ①②③
   for (const row of placements) {
@@ -942,11 +1000,11 @@ export async function renderB8StencilSheet(
   ctx.restore(); // 結束右半欄 clip
 
   ctx.fillStyle = '#18181B';
-  ctx.font = `600 ${Math.round(mmToPxY(2.5))}px ${FONT_MONO}`;
+  ctx.font = `600 ${Math.round(mmToPxY(2.45))}px ${fontSans}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'top';
   ctx.fillText(
-    '✂ 沿粗虛線剪下 69 × 98 mm 塞進空硬卡套',
+    formatMessage(sm.canvasRightCaption, { innerMm: innerMmSpaced }),
     rightOuterX + outerW * 0.5,
     mmToPxY(170.2)
   );
@@ -964,10 +1022,16 @@ export async function renderB8StencilSheet(
 
   // 第一行：60:30:10 應援配色色票
   ctx.fillStyle = '#18181B';
-  ctx.font = `700 ${Math.round(mmToPxY(2.9))}px ${FONT_SANS}`;
+  ctx.font = `700 ${Math.round(mmToPxY(2.8))}px ${fontSans}`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.fillText('配色 60:30:10', marginX + mmToPxX(4), mmToPxY(189.2));
+  drawTruncatedText(
+    ctx,
+    sm.canvasPaletteSection,
+    marginX + mmToPxX(4),
+    mmToPxY(189.2),
+    mmToPxX(27)
+  );
 
   const roles = [
     activePalette.swatches.primary,
@@ -979,6 +1043,10 @@ export async function renderB8StencilSheet(
   roles.forEach((sw, idx) => {
     const sx = roleStartX + idx * roleColW;
     const sy = mmToPxY(189.2);
+    const localizedColor =
+      locale === 'zh-TW'
+        ? sw.materialColorName
+        : classifyMaterialColor(sw.hex, locale).name;
 
     ctx.beginPath();
     ctx.arc(sx + mmToPxX(2), sy, mmToPxX(2.1), 0, Math.PI * 2);
@@ -989,10 +1057,10 @@ export async function renderB8StencilSheet(
     ctx.stroke();
 
     ctx.fillStyle = '#27272A';
-    ctx.font = `600 ${Math.round(mmToPxY(2.65))}px ${FONT_SANS}`;
+    ctx.font = `600 ${Math.round(mmToPxY(2.6))}px ${fontSans}`;
     drawTruncatedText(
       ctx,
-      `${sw.ratio}% ${sw.materialColorName} ${sw.hex}`,
+      `${sw.ratio}% ${localizedColor} ${sw.hex}`,
       sx + mmToPxX(5.5),
       sy,
       roleColW - mmToPxX(7)
@@ -1009,8 +1077,14 @@ export async function renderB8StencilSheet(
 
   // 第二行：底層固定邊框施工色碼
   ctx.fillStyle = '#18181B';
-  ctx.font = `700 ${Math.round(mmToPxY(2.9))}px ${FONT_SANS}`;
-  ctx.fillText('底層邊框色碼', marginX + mmToPxX(4), mmToPxY(200.5));
+  ctx.font = `700 ${Math.round(mmToPxY(2.8))}px ${fontSans}`;
+  drawTruncatedText(
+    ctx,
+    sm.canvasBordersSection,
+    marginX + mmToPxX(4),
+    mmToPxY(200.5),
+    mmToPxX(27)
+  );
 
   const borderStartX = marginX + mmToPxX(32);
   const borderColW =
@@ -1018,7 +1092,12 @@ export async function renderB8StencilSheet(
   design.borderSegments.forEach((seg, idx) => {
     const bx = borderStartX + idx * borderColW;
     const by = mmToPxY(200.5);
-    const mat = classifyMaterialColor(seg.color);
+    const mat = classifyMaterialColor(seg.color, locale);
+    const segLabel = getLocalizedBorderSegmentLabel(
+      seg.id,
+      locale,
+      design.ribbonBorderConfig
+    );
 
     ctx.beginPath();
     ctx.arc(bx + mmToPxX(2), by, mmToPxX(2.1), 0, Math.PI * 2);
@@ -1029,10 +1108,10 @@ export async function renderB8StencilSheet(
     ctx.stroke();
 
     ctx.fillStyle = '#27272A';
-    ctx.font = `600 ${Math.round(mmToPxY(2.65))}px ${FONT_SANS}`;
+    ctx.font = `600 ${Math.round(mmToPxY(2.55))}px ${fontSans}`;
     drawTruncatedText(
       ctx,
-      `${seg.label}：${mat.name} (${seg.color.toUpperCase()})`,
+      `${segLabel}: ${mat.name} (${seg.color.toUpperCase()})`,
       bx + mmToPxX(5.5),
       by,
       borderColW - mmToPxX(7)
@@ -1048,28 +1127,27 @@ export async function renderB8StencilSheet(
   ctx.stroke();
 
   ctx.fillStyle = '#18181B';
-  ctx.font = `700 ${Math.round(mmToPxY(3.1))}px ${FONT_SANS}`;
+  ctx.font = `700 ${Math.round(mmToPxY(3.0))}px ${fontSans}`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
   const overlayHeadingSuffix = customOverlay
-    ? ` · 含全版透明片 ${Math.round(customOverlay.opacity * 100)}%${
+    ? ` · ${msg.overlay.sectionTitle} ${Math.round(customOverlay.opacity * 100)}%${
         customOverlay.tintColor ? ` (${customOverlay.tintColor})` : ''
       }`
     : '';
-  ctx.fillText(
-    `右側描圖紙配件編號對照表（共 ${placements.length} 件${overlayHeadingSuffix}）`,
+  drawTruncatedText(
+    ctx,
+    formatMessage(sm.canvasPlacementHeading, { count: placements.length }) +
+      overlayHeadingSuffix,
     marginX + mmToPxX(4),
-    mmToPxY(216.8)
+    mmToPxY(216.8),
+    contentW - mmToPxX(8)
   );
 
   if (placements.length === 0) {
     ctx.fillStyle = '#71717A';
-    ctx.font = `500 ${Math.round(mmToPxY(2.8))}px ${FONT_SANS}`;
-    ctx.fillText(
-      '目前畫板未放置表層小配件，僅需依上方外框完成底層邊框裝飾即可。',
-      marginX + mmToPxX(4),
-      mmToPxY(226)
-    );
+    ctx.font = `500 ${Math.round(mmToPxY(2.7))}px ${fontSans}`;
+    ctx.fillText(sm.canvasPlacementEmpty, marginX + mmToPxX(4), mmToPxY(226));
   } else {
     const maxRows = 14;
     const shown = placements.slice(0, maxRows);
@@ -1106,21 +1184,23 @@ export async function renderB8StencilSheet(
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = '#18181B';
-      ctx.font = `600 ${Math.round(mmToPxY(2.6))}px ${FONT_SANS}`;
+      ctx.font = `600 ${Math.round(mmToPxY(2.55))}px ${fontSans}`;
       const colorLabel = row.isOriginalImage
-        ? '原圖原色'
+        ? sm.canvasOriginalColor
         : `${row.colorName} ${row.hex}`;
-      const detailText = `${row.accessoryName}｜${colorLabel}｜${row.scalePct}% · ${row.rotationDeg}°`;
+      const detailText = `${row.accessoryName} | ${colorLabel} | ${row.scalePct}% · ${row.rotationDeg}°`;
       drawTruncatedText(ctx, detailText, rx + mmToPxX(10.6), ry, colW - mmToPxX(11.6));
     });
 
     if (placements.length > maxRows) {
       ctx.fillStyle = '#71717A';
-      ctx.font = `500 ${Math.round(mmToPxY(2.35))}px ${FONT_SANS}`;
+      ctx.font = `500 ${Math.round(mmToPxY(2.35))}px ${fontSans}`;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'alphabetic';
       ctx.fillText(
-        `※ 另有 ${placements.length - maxRows} 件配件已標註於右側 1:1 描圖紙上。`,
+        formatMessage(sm.canvasPlacementOverflow, {
+          extra: placements.length - maxRows,
+        }),
         marginX + mmToPxX(4),
         mmToPxY(279.8)
       );
@@ -1131,19 +1211,21 @@ export async function renderB8StencilSheet(
   // 5. 頁尾校準與網站浮水印（y = 287..292 mm）
   // =========================================================================
   ctx.fillStyle = '#71717A';
-  ctx.font = `500 ${Math.round(mmToPxY(2.45))}px ${FONT_SANS}`;
+  ctx.font = `500 ${Math.round(mmToPxY(2.4))}px ${fontSans}`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.fillText(
-    '100% 本機端合成 · 左側成品對照、右側剪下描圖（請關閉「符合頁面縮放」維持 1:1）',
+  drawTruncatedText(
+    ctx,
+    sm.canvasFooterNote,
     marginX,
-    mmToPxY(288.5)
+    mmToPxY(288.5),
+    contentW * 0.65
   );
 
   ctx.textAlign = 'right';
-  ctx.font = `600 ${Math.round(mmToPxY(2.45))}px ${FONT_SANS}`;
+  ctx.font = `600 ${Math.round(mmToPxY(2.4))}px ${fontSans}`;
   ctx.fillText(
-    `CraftStudio 推活 B8 硬卡套試妝 · ${watermarkSite}`,
+    `CraftStudio ${msg.meta.brandTitleFull} · ${watermarkSite}`,
     canvas.width - marginX,
     mmToPxY(288.5)
   );

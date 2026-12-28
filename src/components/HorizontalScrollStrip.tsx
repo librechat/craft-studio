@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { useI18n } from '@/i18n/I18nProvider';
 
 interface HorizontalScrollStripProps {
   children: ReactNode;
@@ -32,6 +33,7 @@ export function HorizontalScrollStrip({
   ariaLabel,
   scrollStepPx = 150,
 }: HorizontalScrollStripProps) {
+  const { messages } = useI18n();
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const dragStateRef = useRef<{
     active: boolean;
@@ -193,7 +195,7 @@ export function HorizontalScrollStrip({
           <button
             type="button"
             onClick={() => scrollByDirection(-1)}
-            aria-label="向左捲動分類"
+            aria-label={messages.mobile.scrollLeftAria}
             className="pointer-events-auto flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border border-zinc-200 bg-white/95 text-zinc-600 shadow-xs transition hover:border-rose-300 hover:text-rose-600"
           >
             <ChevronLeft className="h-3.5 w-3.5" />
@@ -206,7 +208,7 @@ export function HorizontalScrollStrip({
           <button
             type="button"
             onClick={() => scrollByDirection(1)}
-            aria-label="向右捲動分類"
+            aria-label={messages.mobile.scrollRightAria}
             className="pointer-events-auto flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border border-zinc-200 bg-white/95 text-zinc-600 shadow-xs transition hover:border-rose-300 hover:text-rose-600"
           >
             <ChevronRight className="h-3.5 w-3.5" />

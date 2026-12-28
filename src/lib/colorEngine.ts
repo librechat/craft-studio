@@ -11,6 +11,11 @@ import {
   MATERIAL_COLOR_ANCHORS,
   type MaterialColorAnchor,
 } from '@/data/colorFamilies';
+import {
+  DEFAULT_LOCALE,
+  getLocalizedMaterialAnchorName,
+  type Locale,
+} from '@/i18n';
 import { getContrastingTextHex } from '@/lib/colorExtractor';
 import type {
   ColorPalette,
@@ -157,9 +162,13 @@ export function oklchToGamutSafeColor(
 }
 
 /**
- * 以 CIEDE2000 感知色差比對最相近之台灣手作材料色名與採購大類（供 M4/M5/M11 清單使用）
+ * 以 CIEDE2000 感知色差比對最相近之手作材料色名與採購大類（支援 4 語系，供 M4/M5/M11 清單使用）
  */
-export function classifyMaterialColor(hex: string): {
+export function classifyMaterialColor(
+  hex: string,
+  locale: Locale = DEFAULT_LOCALE
+): {
+  id: string;
   family: MaterialColorFamily;
   name: string;
   deltaE: number;
@@ -177,8 +186,9 @@ export function classifyMaterialColor(hex: string): {
   }
 
   return {
+    id: bestAnchor.id,
     family: bestAnchor.family,
-    name: bestAnchor.name,
+    name: getLocalizedMaterialAnchorName(bestAnchor.id, locale, bestAnchor.name),
     deltaE: Number(bestDelta.toFixed(2)),
   };
 }

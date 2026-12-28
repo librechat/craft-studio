@@ -330,8 +330,9 @@ export type SocialPlatform = 'x' | 'threads' | 'instagram' | 'line';
   * 所有 SVG `<pattern>` 採唯一範圍 ID 與 `userSpaceOnUse`，並透過 `hoistSvgDefs` 提升至根層 `<defs>` 輸出，完整同步至 M4 PNG 施工圖、M5 1:1 底紙、M7 網址分享（向下相容舊連結）、M7 本機暫存、M8.6 Undo/Redo 與材料摘要清單
 
 ### Milestone 9：多語言支援（繁中／日／韓／英）
-- [ ] 導入純前端靜態友善的多語系架構（i18n 字典＋語系切換器），支援繁體中文（台灣）、日本語、한국어、English
-- [ ] 涵蓋介面文案、CIEDE2000 材料色名、施工圖／1:1 描圖底紙 Canvas 文字、社群分享預設短文，以及各語系原創之「動手做做法與推薦材料」口號文案（不照抄他站既有標語）
+- [x] 導入純前端靜態友善的多語系架構（`src/i18n/` 嚴格型別字典＋`I18nProvider`＋頂欄精簡 `<LanguageSwitcher />`），支援 **繁體中文（`zh-TW`）、日本語（`ja`）、한국어（`ko`）、English（`en`）**，採單一靜態入口＋`?lang=ja|ko|en|zh-TW` 推廣直連＋`localStorage` 持久化＋瀏覽器語系自動偵測（非 CJK 瀏覽器預設進入 English）
+- [x] 完整 4 語在地化涵蓋全站 UI、3 套風格、6 款緞帶花色、3 款內建透明片、全部 53 款配件與 7 大分類（含雙色部位名稱）、31 組 CIEDE2000 材料色名、5 套 OKLCH 風格與 **120 組靈感配色庫**、1080×1350 PNG 施工圖與 A4 1:1 描圖底紙 Canvas 字型與排版、各語系原創「動手做做法與推薦材料」標語，以及社群分享在地化短文／hashtag（`#推活`／`#硬質ケースデコ`／`#탑꾸`／`#toploaderdeco`）與 `&lang=` 配方分享連結；**台灣限定 7-11 ibon 按鈕僅於繁中顯示**，海外語系顯示在地化 A4 100% 實際大小列印教學
+- [x] 補齊 `src/i18n/i18n.test.ts`（120 組靈感庫與 53 配件 100% 覆蓋率驗證）與 `e2e/i18n.spec.ts`（桌機 Chromium ＋ iPhone 13 Mobile WebKit 跨語系零溢位、切換持久化、ibon 區域顯示與瀏覽器自動偵測 E2E）
 
 ### Milestone 10：Google 廣告版位（AdSense）
 - [ ] 規劃不干擾畫布操作與手機體驗的 Google AdSense 廣告版位配置（桌機／手機響應式安全區域）
@@ -350,7 +351,7 @@ export type SocialPlatform = 'x' | 'threads' | 'instagram' | 'line';
 
 ### Milestone 13（長期目標）：多尺寸與多品項推活版型擴充
 > 定位：網站正式上線並完成台灣／海外分潤營運後之中長期擴充目標。
-- [ ] 抽象化載體幾何規格（從單一 B8 硬卡套抽離為可擴充之 `CarrierGeometry` 登錄檔），讓預覽、取色、兩層 SVG、施工圖與 1:1 描圖底紙皆可動態適配不同外型與實體尺寸
+- [x] **底層架構先行完成：** 抽象化載體幾何規格（將原硬編碼 B8 尺寸抽離為可擴充之 `CarrierGeometry` 登錄檔 `src/lib/carrierGeometry.ts`，並將 `B8Stage`、取色、兩層 SVG 邊框／配件、PNG 施工圖、1:1 A4 描圖底紙與材料清單全數改為由載體幾何動態驅動；`b8Geometry.ts` 保留向下相容匯出）
 - [ ] 依市場需求逐步擴充更多推活手作載體版型：
   * **明信片尺寸硬卡套**（如 A6 / B6 規格）
   * **普通證件／名牌套**（橫式／直式識別證套痛包改裝）
@@ -387,3 +388,5 @@ export type SocialPlatform = 'x' | 'threads' | 'instagram' | 'line';
 * **2026-12-26：** 完成 **Milestone 8.6（操作歷史紀錄：復原 Undo ／ 反復原 Redo，上限 10 步）**：以解耦三層架構實作——零相依純函式堆疊引擎 `src/lib/historyStack.ts`（含 6 項單元測試）、通用手勢合併＋快捷鍵 Hook `src/hooks/useUndoHistory.ts`，以及將 `StudioWorkspace.tsx` 內 10 項可編輯工作區欄位統一收斂為單一原子快照 `WorkspaceSnapshot`（日後 M8.7 擴充邊框與花色自動受歷史保護，無需額外接線）；頂欄新增精簡「復原／反復原」按鈕組並支援 `Ctrl+Z`／`Cmd+Z`／`Ctrl+Y`／`Cmd+Shift+Z`，延遲釋放自訂圖檔 ObjectURL 確保復原不破圖且自動同步 M7 本機暫存。
 * **2026-12-27：** 完成 **Milestone 8.7（絲帶卡套深度打磨：三層可組合邊框、6 款緞帶花色紋理與暫時隱藏奶油膠選單）**：暫時透過 `VISIBLE_TEMPLATE_LIST` 隱藏奶油膠入口（保留舊網址相容）；建立獨立純向量花色引擎 `src/lib/ribbonPatterns.ts`（素色、兩側滾金線、學院格紋、棋盤格、條紋、微透雪紡／歐根紗＋根層 `<defs>` 提升 `hoistSvgDefs` 確保 iOS Safari／LINE Canvas 匯出相容）；重構絲帶邊框為可組合三層（底層大蕾絲裙邊開／關、中層單／雙層立體盒褶緞帶、最內圈無／細緞帶／細蕾絲），並開放雙層有尾蝴蝶結（外／內雙層獨立花色）、無尾領結、X 形細帶與緞帶折玫瑰套用全 6 款花色；同步擴充調色盤即時套色花色縮圖列、M7 URL 分享編碼、本機快取、材料摘要與 M8.6 Undo/Redo 完整支援（13 個測試檔、68 項測試全數通過）。
 * **2026-12-27：** 建立完整端對端測試計畫 `docs/E2E_TEST_PLAN.md`、導入 **Playwright 自動化 E2E（6 支測試腳本涵蓋桌機 Chromium ＋ iPhone 13 Mobile WebKit，共 7 組案例）** 與 GitHub Actions CI（`.github/workflows/e2e.yml`）；並依實測回饋完成細節打磨：(1) 無內圈滾邊時中層緞帶內緣改呈現立體波浪褶裙收口；(2) 移除邊框頁重複之「底層邊框分區」清單；(3) 實作手機／窄版緊湊方案 A＋B（橫向分類膠囊＋共用跨裝置 `HorizontalScrollStrip` 支援滑鼠滾輪／拖曳／左右箭頭、5 欄配件格、單件換色「應援配方｜小卡主色」雙區色點與 50/50 自訂色＋最近自訂色列、整卡配方雙子分頁、三段式 0%/35%/62% 抽屜高度與選完自動回彈）。
+* **2026-12-28：** 提前完成 M13 底層架構解耦——**抽離通用載體幾何登錄檔 `CarrierGeometry`**（`src/lib/carrierGeometry.ts`＋`carrierGeometry.test.ts`），於 `CardDesignState` 預留 `carrierId?: CarrierId`（預設 `b8_toploader` 向下相容），並將 `borderRenderers`、`svgRenderer`、`colorExtractor`、`exportCard`、`stencilExport`（含 A4 左右並排／寬版單張自動排版）、`materialResolver`、`B8Stage`、`StencilExportModal` 與 `StudioWorkspace` 全部改為動態讀取 `CarrierGeometry`，方便日後無痛擴充明信片套／證件套／應援扇／徽章托。
+* **2026-12-28：** 完成 **Milestone 9（多語言支援：`zh-TW` / `ja` / `ko` / `en`）**：建立靜態輸出友善之 `src/i18n/` 模組（含 4 語 UI 字典、全量 53 配件／7 分類／3 風格／6 緞帶花色／3 內建透明片／31 材料色錨點／6 常用色與 **120 組靈感配色庫** 完整在地化、各語系 Canvas 字型堆疊與原創 DIY 推廣標語），頂欄加入精簡 `<LanguageSwitcher />`（支援 `?lang=` 推廣直連、`localStorage` 記憶與非 CJK 瀏覽器自動英文偵測），同步支援 1080×1350 PNG 施工圖、A4 1:1 描圖底紙（台灣限定 7-11 ibon 僅於繁中顯示）與 4 語社群分享 hashtag／`&lang=` 配方網址；全站通過 **15 支 Vitest（78 項）＋ TypeScript 零錯誤 ＋ Next.js 靜態建置 ＋ 13 項 Playwright E2E（桌機 Chromium ＋ 手機 WebKit）**。

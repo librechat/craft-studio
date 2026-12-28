@@ -1,7 +1,7 @@
 # 推活 B8 硬卡套試妝工作室 — 端對端（E2E）手動測試計畫與自動化建議
 
-> **適用版本：** Milestone 0 ～ Milestone 8.7（涵蓋 M6.5 批次 1/2A/2B、M8.5 手機一屏工作台、M8.6 10 步復原／反復原、M8.7 絲帶三層組合邊框與 6 款花色紋理）  
-> **測試目標：** 在進入 M9 多語言與 M11 商業分潤擴散前，系統化驗證所有核心操作路線、邊界狀態、匯出品質與跨裝置相容性。
+> **適用版本：** Milestone 0 ～ Milestone 9（涵蓋 M6.5 批次 1/2A/2B、M8.5 手機一屏工作台、M8.6 10 步復原／反復原、M8.7 絲帶三層組合邊框與 6 款花色紋理、M13 `CarrierGeometry` 載體幾何抽離、M9 繁中／日／韓／英多語言支援）  
+> **測試目標：** 在進入 M10 廣告與 M11/M12 商業分潤擴散前，系統化驗證所有核心操作路線、4 語系切換與排版、邊界狀態、匯出品質與跨裝置相容性。
 
 ---
 
@@ -219,7 +219,7 @@
 - **本機無頭執行全部 E2E（桌機 Chromium ＋ 手機 iPhone 13 WebKit）**：`npm run test:e2e`
 - **本機開視窗看操作實況**：`npm run test:e2e:headed`
 - **開啟 Playwright 時光機 UI 介面除錯**：`npm run test:e2e:ui`
-- **6 支測試腳本位置**：`e2e/smoke-desktop.spec.ts`、`e2e/mobile-rwd.spec.ts`、`e2e/undo-redo.spec.ts`、`e2e/upload-and-privacy.spec.ts`、`e2e/recipe-url-share.spec.ts`、`e2e/export-png-pdf.spec.ts`
+- **7 支測試腳本位置（共 13 項跨瀏覽器案例）**：`e2e/smoke-desktop.spec.ts`、`e2e/mobile-rwd.spec.ts`、`e2e/undo-redo.spec.ts`、`e2e/upload-and-privacy.spec.ts`、`e2e/recipe-url-share.spec.ts`、`e2e/export-png-pdf.spec.ts`、`e2e/i18n.spec.ts`（涵蓋 `?lang=ja|ko|en` 推廣直連、手機 390px 零水平溢位、語系切換持久化、7-11 ibon 區域顯示控管、在地化 X 分享文案／`&lang=` 配方網址與英文瀏覽器自動偵測）
 - **GitHub Actions 自動 CI**：`.github/workflows/e2e.yml`（每次 push 或 PR 至 `main` 自動執行單元測試、型別檢查、靜態建置與 Playwright 跨瀏覽器 E2E，失敗自動上傳 HTML 報告與 Trace）。
 
 ### 仍建議保留的「人工實機最後一哩路抽測」（自動化測不到）

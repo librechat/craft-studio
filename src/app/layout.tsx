@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import { Noto_Sans_TC } from 'next/font/google';
+import { I18nProvider } from '@/i18n/I18nProvider';
 import './globals.css';
 
 const notoSansTC = Noto_Sans_TC({
@@ -29,7 +30,7 @@ export default function RootLayout({
   return (
     <html lang="zh-Hant" className={notoSansTC.variable}>
       <body className="min-h-dvh bg-[#fdf8f6] font-sans text-zinc-900 antialiased selection:bg-rose-200/70">
-        {children}
+        <I18nProvider>{children}</I18nProvider>
       </body>
     </html>
   );

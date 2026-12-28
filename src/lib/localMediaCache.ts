@@ -14,7 +14,7 @@ import {
   clampPhotoZoom,
   DEFAULT_OVERLAY_TRANSFORM,
   DEFAULT_PHOTO_TRANSFORM,
-} from '@/lib/b8Geometry';
+} from '@/lib/carrierGeometry';
 import { clampOverlayOpacity, clampTintStrength } from '@/lib/imageTint';
 import {
   normalizeRibbonBorderConfig,

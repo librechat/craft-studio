@@ -20,13 +20,21 @@ import {
 import { ACCESSORY_REGISTRY } from '@/data/accessories';
 import { clampDecorPosition, clampDecorScale } from '@/data/templates';
 import {
-  B8_GEOMETRY,
-  B8_VIEWBOX,
+  getLocalizedBorderSegmentLabel,
+  getLocalizedCarrierName,
+  getLocalizedDecorItemLabel,
+} from '@/i18n';
+import { useI18n } from '@/i18n/I18nProvider';
+import {
   clampOverlayZoom,
   clampPhotoZoom,
   computeOverlayLayout,
   computePhotoCoverLayout,
-} from '@/lib/b8Geometry';
+  getCarrierInnerSlotPercents,
+  getCarrierSafeZoneRatio,
+  getCarrierViewBox,
+  resolveCarrierGeometry,
+} from '@/lib/carrierGeometry';
 import {
   buildTintCacheKey,
   computeAspectFitBox,
@@ -114,11 +122,6 @@ interface InnerLayerPanDrag {
   moved: boolean;
 }
 
-const INNER_LEFT_PCT = `${(B8_GEOMETRY.innerSlot.x / B8_GEOMETRY.viewBoxWidth) * 100}%`;
-const INNER_TOP_PCT = `${(B8_GEOMETRY.innerSlot.y / B8_GEOMETRY.viewBoxHeight) * 100}%`;
-const INNER_WIDTH_PCT = `${(B8_GEOMETRY.innerSlot.width / B8_GEOMETRY.viewBoxWidth) * 100}%`;
-const INNER_HEIGHT_PCT = `${(B8_GEOMETRY.innerSlot.height / B8_GEOMETRY.viewBoxHeight) * 100}%`;
-
 function normalizeRotation(deg: number): number {
   let next = Math.round(deg) % 360;
   if (next > 180) next -= 360;
@@ -158,6 +161,8 @@ export function B8Stage({
   onRemoveDecorItem,
   onFileDrop,
 }: B8StageProps) {
+  const { locale, messages, format } = useI18n();
+  const st = messages.stage;
   const [isDraggingOver, setIsDraggingOver] = useState(false);
   const [isPanningInner, setIsPanningInner] = useState(false);
   const [activeMode, setActiveMode] = useState<'move' | 'scale' | 'rotate' | null>(null);
@@ -168,7 +173,21 @@ export function B8Stage({
   const interactionRef = useRef<TransformInteraction | null>(null);
   const innerPanRef = useRef<InnerLayerPanDrag | null>(null);
 
-  const renderModel = useMemo(() => buildTwoLayerRenderModel(design), [design]);
+  const carrier = useMemo(
+    () => resolveCarrierGeometry(design.carrierId),
+    [design.carrierId]
+  );
+  const carrierName = getLocalizedCarrierName(carrier.id, locale);
+  const carrierViewBox = useMemo(() => getCarrierViewBox(carrier), [carrier]);
+  const innerSlotPercents = useMemo(
+    () => getCarrierInnerSlotPercents(carrier),
+    [carrier]
+  );
+  const safeZonePct = Math.floor(getCarrierSafeZoneRatio(carrier) * 100);
+  const renderModel = useMemo(
+    () => buildTwoLayerRenderModel(design, carrier),
+    [carrier, design]
+  );
 
   // 監聽需要偏色濾鏡的自定義配件與全版透明片，非同步產生離屏 Canvas 偏色快取
   useEffect(() => {
@@ -247,9 +266,17 @@ export function B8Stage({
       computePhotoCoverLayout(
         photoNaturalSize.width,
         photoNaturalSize.height,
-        photoTransform
+        photoTransform,
+        carrier.innerSlot.width,
+        carrier.innerSlot.height
       ),
-    [photoNaturalSize.height, photoNaturalSize.width, photoTransform]
+    [
+      carrier.innerSlot.height,
+      carrier.innerSlot.width,
+      photoNaturalSize.height,
+      photoNaturalSize.width,
+      photoTransform,
+    ]
   );
 
   const overlayLayout = useMemo(
@@ -258,10 +285,12 @@ export function B8Stage({
         ? computeOverlayLayout(
             customOverlay.naturalWidth,
             customOverlay.naturalHeight,
-            customOverlay.transform
+            customOverlay.transform,
+            carrier.innerSlot.width,
+            carrier.innerSlot.height
           )
         : null,
-    [customOverlay]
+    [carrier.innerSlot.height, carrier.innerSlot.width, customOverlay]
   );
 
   const isControllingOverlay = Boolean(customOverlay && innerControlMode === 'overlay');
@@ -274,8 +303,8 @@ export function B8Stage({
     const rect = svgEl.getBoundingClientRect();
     if (rect.width === 0 || rect.height === 0) return null;
     return {
-      x: ((clientX - rect.left) / rect.width) * B8_GEOMETRY.viewBoxWidth,
-      y: ((clientY - rect.top) / rect.height) * B8_GEOMETRY.viewBoxHeight,
+      x: ((clientX - rect.left) / rect.width) * carrier.viewBoxWidth,
+      y: ((clientY - rect.top) / rect.height) * carrier.viewBoxHeight,
     };
   };
 
@@ -336,8 +365,8 @@ export function B8Stage({
     }
     if (!pan.moved) return;
 
-    const dxSlot = (dxClient / rect.width) * B8_GEOMETRY.innerSlot.width;
-    const dySlot = (dyClient / rect.height) * B8_GEOMETRY.innerSlot.height;
+    const dxSlot = (dxClient / rect.width) * carrier.innerSlot.width;
+    const dySlot = (dyClient / rect.height) * carrier.innerSlot.height;
 
     if (pan.target === 'overlay' && customOverlay && overlayLayout) {
       const clamped = computeOverlayLayout(
@@ -347,7 +376,9 @@ export function B8Stage({
           zoom: overlayLayout.transform.zoom,
           offsetX: pan.startOffsetX + dxSlot,
           offsetY: pan.startOffsetY + dySlot,
-        }
+        },
+        carrier.innerSlot.width,
+        carrier.innerSlot.height
       );
       onOverlayTransformChange(clamped.transform);
       return;
@@ -360,7 +391,9 @@ export function B8Stage({
         zoom: photoLayout.transform.zoom,
         offsetX: pan.startOffsetX + dxSlot,
         offsetY: pan.startOffsetY + dySlot,
-      }
+      },
+      carrier.innerSlot.width,
+      carrier.innerSlot.height
     );
     onPhotoTransformChange(clamped.transform);
   };
@@ -463,7 +496,11 @@ export function B8Stage({
     if (!pt) return;
 
     if (active.mode === 'move') {
-      const next = clampDecorPosition(pt.x + active.offsetX, pt.y + active.offsetY);
+      const next = clampDecorPosition(
+        pt.x + active.offsetX,
+        pt.y + active.offsetY,
+        carrier
+      );
       onMoveDecorItem(active.instanceId, next.x, next.y);
       return;
     }
@@ -545,7 +582,7 @@ export function B8Stage({
 
   return (
     <section
-      aria-label="B8 硬卡套工作區"
+      aria-label={format(st.decorLayerAria, { carrier: carrierName })}
       onClick={() => onSelectTarget(null)}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
@@ -566,16 +603,16 @@ export function B8Stage({
             className="h-2 w-2 rounded-full ring-1 ring-black/10"
             style={{ backgroundColor: activeColorHex }}
           />
-          <span className="text-[11px]">{isDemo ? '示範小卡' : '本機小卡'}</span>
+          <span className="text-[11px]">{isDemo ? st.demoBadge : st.localBadge}</span>
           {!isDemo && onResetToDemo && (
             <button
               type="button"
               onClick={onResetToDemo}
-              title="切回預設無版權示範小卡"
+              title={st.resetDemoTooltip}
               className="ml-0.5 inline-flex cursor-pointer items-center gap-0.5 rounded-full bg-zinc-100 px-1.5 py-0.2 text-[10px] font-semibold text-zinc-600 transition hover:bg-zinc-200 hover:text-zinc-900"
             >
               <RotateCcw className="h-2.5 w-2.5" />
-              示範圖
+              {st.resetDemoBtn}
             </button>
           )}
         </div>
@@ -583,13 +620,14 @@ export function B8Stage({
         {customOverlay && (
           <div
             role="group"
-            aria-label="切換卡套內層控制目標"
+            aria-label={st.controlLayerGroupAria}
             className="inline-flex items-center rounded-full bg-white/95 p-0.5 shadow-2xs ring-1 ring-zinc-200/80"
           >
             <button
               type="button"
               onClick={() => onChangeInnerControlMode('photo')}
               aria-pressed={!isControllingOverlay}
+              title={st.controlPhotoTooltip}
               className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-bold transition ${
                 !isControllingOverlay
                   ? 'bg-rose-500 text-white shadow-2xs'
@@ -597,12 +635,13 @@ export function B8Stage({
               }`}
             >
               <ImageIcon className="h-3 w-3" />
-              底圖
+              {st.controlPhotoBtn}
             </button>
             <button
               type="button"
               onClick={() => onChangeInnerControlMode('overlay')}
               aria-pressed={isControllingOverlay}
+              title={st.controlOverlayTooltip}
               className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-bold transition ${
                 isControllingOverlay
                   ? 'bg-indigo-600 text-white shadow-2xs'
@@ -610,7 +649,7 @@ export function B8Stage({
               }`}
             >
               <Layers className="h-3 w-3" />
-              透明片
+              {st.controlOverlayBtn}
             </button>
           </div>
         )}
@@ -623,22 +662,27 @@ export function B8Stage({
           {showSafeZone ? (
             <>
               <EyeOff className="h-3 w-3 text-rose-500" />
-              <span>隱藏安全區</span>
+              <span>{st.safeZoneHide}</span>
             </>
           ) : (
             <>
               <Eye className="h-3 w-3 text-zinc-500" />
-              <span className="sm:hidden">安全區</span>
-              <span className="hidden sm:inline">臉部安全區 65%</span>
+              <span className="sm:hidden">{st.safeZoneShort}</span>
+              <span className="hidden sm:inline">
+                {format(st.safeZoneFull, { pct: safeZonePct })}
+              </span>
             </>
           )}
         </button>
       </div>
 
-      {/* B8 硬卡套置中容器（手機端隨可用高度自動等比縮放並留足配件與裙邊出血；桌機固定寬敞尺寸） */}
+      {/* 載體置中容器（比例由 CarrierGeometry 動態驅動，手機端等比縮放並留足配件出血） */}
       <div className="flex min-h-0 w-full flex-1 items-center justify-center py-3 lg:flex-none lg:py-4">
         <div
-          className={`relative aspect-[76/101] lg:h-auto lg:max-h-none lg:w-[296px] lg:max-w-[296px] ${
+          style={{
+            aspectRatio: `${carrier.outerRatio.width} / ${carrier.outerRatio.height}`,
+          }}
+          className={`relative lg:h-auto lg:max-h-none lg:w-[296px] lg:max-w-[296px] ${
             isToolsCollapsed
               ? 'h-full max-h-[480px] w-auto max-w-[310px]'
               : 'h-full max-h-[360px] w-auto max-w-[272px] sm:max-h-[410px] sm:max-w-[300px]'
@@ -667,10 +711,10 @@ export function B8Stage({
             onPointerUp={handleInnerPointerUp}
             onPointerCancel={handleInnerPointerUp}
             style={{
-              left: INNER_LEFT_PCT,
-              top: INNER_TOP_PCT,
-              width: INNER_WIDTH_PCT,
-              height: INNER_HEIGHT_PCT,
+              left: innerSlotPercents.leftPct,
+              top: innerSlotPercents.topPct,
+              width: innerSlotPercents.widthPct,
+              height: innerSlotPercents.heightPct,
               touchAction: canPanInner ? 'none' : 'auto',
             }}
             className={`absolute overflow-hidden rounded-[10px] bg-zinc-100 shadow-inner ring-1 ring-black/8 ${
@@ -711,7 +755,7 @@ export function B8Stage({
               /* eslint-disable-next-line @next/next/no-img-element */
               <img
                 src={resolvedOverlaySrc}
-                alt="卡套內自定義透明片"
+                alt={st.overlayImgAlt}
                 style={{
                   position: 'absolute',
                   width: `${overlayLayout.css.widthPct}%`,
@@ -730,7 +774,7 @@ export function B8Stage({
 
           {/* 透明 PVC 基礎微反光 */}
           <svg
-            viewBox={B8_VIEWBOX}
+            viewBox={carrierViewBox}
             className="pointer-events-none absolute inset-0 z-10 h-full w-full"
             aria-hidden="true"
           >
@@ -746,9 +790,9 @@ export function B8Stage({
             <rect
               x="2"
               y="2"
-              width={B8_GEOMETRY.viewBoxWidth - 4}
-              height={B8_GEOMETRY.viewBoxHeight - 4}
-              rx="18"
+              width={carrier.viewBoxWidth - 4}
+              height={carrier.viewBoxHeight - 4}
+              rx={carrier.outerRx}
               fill="url(#pvcGlossSheen)"
             />
           </svg>
@@ -757,8 +801,10 @@ export function B8Stage({
           {isDraggingOver && (
             <div className="absolute inset-0 z-50 flex flex-col items-center justify-center bg-rose-500/80 p-4 text-center text-white backdrop-blur-xs">
               <Upload className="mb-2 h-8 w-8" />
-              <p className="text-sm font-bold">放開即可套入 B8 硬卡套</p>
-              <p className="mt-1 text-xs text-rose-100">全程本機處理，不上傳伺服器</p>
+              <p className="text-sm font-bold">
+                {format(st.dropHintTitle, { carrier: carrierName })}
+              </p>
+              <p className="mt-1 text-xs text-rose-100">{st.dropHintSub}</p>
             </div>
           )}
         </div>
@@ -766,10 +812,10 @@ export function B8Stage({
         {/* 【兩層式 SVG - Layer 1：decorSvg 裝飾主體與互動層】 */}
         <svg
           ref={svgRef}
-          viewBox={B8_VIEWBOX}
+          viewBox={carrierViewBox}
           className="pointer-events-none absolute inset-0 z-20 h-full w-full overflow-visible select-none"
           role="img"
-          aria-label="B8 硬卡套裝飾圖層"
+          aria-label={format(st.decorLayerAria, { carrier: carrierName })}
         >
           {/* 固定底層邊框各分區 */}
           {renderModel.borders.map((seg) => (
@@ -778,7 +824,13 @@ export function B8Stage({
               data-border-segment={seg.id}
               role="button"
               tabIndex={0}
-              aria-label={`選取固定邊框：${seg.label}`}
+              aria-label={format(st.selectBorderAria, {
+                label: getLocalizedBorderSegmentLabel(
+                  seg.id,
+                  locale,
+                  design.ribbonBorderConfig
+                ),
+              })}
               className="pointer-events-auto cursor-pointer outline-none"
               onClick={(event) => {
                 event.stopPropagation();
@@ -809,7 +861,9 @@ export function B8Stage({
                   transform={entry.transform}
                   role="button"
                   tabIndex={0}
-                  aria-label={`選取並可拖拉配件：${entry.item.label}`}
+                  aria-label={format(st.selectDecorAria, {
+                    label: getLocalizedDecorItemLabel(entry.item, locale),
+                  })}
                   style={{ touchAction: 'none' }}
                   className={
                     activeMode === 'move' && isSelectedThis
@@ -854,7 +908,7 @@ export function B8Stage({
 
         {/* 【兩層式 SVG - Layer 2：shadowSvg 光影立體層（mix-blend-mode: multiply + overflow-visible）】 */}
         <svg
-          viewBox={B8_VIEWBOX}
+          viewBox={carrierViewBox}
           className="pointer-events-none absolute inset-0 z-30 h-full w-full overflow-visible"
           style={{ mixBlendMode: 'multiply' }}
           aria-hidden="true"
@@ -878,9 +932,9 @@ export function B8Stage({
 
         {/* 【表層自定義上傳配件圖層（z-[32] 位於 Multiply 陰影層之上，100% 保留圖片原始透明度不受底層陰影穿透影響）】 */}
         <svg
-          viewBox={B8_VIEWBOX}
+          viewBox={carrierViewBox}
           className="pointer-events-none absolute inset-0 z-[32] h-full w-full overflow-visible select-none"
-          aria-label="自定義上傳裝飾配件圖層"
+          aria-label={st.customDecorLayerAria}
         >
           {renderModel.items
             .filter((entry) => entry.item.typeId === 'custom_image')
@@ -914,7 +968,9 @@ export function B8Stage({
                   transform={entry.transform}
                   role="button"
                   tabIndex={0}
-                  aria-label={`選取並可拖拉自定義配件：${entry.item.label}`}
+                  aria-label={format(st.selectCustomDecorAria, {
+                    label: entry.item.label,
+                  })}
                   style={{ touchAction: 'none' }}
                   className={
                     activeMode === 'move' && isSelectedThis
@@ -966,52 +1022,52 @@ export function B8Stage({
 
         {/* UI 互動疊層（安全區參考線 + 部件選取控制把手） */}
         <svg
-          viewBox={B8_VIEWBOX}
+          viewBox={carrierViewBox}
           className="pointer-events-none absolute inset-0 z-40 h-full w-full overflow-visible select-none"
-          aria-label="部件選取與控制把手疊層"
+          aria-label={st.handlesLayerAria}
         >
-          {/* 65% 臉部安全區參考線 */}
+          {/* 中央臉部安全區參考線 */}
           {showSafeZone && (
             <g>
               <rect
-                x={B8_GEOMETRY.safeFaceZone.x}
-                y={B8_GEOMETRY.safeFaceZone.y}
-                width={B8_GEOMETRY.safeFaceZone.width}
-                height={B8_GEOMETRY.safeFaceZone.height}
-                rx={B8_GEOMETRY.safeFaceZone.rx}
+                x={carrier.safeFaceZone.x}
+                y={carrier.safeFaceZone.y}
+                width={carrier.safeFaceZone.width}
+                height={carrier.safeFaceZone.height}
+                rx={carrier.safeFaceZone.rx}
                 fill="rgba(255,255,255,0.06)"
                 stroke="#FFFFFF"
                 strokeWidth="2.4"
                 strokeDasharray="8 6"
               />
               <rect
-                x={B8_GEOMETRY.safeFaceZone.x + 1}
-                y={B8_GEOMETRY.safeFaceZone.y + 1}
-                width={B8_GEOMETRY.safeFaceZone.width - 2}
-                height={B8_GEOMETRY.safeFaceZone.height - 2}
-                rx={B8_GEOMETRY.safeFaceZone.rx - 1}
+                x={carrier.safeFaceZone.x + 1}
+                y={carrier.safeFaceZone.y + 1}
+                width={carrier.safeFaceZone.width - 2}
+                height={carrier.safeFaceZone.height - 2}
+                rx={carrier.safeFaceZone.rx - 1}
                 fill="none"
                 stroke="#F43F5E"
                 strokeWidth="1.2"
                 strokeDasharray="8 6"
               />
               <rect
-                x={B8_GEOMETRY.viewBoxWidth / 2 - 74}
-                y={B8_GEOMETRY.safeFaceZone.y + 10}
+                x={carrier.viewBoxWidth / 2 - 74}
+                y={carrier.safeFaceZone.y + 10}
                 width="148"
                 height="24"
                 rx="12"
                 fill="rgba(24,24,27,0.72)"
               />
               <text
-                x={B8_GEOMETRY.viewBoxWidth / 2}
-                y={B8_GEOMETRY.safeFaceZone.y + 26}
+                x={carrier.viewBoxWidth / 2}
+                y={carrier.safeFaceZone.y + 26}
                 textAnchor="middle"
                 fill="#FFFFFF"
                 fontSize="11"
                 fontWeight="600"
               >
-                中央 65% 臉部安全區
+                {format(st.safeZoneCanvasLabel, { pct: safeZonePct })}
               </text>
             </g>
           )}
@@ -1021,25 +1077,25 @@ export function B8Stage({
             <g dangerouslySetInnerHTML={{ __html: selectedBorder.highlightMarkup }} />
           )}
 
-          {/* 處於「控制透明片」且未選取任何配件／邊框時，顯示內框 69:98 虛線選取提示 */}
+          {/* 處於「控制透明片」且未選取任何配件／邊框時，顯示載體內框虛線選取提示 */}
           {isControllingOverlay && !selectedTarget && customOverlay && (
             <g>
               <rect
-                x={B8_GEOMETRY.innerSlot.x}
-                y={B8_GEOMETRY.innerSlot.y}
-                width={B8_GEOMETRY.innerSlot.width}
-                height={B8_GEOMETRY.innerSlot.height}
-                rx={B8_GEOMETRY.innerSlot.rx}
+                x={carrier.innerSlot.x}
+                y={carrier.innerSlot.y}
+                width={carrier.innerSlot.width}
+                height={carrier.innerSlot.height}
+                rx={carrier.innerSlot.rx}
                 fill="none"
                 stroke="#FFFFFF"
                 strokeWidth="3.2"
               />
               <rect
-                x={B8_GEOMETRY.innerSlot.x}
-                y={B8_GEOMETRY.innerSlot.y}
-                width={B8_GEOMETRY.innerSlot.width}
-                height={B8_GEOMETRY.innerSlot.height}
-                rx={B8_GEOMETRY.innerSlot.rx}
+                x={carrier.innerSlot.x}
+                y={carrier.innerSlot.y}
+                width={carrier.innerSlot.width}
+                height={carrier.innerSlot.height}
+                rx={carrier.innerSlot.rx}
                 fill="none"
                 stroke="#6366F1"
                 strokeWidth="2"
@@ -1309,7 +1365,7 @@ export function B8Stage({
           }`}
         >
           <ZoomIn className="h-3 w-3" />
-          {isControllingOverlay && overlayLayout ? '透明片' : '底圖縮放'}
+          {isControllingOverlay && overlayLayout ? st.zoomOverlayLabel : st.zoomPhotoLabel}
         </span>
 
         <input
@@ -1332,8 +1388,8 @@ export function B8Stage({
           }}
           aria-label={
             isControllingOverlay && overlayLayout
-              ? '調整透明片縮放比例'
-              : '調整小卡底圖縮放比例'
+              ? st.zoomOverlayAria
+              : st.zoomPhotoAria
           }
           className={`h-1.5 min-w-0 flex-1 cursor-pointer ${
             isControllingOverlay && overlayLayout
@@ -1369,13 +1425,13 @@ export function B8Stage({
           }
           title={
             isControllingOverlay && overlayLayout
-              ? '重設透明片位置與縮放'
-              : '重設底圖位置與縮放'
+              ? st.resetOverlayTooltip
+              : st.resetPhotoTooltip
           }
           className="inline-flex shrink-0 cursor-pointer items-center gap-0.5 rounded-lg border border-zinc-200 bg-zinc-50 px-2 py-0.5 text-[10px] font-semibold text-zinc-600 transition hover:bg-zinc-100 hover:text-zinc-900 disabled:cursor-not-allowed disabled:opacity-40"
         >
           <RotateCcw className="h-2.5 w-2.5" />
-          歸位
+          {st.resetTransformBtn}
         </button>
       </div>
     </section>

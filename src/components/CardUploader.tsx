@@ -2,7 +2,7 @@
 
 import { useRef, type ChangeEvent } from 'react';
 import { ImagePlus, RotateCcw, ShieldCheck, ZoomIn } from 'lucide-react';
-import { clampPhotoZoom, DEFAULT_PHOTO_TRANSFORM } from '@/lib/b8Geometry';
+import { clampPhotoZoom, DEFAULT_PHOTO_TRANSFORM } from '@/lib/carrierGeometry';
 import type { PhotoTransform } from '@/types/canvas';
 
 interface CardUploaderProps {

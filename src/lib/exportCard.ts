@@ -1,10 +1,21 @@
-import { TEMPLATE_DEFINITIONS } from '@/data/templates';
 import {
-  B8_GEOMETRY,
+  DEFAULT_LOCALE,
+  formatMessage,
+  getCanvasFontSans,
+  getLocalizedCarrierName,
+  getLocalizedPaletteInfo,
+  getLocalizedTemplate,
+  getMessages,
+  type Locale,
+} from '@/i18n';
+import {
   computeOverlayLayout,
   computePhotoCoverLayout,
   DEFAULT_PHOTO_TRANSFORM,
-} from '@/lib/b8Geometry';
+  getCarrierSafeZoneRatio,
+  resolveCarrierGeometry,
+} from '@/lib/carrierGeometry';
+import { classifyMaterialColor } from '@/lib/colorEngine';
 import {
   computeAspectFitBox,
   CUSTOM_ACCESSORY_BASE_BOX,
@@ -14,10 +25,7 @@ import {
   collectExtraBoardHexes,
   resolveMaterialSummary,
 } from '@/lib/materialResolver';
-import {
-  buildTwoLayerSvgStrings,
-  DEFAULT_EXPORT_BLEED,
-} from '@/lib/svgRenderer';
+import { buildTwoLayerSvgStrings } from '@/lib/svgRenderer';
 import type { ResolvedMaterialItem } from '@/types/affiliate';
 import type {
   CardDesignState,
@@ -30,8 +38,6 @@ import type { ColorPalette } from '@/types/color';
 export const EXPORT_WIDTH = 1080;
 export const EXPORT_HEIGHT = 1350;
 
-const FONT_SANS =
-  '"Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif';
 const FONT_MONO =
   'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
 
@@ -44,6 +50,7 @@ export interface ExportBlueprintInput {
   customOverlay?: CustomOverlayState | null;
   materials?: ResolvedMaterialItem[];
   watermarkSite?: string;
+  locale?: Locale;
 }
 
 export interface ExportBlueprintResult {
@@ -170,16 +177,23 @@ export async function renderBlueprintPng(
     customAssets = {},
     customOverlay = null,
     watermarkSite = 'librechat.github.io/craft-studio',
+    locale = DEFAULT_LOCALE,
   } = input;
 
+  const fontSans = getCanvasFontSans(locale);
+  const msg = getMessages(locale);
+  const em = msg.exportModal;
   const materials =
-    input.materials ?? resolveMaterialSummary(design, customOverlay);
-  const templateDef = TEMPLATE_DEFINITIONS[design.templateId];
+    input.materials ?? resolveMaterialSummary(design, customOverlay, locale);
+  const templateInfo = getLocalizedTemplate(design.templateId, locale);
+  const paletteInfo = getLocalizedPaletteInfo(activePalette, locale);
 
   // 1. 平行載入：使用者本機小卡圖 + 兩層純淨 SVG +（選用）自定義配件圖與全版透明片
+  const carrier = resolveCarrierGeometry(design.carrierId);
   const { decorSvg, shadowSvg, bleed } = buildTwoLayerSvgStrings(
     design,
-    DEFAULT_EXPORT_BLEED
+    carrier.exportBleed,
+    carrier
   );
 
   const usedCustomAssetIds = Array.from(
@@ -253,22 +267,25 @@ export async function renderBlueprintPng(
   // =========================================================================
   // 膠囊小標
   ctx.save();
-  traceRoundedRect(ctx, 56, 48, 224, 38, 19);
+  traceRoundedRect(ctx, 56, 48, 340, 38, 19);
   ctx.fillStyle = '#F43F5E';
   ctx.fill();
   ctx.fillStyle = '#FFFFFF';
-  ctx.font = `700 18px ${FONT_SANS}`;
+  ctx.font = `700 17px ${fontSans}`;
   ctx.textBaseline = 'middle';
-  ctx.fillText('B8 硬卡套試妝施工圖', 78, 68);
+  drawTruncatedText(ctx, em.canvasEyebrow, 76, 68, 304);
   ctx.restore();
 
   // 主標題（風格 × 配色）
   ctx.fillStyle = '#18181B';
-  ctx.font = `700 36px ${FONT_SANS}`;
+  ctx.font = `700 36px ${fontSans}`;
   ctx.textBaseline = 'alphabetic';
   drawTruncatedText(
     ctx,
-    `${templateDef.name} × ${activePalette.name}`,
+    formatMessage(em.canvasMainTitle, {
+      template: templateInfo.name,
+      palette: paletteInfo.name,
+    }),
     56,
     132,
     720
@@ -286,7 +303,11 @@ export async function renderBlueprintPng(
   ctx.font = `600 16px ${FONT_MONO}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('B8 76:101 · 60:30:10', 920, 71);
+  ctx.fillText(
+    `${carrier.code} ${carrier.outerRatio.width}:${carrier.outerRatio.height} · 60:30:10`,
+    920,
+    71
+  );
   ctx.restore();
 
   // =========================================================================
@@ -328,12 +349,19 @@ export async function renderBlueprintPng(
     ctx.stroke();
   }
 
-  // B8 外框尺寸（嚴格 380:505，四周保留充分出血空間容納超出邊緣的蝴蝶結／貼紙）
-  const cardW = 392;
-  const cardH = Math.round((cardW * B8_GEOMETRY.viewBoxHeight) / B8_GEOMETRY.viewBoxWidth); // 521
+  // 載體外框等比置中於展示區（預留四周出血空間容納超出邊緣的蝴蝶結／貼紙）
+  const maxCardW = 392;
+  const maxCardH = 524;
+  const aspect = carrier.viewBoxWidth / carrier.viewBoxHeight;
+  let cardW = maxCardW;
+  let cardH = Math.round(cardW / aspect);
+  if (cardH > maxCardH) {
+    cardH = maxCardH;
+    cardW = Math.round(cardH * aspect);
+  }
   const cardX = Math.round(stageX + (stageW - cardW) * 0.5);
   const cardY = Math.round(stageY + (stageH - cardH) * 0.5);
-  const scale = cardW / B8_GEOMETRY.viewBoxWidth;
+  const scale = cardW / carrier.viewBoxWidth;
 
   // 主色柔光底暈
   const cardGlow = ctx.createRadialGradient(
@@ -359,16 +387,22 @@ export async function renderBlueprintPng(
   ctx.fill();
   ctx.restore();
 
-  // 內框小卡槽（精準 69:98 並套用使用者平移＋縮放後的來源裁切座標）
-  const innerX = cardX + B8_GEOMETRY.innerSlot.x * scale;
-  const innerY = cardY + B8_GEOMETRY.innerSlot.y * scale;
-  const innerW = B8_GEOMETRY.innerSlot.width * scale;
-  const innerH = B8_GEOMETRY.innerSlot.height * scale;
-  const innerRx = B8_GEOMETRY.innerSlot.rx * scale;
+  // 內框小卡槽（依載體內框幾何並套用使用者平移＋縮放後的來源裁切座標）
+  const innerX = cardX + carrier.innerSlot.x * scale;
+  const innerY = cardY + carrier.innerSlot.y * scale;
+  const innerW = carrier.innerSlot.width * scale;
+  const innerH = carrier.innerSlot.height * scale;
+  const innerRx = carrier.innerSlot.rx * scale;
 
-  const naturalW = photoImg.naturalWidth || photoImg.width || 690;
-  const naturalH = photoImg.naturalHeight || photoImg.height || 980;
-  const { crop } = computePhotoCoverLayout(naturalW, naturalH, photoTransform);
+  const naturalW = photoImg.naturalWidth || photoImg.width || carrier.innerSlot.width * 2;
+  const naturalH = photoImg.naturalHeight || photoImg.height || carrier.innerSlot.height * 2;
+  const { crop } = computePhotoCoverLayout(
+    naturalW,
+    naturalH,
+    photoTransform,
+    carrier.innerSlot.width,
+    carrier.innerSlot.height
+  );
 
   ctx.save();
   traceRoundedRect(ctx, innerX, innerY, innerW, innerH, innerRx);
@@ -397,9 +431,11 @@ export async function renderBlueprintPng(
           )
         : overlayImg;
     const overlayLayout = computeOverlayLayout(
-      customOverlay.naturalWidth || overlayImg.naturalWidth || 345,
-      customOverlay.naturalHeight || overlayImg.naturalHeight || 490,
-      customOverlay.transform
+      customOverlay.naturalWidth || overlayImg.naturalWidth || carrier.innerSlot.width,
+      customOverlay.naturalHeight || overlayImg.naturalHeight || carrier.innerSlot.height,
+      customOverlay.transform,
+      carrier.innerSlot.width,
+      carrier.innerSlot.height
     );
 
     ctx.save();
@@ -508,9 +544,9 @@ export async function renderBlueprintPng(
   ctx.stroke();
 
   ctx.fillStyle = '#18181B';
-  ctx.font = `700 22px ${FONT_SANS}`;
+  ctx.font = `700 22px ${fontSans}`;
   ctx.textBaseline = 'alphabetic';
-  ctx.fillText('應援配色色票（60:30:10）', rightX + 26, swatchCardY + 46);
+  drawTruncatedText(ctx, em.canvasPaletteHeading, rightX + 26, swatchCardY + 46, rightW - 52);
 
   // 60:30:10 比例條
   const barX = rightX + 26;
@@ -570,12 +606,20 @@ export async function renderBlueprintPng(
     ctx.fillText(sw.hex, rightX + 118, rowY + 33);
 
     ctx.fillStyle = '#52525B';
-    ctx.font = `500 16px ${FONT_SANS}`;
+    ctx.font = `500 16px ${fontSans}`;
     const roleLabel =
-      sw.role === 'primary' ? '主色' : sw.role === 'secondary' ? '配色' : '點綴';
+      sw.role === 'primary'
+        ? msg.palette.ratioPrimary.split(' ')[0]
+        : sw.role === 'secondary'
+          ? msg.palette.ratioSecondary.split(' ')[0]
+          : msg.palette.ratioAccent.split(' ')[0];
+    const localizedColorName =
+      locale === 'zh-TW'
+        ? sw.materialColorName
+        : classifyMaterialColor(sw.hex, locale).name;
     drawTruncatedText(
       ctx,
-      `${roleLabel} · ${sw.materialColorName}`,
+      `${roleLabel} · ${localizedColorName}`,
       rightX + 118,
       rowY + 56,
       210
@@ -591,14 +635,14 @@ export async function renderBlueprintPng(
   if (extraHexes.length > 0) {
     const extraY = swatchCardY + 382;
     ctx.fillStyle = '#71717A';
-    ctx.font = `600 14px ${FONT_SANS}`;
+    ctx.font = `600 13px ${fontSans}`;
     ctx.textBaseline = 'middle';
-    ctx.fillText('自訂色', rightX + 28, extraY);
+    drawTruncatedText(ctx, em.canvasExtraColorsLabel, rightX + 28, extraY, 90);
 
     extraHexes.forEach((hex, idx) => {
-      const chipX = rightX + 86 + idx * 96;
+      const chipX = rightX + 124 + idx * 84;
       ctx.beginPath();
-      ctx.arc(chipX, extraY, 9, 0, Math.PI * 2);
+      ctx.arc(chipX, extraY, 8, 0, Math.PI * 2);
       ctx.fillStyle = hex;
       ctx.fill();
       ctx.strokeStyle = 'rgba(0,0,0,0.18)';
@@ -606,14 +650,14 @@ export async function renderBlueprintPng(
       ctx.stroke();
 
       ctx.fillStyle = '#3F3F46';
-      ctx.font = `600 13px ${FONT_MONO}`;
-      ctx.fillText(hex, chipX + 15, extraY);
+      ctx.font = `600 12px ${FONT_MONO}`;
+      ctx.fillText(hex, chipX + 13, extraY);
     });
   } else {
     ctx.fillStyle = '#71717A';
-    ctx.font = `500 14px ${FONT_SANS}`;
+    ctx.font = `500 14px ${fontSans}`;
     ctx.textBaseline = 'middle';
-    drawTruncatedText(ctx, activePalette.tagline, rightX + 28, swatchCardY + 388, 340);
+    drawTruncatedText(ctx, paletteInfo.tagline, rightX + 28, swatchCardY + 388, 340);
   }
 
   // --- 右下卡片：構圖與製作規格筆記 ---
@@ -632,23 +676,25 @@ export async function renderBlueprintPng(
   ctx.lineWidth = 1.5;
   ctx.stroke();
 
+  const carrierName = getLocalizedCarrierName(carrier.id, locale);
+  const safePct = Math.floor(getCarrierSafeZoneRatio(carrier) * 100);
   ctx.fillStyle = '#18181B';
-  ctx.font = `700 20px ${FONT_SANS}`;
+  ctx.font = `700 20px ${fontSans}`;
   ctx.textBaseline = 'alphabetic';
-  ctx.fillText('構圖施工備忘', rightX + 26, specCardY + 44);
+  ctx.fillText(msg.inspector.borderSectionTitle, rightX + 26, specCardY + 44);
 
   const specLines = [
-    `構圖風格：${templateDef.name}`,
-    `配色方案：${activePalette.name}`,
-    `表層裝飾：共 ${design.decorItems.length} 件立體配件`,
+    `${templateInfo.name} · ${carrierName}`,
+    paletteInfo.name,
+    `${msg.inspector.activeBoardTitle}: ${design.decorItems.length}`,
     customOverlay
-      ? `全版透明片：透明度 ${Math.round(customOverlay.opacity * 100)}%${
-          customOverlay.tintColor ? ` · 偏色 ${customOverlay.tintColor}` : ' · 原色'
+      ? `${msg.overlay.sectionTitle}: ${Math.round(customOverlay.opacity * 100)}%${
+          customOverlay.tintColor ? ` · ${customOverlay.tintColor}` : ''
         }`
-      : '可視安全區：已保留中央 65% 臉部區',
+      : formatMessage(msg.stage.safeZoneCanvasLabel, { pct: safePct }),
   ];
   ctx.fillStyle = '#52525B';
-  ctx.font = `500 16px ${FONT_SANS}`;
+  ctx.font = `500 16px ${fontSans}`;
   specLines.forEach((line, idx) => {
     const ly = specCardY + 84 + idx * 34;
     ctx.beginPath();
@@ -681,9 +727,9 @@ export async function renderBlueprintPng(
   ctx.stroke();
 
   ctx.fillStyle = '#18181B';
-  ctx.font = `700 24px ${FONT_SANS}`;
+  ctx.font = `700 24px ${fontSans}`;
   ctx.textBaseline = 'alphabetic';
-  ctx.fillText('精簡手作材料清單', matCardX + 32, matCardY + 48);
+  ctx.fillText(em.canvasMaterialsHeading, matCardX + 32, matCardY + 48);
 
   // 右側數量小膠囊
   ctx.save();
@@ -691,10 +737,14 @@ export async function renderBlueprintPng(
   ctx.fillStyle = '#FFF1F2';
   ctx.fill();
   ctx.fillStyle = '#E11D48';
-  ctx.font = `700 15px ${FONT_SANS}`;
+  ctx.font = `700 15px ${fontSans}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(`共 ${materials.length} 項`, matCardX + matCardW - 89, matCardY + 39);
+  ctx.fillText(
+    formatMessage(em.canvasMaterialsCount, { count: materials.length }),
+    matCardX + matCardW - 89,
+    matCardY + 39
+  );
   ctx.restore();
 
   // 兩欄式材料項目（最多顯示 8 項，超過時於末格彙整）
@@ -730,16 +780,16 @@ export async function renderBlueprintPng(
     ctx.textAlign = 'left';
     ctx.textBaseline = 'alphabetic';
     ctx.fillStyle = '#18181B';
-    ctx.font = `700 18px ${FONT_SANS}`;
+    ctx.font = `700 18px ${fontSans}`;
     const displayName =
       idx === maxVisible - 1 && materials.length > maxVisible
-        ? `${item.itemName}（另有 ${materials.length - maxVisible} 項）`
+        ? `${item.itemName} (+${materials.length - maxVisible})`
         : item.itemName;
     drawTruncatedText(ctx, displayName, ix + 52, iy + 32, colW - 68);
 
     // 份量建議
     ctx.fillStyle = '#71717A';
-    ctx.font = `500 15px ${FONT_SANS}`;
+    ctx.font = `500 15px ${fontSans}`;
     drawTruncatedText(ctx, item.quantityHint, ix + 52, iy + 57, colW - 68);
   });
 
@@ -747,16 +797,16 @@ export async function renderBlueprintPng(
   // 7. 底部低調網站浮水印列（y = 1280..1332）
   // =========================================================================
   ctx.fillStyle = '#A1A1AA';
-  ctx.font = `500 15px ${FONT_SANS}`;
+  ctx.font = `500 15px ${fontSans}`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.fillText('100% 本機端合成 · 小卡照片絕不上傳伺服器', 56, 1304);
+  ctx.fillText(em.canvasWatermarkSub, 56, 1304);
 
   ctx.fillStyle = '#71717A';
-  ctx.font = `600 16px ${FONT_SANS}`;
+  ctx.font = `600 16px ${fontSans}`;
   ctx.textAlign = 'right';
   ctx.fillText(
-    `CraftStudio 推活 B8 硬卡套試妝 · ${watermarkSite}`,
+    `CraftStudio ${msg.meta.brandTitleFull} · ${watermarkSite}`,
     EXPORT_WIDTH - 56,
     1304
   );

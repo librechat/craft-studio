@@ -1,4 +1,4 @@
-import { B8_GEOMETRY } from '@/lib/b8Geometry';
+import { DEFAULT_CARRIER_GEOMETRY } from '@/lib/carrierGeometry';
 import {
   buildMangaTokens,
   MANGA_SHADOW_FILL,
@@ -10,6 +10,7 @@ import {
 } from '@/lib/ribbonPatterns';
 import type {
   BorderSegmentState,
+  CarrierGeometry,
   RibbonBorderConfig,
   TemplateStyleId,
 } from '@/types/canvas';
@@ -24,8 +25,10 @@ export interface RenderedBorderSegment {
   highlightMarkup: string;
 }
 
-const W = B8_GEOMETRY.viewBoxWidth; // 380
-const H = B8_GEOMETRY.viewBoxHeight; // 505
+/** 依載體邊長相對於 B8 基準（380×505）等比調整花瓣／褶皺／水鑽顆數（B8 結果與原常數 100% 相同） */
+function scaleEdgeCount(baseCount: number, edgeLen: number, refEdgeLen: number): number {
+  return Math.max(4, Math.round((edgeLen / refEdgeLen) * baseCount));
+}
 
 interface PerimeterSample {
   x: number;
@@ -37,8 +40,10 @@ interface PerimeterSample {
   index: number;
 }
 
-/** 沿 B8 四周等距採樣點位與邊緣切線方向（供蕾絲花邊、荷葉邊奶油擠花、細鑽爪鑲共用） */
+/** 沿載體外框四周等距採樣點位與邊緣切線方向（供蕾絲花邊、荷葉邊奶油擠花、細鑽爪鑲共用） */
 function sampleOrientedPerimeter(
+  W: number,
+  H: number,
   insetX: number,
   insetY: number,
   topCount: number,
@@ -106,13 +111,17 @@ function sampleOrientedPerimeter(
 /**
  * 絲帶邊框子層 A：底層寬版大蕾絲裙邊（選配，自然外擴超出 B8 卡套與中層緞帶外緣）
  */
-function buildOuterLaceSkirtLayer(seg: BorderSegmentState): RenderedBorderSegment {
+function buildOuterLaceSkirtLayer(
+  seg: BorderSegmentState,
+  W: number,
+  H: number
+): RenderedBorderSegment {
   const laceColor = sanitizeHex(seg.color, '#FFFFFF');
   const lt = buildMangaTokens(laceColor);
   const baseX = 16;
   const baseY = 16;
-  const topScallops = 14;
-  const sideScallops = 19;
+  const topScallops = scaleEdgeCount(14, W, 380);
+  const sideScallops = scaleEdgeCount(19, H, 505);
 
   const decorParts: string[] = [];
   const shadowParts: string[] = [];
@@ -202,6 +211,8 @@ function buildOuterLaceSkirtLayer(seg: BorderSegmentState): RenderedBorderSegmen
  */
 function buildPleatedRibbonSkirtLayer(
   seg: BorderSegmentState,
+  W: number,
+  H: number,
   opts: {
     baseInset: number;
     topPleatCount: number;
@@ -420,7 +431,11 @@ function buildPleatedRibbonSkirtLayer(
 /**
  * 絲帶邊框子層 C1：最內圈細緞帶滾邊（支援全 6 款緞帶花色與四角 45° 斜接摺痕）
  */
-function buildInnerSatinTrimLayer(seg: BorderSegmentState): RenderedBorderSegment {
+function buildInnerSatinTrimLayer(
+  seg: BorderSegmentState,
+  W: number,
+  H: number
+): RenderedBorderSegment {
   const innerColor = sanitizeHex(seg.color, '#FFFFFF');
   const it = buildMangaTokens(innerColor);
   const surface = resolveRibbonSurface(`border-${seg.id}`, innerColor, seg.pattern, {
@@ -484,14 +499,25 @@ function buildInnerSatinTrimLayer(seg: BorderSegmentState): RenderedBorderSegmen
 /**
  * 絲帶邊框子層 C2：最內圈細蕾絲滾邊（緊貼裙邊內接縫向內綻放之精緻小花瓣蕾絲，嚴格位於安全區 46px 外）
  */
-function buildInnerLaceTrimLayer(seg: BorderSegmentState): RenderedBorderSegment {
+function buildInnerLaceTrimLayer(
+  seg: BorderSegmentState,
+  W: number,
+  H: number
+): RenderedBorderSegment {
   const laceColor = sanitizeHex(seg.color, '#FFFFFF');
   const lt = buildMangaTokens(laceColor);
   const trimOut = 18;
   const trimMid = 25;
   const headerBand = `M ${trimOut} ${trimOut + 7} Q ${trimOut} ${trimOut} ${trimOut + 7} ${trimOut} L ${W - trimOut - 7} ${trimOut} Q ${W - trimOut} ${trimOut} ${W - trimOut} ${trimOut + 7} L ${W - trimOut} ${H - trimOut - 7} Q ${W - trimOut} ${H - trimOut} ${W - trimOut - 7} ${H - trimOut} L ${trimOut + 7} ${H - trimOut} Q ${trimOut} ${H - trimOut} ${trimOut} ${H - trimOut - 7} Z M ${trimMid} ${trimMid + 3} L ${trimMid} ${H - trimMid - 3} Q ${trimMid} ${H - trimMid} ${trimMid + 3} ${H - trimMid} L ${W - trimMid - 3} ${H - trimMid} Q ${W - trimMid} ${H - trimMid} ${W - trimMid} ${H - trimMid - 3} L ${W - trimMid} ${trimMid + 3} Q ${W - trimMid} ${trimMid} ${W - trimMid - 3} ${trimMid} L ${trimMid + 3} ${trimMid} Q ${trimMid} ${trimMid} ${trimMid} ${trimMid + 3} Z`;
 
-  const samples = sampleOrientedPerimeter(trimMid, trimMid, 22, 30);
+  const samples = sampleOrientedPerimeter(
+    W,
+    H,
+    trimMid,
+    trimMid,
+    scaleEdgeCount(22, W, 380),
+    scaleEdgeCount(30, H, 505)
+  );
   const scallops = samples
     .map((pt) => {
       // 局部座標 +Y 指向卡片中央，繪製 7.5px 深小花瓣蕾絲（止於 ~33.5px，遠離 46px 臉部安全區）
@@ -541,8 +567,11 @@ function buildInnerLaceTrimLayer(seg: BorderSegmentState): RenderedBorderSegment
  */
 function renderRibbonItaBorders(
   segments: BorderSegmentState[],
+  carrier: CarrierGeometry,
   ribbonBorderConfig?: RibbonBorderConfig
 ): RenderedBorderSegment[] {
+  const W = carrier.viewBoxWidth;
+  const H = carrier.viewBoxHeight;
   const cfg = normalizeRibbonBorderConfig(ribbonBorderConfig);
   const rendered: RenderedBorderSegment[] = [];
 
@@ -553,7 +582,7 @@ function renderRibbonItaBorders(
       label: '底層大蕾絲裙邊',
       color: '#FFFDF7',
     };
-    rendered.push(buildOuterLaceSkirtLayer(laceSeg));
+    rendered.push(buildOuterLaceSkirtLayer(laceSeg, W, H));
   }
 
   // 2A. 中層外圈緞帶裙邊（必選）
@@ -563,10 +592,10 @@ function renderRibbonItaBorders(
     color: '#E87996',
   };
   rendered.push(
-    buildPleatedRibbonSkirtLayer(outerSeg, {
+    buildPleatedRibbonSkirtLayer(outerSeg, W, H, {
       baseInset: 22,
-      topPleatCount: 11,
-      sidePleatCount: 15,
+      topPleatCount: scaleEdgeCount(11, W, 380),
+      sidePleatCount: scaleEdgeCount(15, H, 505),
       halfInner: 13.5,
       halfOuterRaised: 17.5,
       halfOuterRecessed: 15.5,
@@ -588,10 +617,10 @@ function renderRibbonItaBorders(
       color: '#FFF5F8',
     };
     rendered.push(
-      buildPleatedRibbonSkirtLayer(midSeg, {
+      buildPleatedRibbonSkirtLayer(midSeg, W, H, {
         baseInset: 22,
-        topPleatCount: 12,
-        sidePleatCount: 16,
+        topPleatCount: scaleEdgeCount(12, W, 380),
+        sidePleatCount: scaleEdgeCount(16, H, 505),
         halfInner: 12,
         halfOuterRaised: 15,
         halfOuterRecessed: 13.4,
@@ -612,14 +641,14 @@ function renderRibbonItaBorders(
       label: '內側細緞帶滾邊',
       color: '#FFFFFF',
     };
-    rendered.push(buildInnerSatinTrimLayer(innerSeg));
+    rendered.push(buildInnerSatinTrimLayer(innerSeg, W, H));
   } else if (cfg.innerTrim === 'lace') {
     const innerSeg = segments.find((s) => s.id === 'ribbon_inner') ?? {
       id: 'ribbon_inner',
       label: '內側細蕾絲滾邊',
       color: '#FFFFFF',
     };
-    rendered.push(buildInnerLaceTrimLayer(innerSeg));
+    rendered.push(buildInnerLaceTrimLayer(innerSeg, W, H));
   }
 
   return rendered;
@@ -630,7 +659,12 @@ function renderRibbonItaBorders(
  * 沿 B8 四周連續擠出波浪荷葉褶邊，拆分為 A/B 交錯波段（支援單色連續浪花／雙色交錯浪花）。
  * 注：貝殼／玫瑰花嘴紋路列為後續擴充款式。
  */
-function renderCreamGlueBorders(segments: BorderSegmentState[]): RenderedBorderSegment[] {
+function renderCreamGlueBorders(
+  segments: BorderSegmentState[],
+  carrier: CarrierGeometry
+): RenderedBorderSegment[] {
+  const W = carrier.viewBoxWidth;
+  const H = carrier.viewBoxHeight;
   const segA = segments.find((s) => s.id === 'cream_odd') ?? {
     id: 'cream_odd',
     label: '荷葉擠花 A 區',
@@ -646,7 +680,14 @@ function renderCreamGlueBorders(segments: BorderSegmentState[]): RenderedBorderS
   const colorB = sanitizeHex(segB.color, '#FFFFFF');
 
   // 四周連續荷葉波浪擠花採樣（中心距邊 20px，浪花總厚 ~31px，內緣止於 ~36px，嚴格避開安全區 46px）
-  const ruffleSamples = sampleOrientedPerimeter(20, 20, 12, 16);
+  const ruffleSamples = sampleOrientedPerimeter(
+    W,
+    H,
+    20,
+    20,
+    scaleEdgeCount(12, W, 380),
+    scaleEdgeCount(16, H, 505)
+  );
 
   const buildRuffleMarkup = (
     subset: PerimeterSample[],
@@ -742,7 +783,12 @@ function renderCreamGlueBorders(segments: BorderSegmentState[]): RenderedBorderS
  * - 底框：精緻金屬雙線鑲邊框＋四角漫畫星點角花（俐落黑邊＋金屬反光）
  * - 水鑽：交錯「四爪八角切面圓鑽」與「菱形馬眼鑽」（清晰台面切線＋漫畫閃點）
  */
-function renderKoreanGukaBorders(segments: BorderSegmentState[]): RenderedBorderSegment[] {
+function renderKoreanGukaBorders(
+  segments: BorderSegmentState[],
+  carrier: CarrierGeometry
+): RenderedBorderSegment[] {
+  const W = carrier.viewBoxWidth;
+  const H = carrier.viewBoxHeight;
   const baseSeg = segments.find((s) => s.id === 'rhinestone_base') ?? {
     id: 'rhinestone_base',
     label: '細鑽金屬底框',
@@ -801,7 +847,14 @@ function renderKoreanGukaBorders(segments: BorderSegmentState[]): RenderedBorder
   `;
 
   // 沿細框均勻鑲嵌的切面爪鑽（每顆自帶透明熱區，點擊精準不誤觸）
-  const gemPoints = sampleOrientedPerimeter(13, 13, 14, 18);
+  const gemPoints = sampleOrientedPerimeter(
+    W,
+    H,
+    13,
+    13,
+    scaleEdgeCount(14, W, 380),
+    scaleEdgeCount(18, H, 505)
+  );
   const gemDecor = gemPoints
     .map((p, idx) => {
       const tx = p.x.toFixed(1);
@@ -881,18 +934,19 @@ function renderKoreanGukaBorders(segments: BorderSegmentState[]): RenderedBorder
   ];
 }
 
-/** 依套版風格渲染固定底層邊框的所有分區（不可移動、各分區獨立換色與花色） */
+/** 依套版風格與載體幾何規格渲染固定底層邊框的所有分區（不可移動、各分區獨立換色與花色） */
 export function renderTemplateBorderSegments(
   templateId: TemplateStyleId,
   segments: BorderSegmentState[],
-  ribbonBorderConfig?: RibbonBorderConfig
+  ribbonBorderConfig?: RibbonBorderConfig,
+  carrier: CarrierGeometry = DEFAULT_CARRIER_GEOMETRY
 ): RenderedBorderSegment[] {
   switch (templateId) {
     case 'ribbon_ita':
-      return renderRibbonItaBorders(segments, ribbonBorderConfig);
+      return renderRibbonItaBorders(segments, carrier, ribbonBorderConfig);
     case 'cream_glue':
-      return renderCreamGlueBorders(segments);
+      return renderCreamGlueBorders(segments, carrier);
     case 'korean_guka':
-      return renderKoreanGukaBorders(segments);
+      return renderKoreanGukaBorders(segments, carrier);
   }
 }

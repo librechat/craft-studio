@@ -1,9 +1,18 @@
 import { ACCESSORY_REGISTRY } from '@/data/accessories';
+import {
+  DEFAULT_LOCALE,
+  formatMessage,
+  getLocalizedAccessory,
+  getLocalizedOverlayPreset,
+  getLocalizedRibbonPattern,
+  getMessages,
+  type Locale,
+} from '@/i18n';
+import { resolveCarrierGeometry } from '@/lib/carrierGeometry';
 import { classifyMaterialColor } from '@/lib/colorEngine';
 import {
   normalizeRibbonBorderConfig,
   normalizeRibbonPattern,
-  RIBBON_PATTERN_META,
 } from '@/lib/ribbonPatterns';
 import type { ResolvedMaterialItem } from '@/types/affiliate';
 import type {
@@ -13,17 +22,25 @@ import type {
   RibbonPatternId,
 } from '@/types/canvas';
 
-function formatRibbonPatternSuffix(pattern?: RibbonPatternId): string {
+function formatRibbonPatternSuffix(
+  pattern: RibbonPatternId | undefined,
+  locale: Locale
+): string {
   const norm = normalizeRibbonPattern(pattern);
   if (norm === 'solid') return '';
-  return `${RIBBON_PATTERN_META[norm].name}・`;
+  const patName = getLocalizedRibbonPattern(norm, locale).name;
+  return locale === 'en' ? `${patName} ` : `${patName}・`;
 }
 
-/** 收集一組色碼對應之去重手作材料中文色名 */
-function summarizeColorNames(hexList: string[]): {
+/** 收集一組色碼對應之去重手作材料多語色名 */
+function summarizeColorNames(
+  hexList: string[],
+  locale: Locale
+): {
   primaryHex: string | undefined;
   colorText: string;
 } {
+  const m = getMessages(locale).materials;
   const uniqueHexes: string[] = [];
   const uniqueNames: string[] = [];
 
@@ -31,7 +48,7 @@ function summarizeColorNames(hexList: string[]): {
     const upper = hex.toUpperCase();
     if (!uniqueHexes.includes(upper)) {
       uniqueHexes.push(upper);
-      const classified = classifyMaterialColor(upper);
+      const classified = classifyMaterialColor(upper, locale);
       if (!uniqueNames.includes(classified.name)) {
         uniqueNames.push(classified.name);
       }
@@ -40,26 +57,33 @@ function summarizeColorNames(hexList: string[]): {
 
   return {
     primaryHex: uniqueHexes[0],
-    colorText: uniqueNames.slice(0, 2).join('／') + (uniqueNames.length > 2 ? '等' : ''),
+    colorText:
+      uniqueNames.slice(0, 2).join(m.colorJoiner) +
+      (uniqueNames.length > 2 ? m.colorListEtc : ''),
   };
 }
 
 /**
  * 依目前畫板實際的套版、邊框分區顏色與表層配件數量／顏色，
- * 動態產出精簡手作材料清單（供 M4 施工圖顯示，並直接銜接 M5 蝦皮分潤賣場對應）。
+ * 動態產出精簡手作材料清單（支援 4 語系，供 M4 施工圖與 M11/M12 採購賣場對應）。
  */
 export function resolveMaterialSummary(
   design: CardDesignState,
-  customOverlay?: CustomOverlayState | null
+  customOverlay?: CustomOverlayState | null,
+  locale: Locale = DEFAULT_LOCALE
 ): ResolvedMaterialItem[] {
+  const carrier = resolveCarrierGeometry(design.carrierId);
+  const m = getMessages(locale).materials;
+  const outerMm = `${carrier.physicalOuterMm.width}×${carrier.physicalOuterMm.height}mm`;
+
   const items: ResolvedMaterialItem[] = [
     {
       id: 'mat-b8-toploader',
       category: 'b8_toploader',
-      itemName: 'B8 雙面覆膜硬卡套',
-      quantityHint: '1 個（外框 76×101mm）',
+      itemName: formatMessage(m.baseCarrierName, { code: carrier.code }),
+      quantityHint: formatMessage(m.baseCarrierQty, { outerMm }),
       suggestedHex: '#E4E4E7',
-      suggestedColorName: '高透明',
+      suggestedColorName: m.baseCarrierColor,
     },
   ];
 
@@ -72,51 +96,64 @@ export function resolveMaterialSummary(
     const inner = design.borderSegments.find((s) => s.id === 'ribbon_inner');
 
     if (cfg.outerLace && laceSkirt) {
-      const info = classifyMaterialColor(laceSkirt.color);
+      const info = classifyMaterialColor(laceSkirt.color, locale);
       items.push({
         id: 'mat-border-ribbon-lace-skirt',
         category: 'ribbon_lace',
-        itemName: `底層寬版大蕾絲裙邊（${info.name}）`,
-        quantityHint: '約 65cm（寬 2.5～3cm 花邊蕾絲）',
+        itemName: formatMessage(m.outerLaceName, { color: info.name }),
+        quantityHint: m.outerLaceQty,
         suggestedHex: laceSkirt.color,
         suggestedColorName: info.name,
       });
     }
     if (outer) {
-      const info = classifyMaterialColor(outer.color);
-      const patPrefix = formatRibbonPatternSuffix(outer.pattern);
+      const info = classifyMaterialColor(outer.color, locale);
+      const patPrefix = formatRibbonPatternSuffix(outer.pattern, locale);
       items.push({
         id: 'mat-border-ribbon-outer',
         category: 'ribbon_lace',
-        itemName: `${cfg.ribbonLayers === 2 ? '外層' : '寬版'}打褶緞帶裙邊（${patPrefix}${info.name}）`,
-        quantityHint: '約 60cm（四周褶皺裙邊）',
+        itemName: formatMessage(m.ribbonOuterName, {
+          prefix:
+            cfg.ribbonLayers === 2
+              ? m.ribbonOuterDualPrefix
+              : m.ribbonOuterSinglePrefix,
+          pattern: patPrefix,
+          color: info.name,
+        }),
+        quantityHint: m.ribbonOuterQty,
         suggestedHex: outer.color,
         suggestedColorName: info.name,
       });
     }
     if (cfg.ribbonLayers === 2 && mid) {
-      const info = classifyMaterialColor(mid.color);
-      const patPrefix = formatRibbonPatternSuffix(mid.pattern);
+      const info = classifyMaterialColor(mid.color, locale);
+      const patPrefix = formatRibbonPatternSuffix(mid.pattern, locale);
       items.push({
         id: 'mat-border-ribbon-mid',
         category: 'ribbon_lace',
-        itemName: `內層疊加緞帶裙邊（${patPrefix}${info.name}）`,
-        quantityHint: '約 55cm（雙層疊褶裙邊）',
+        itemName: formatMessage(m.ribbonMidName, {
+          pattern: patPrefix,
+          color: info.name,
+        }),
+        quantityHint: m.ribbonMidQty,
         suggestedHex: mid.color,
         suggestedColorName: info.name,
       });
     }
     if (cfg.innerTrim !== 'none' && inner) {
-      const info = classifyMaterialColor(inner.color);
+      const info = classifyMaterialColor(inner.color, locale);
       const isLaceTrim = cfg.innerTrim === 'lace';
-      const patPrefix = isLaceTrim ? '' : formatRibbonPatternSuffix(inner.pattern);
+      const patPrefix = isLaceTrim ? '' : formatRibbonPatternSuffix(inner.pattern, locale);
       items.push({
         id: 'mat-border-ribbon-inner',
         category: 'ribbon_lace',
         itemName: isLaceTrim
-          ? `內側細蕾絲滾邊條（${info.name}）`
-          : `內側細緞帶滾邊條（${patPrefix}${info.name}）`,
-        quantityHint: '約 45cm（內框滾邊收口）',
+          ? formatMessage(m.innerLaceName, { color: info.name })
+          : formatMessage(m.innerSatinName, {
+              pattern: patPrefix,
+              color: info.name,
+            }),
+        quantityHint: isLaceTrim ? m.innerLaceQty : m.innerSatinQty,
         suggestedHex: inner.color,
         suggestedColorName: info.name,
       });
@@ -126,15 +163,15 @@ export function resolveMaterialSummary(
     const segB = design.borderSegments.find((s) => s.id === 'cream_even');
     if (segA && segB) {
       const isSingle = segA.color.toUpperCase() === segB.color.toUpperCase();
-      const infoA = classifyMaterialColor(segA.color);
-      const infoB = classifyMaterialColor(segB.color);
+      const infoA = classifyMaterialColor(segA.color, locale);
+      const infoB = classifyMaterialColor(segB.color, locale);
 
       if (isSingle) {
         items.push({
           id: 'mat-border-cream-single',
           category: 'cream_glue',
-          itemName: `仿真奶油膠＋擠花嘴（${infoA.name}）`,
-          quantityHint: '單色擠花 1 支（50ml）',
+          itemName: formatMessage(m.creamSingleName, { colorA: infoA.name }),
+          quantityHint: m.creamSingleQty,
           suggestedHex: segA.color,
           suggestedColorName: infoA.name,
         });
@@ -142,16 +179,16 @@ export function resolveMaterialSummary(
         items.push({
           id: 'mat-border-cream-dual-a',
           category: 'cream_glue',
-          itemName: `奶油膠 A 色（${infoA.name}）`,
-          quantityHint: '雙色交錯擠花 1 支',
+          itemName: `${formatMessage(m.creamSingleName, { colorA: infoA.name })} (A)`,
+          quantityHint: m.creamDualQty,
           suggestedHex: segA.color,
           suggestedColorName: infoA.name,
         });
         items.push({
           id: 'mat-border-cream-dual-b',
           category: 'cream_glue',
-          itemName: `奶油膠 B 色（${infoB.name}）`,
-          quantityHint: '雙色交錯擠花 1 支＋花嘴',
+          itemName: `${formatMessage(m.creamSingleName, { colorA: infoB.name })} (B)`,
+          quantityHint: m.creamDualQty,
           suggestedHex: segB.color,
           suggestedColorName: infoB.name,
         });
@@ -160,20 +197,22 @@ export function resolveMaterialSummary(
   } else if (design.templateId === 'korean_guka') {
     const base = design.borderSegments.find((s) => s.id === 'rhinestone_base');
     const gems = design.borderSegments.find((s) => s.id === 'rhinestone_gems');
-    const baseInfo = base ? classifyMaterialColor(base.color) : null;
-    const gemInfo = gems ? classifyMaterialColor(gems.color) : null;
+    const baseInfo = base ? classifyMaterialColor(base.color, locale) : null;
+    const gemInfo = gems ? classifyMaterialColor(gems.color, locale) : null;
     const colorPair = [baseInfo?.name, gemInfo?.name]
       .filter((n): n is string => Boolean(n))
       .filter((v, idx, arr) => arr.indexOf(v) === idx)
-      .join('／');
+      .join(m.colorJoiner);
 
     items.push({
       id: 'mat-border-rhinestone',
       category: 'rhinestone_strip',
-      itemName: `細鑽／亮片邊框貼條（${colorPair || '銀鑽'}）`,
-      quantityHint: '1 條（四周細框飾邊）',
+      itemName: formatMessage(m.koreanBaseName, {
+        color: colorPair || m.baseCarrierColor,
+      }),
+      quantityHint: m.koreanBaseQty,
       suggestedHex: base?.color ?? gems?.color ?? '#E5E7EB',
-      suggestedColorName: colorPair || '銀鑽',
+      suggestedColorName: colorPair || m.baseCarrierColor,
     });
   }
 
@@ -216,27 +255,37 @@ export function resolveMaterialSummary(
   for (const [typeId, group] of grouped.entries()) {
     const def = ACCESSORY_REGISTRY[typeId];
     if (typeId === 'custom_image') {
-      const names = group.customLabels.slice(0, 2).join('、') + (group.customLabels.length > 2 ? '等' : '');
-      const { primaryHex, colorText } = summarizeColorNames(group.hexes);
+      const names =
+        group.customLabels.slice(0, 2).join(', ') +
+        (group.customLabels.length > 2 ? m.colorListEtc : '');
+      const { primaryHex, colorText } = summarizeColorNames(group.hexes, locale);
+      const tintTag = colorText
+        ? ` · ${formatMessage(m.overlayColorTinted, { color: colorText })}`
+        : '';
       items.push({
         id: 'mat-decor-custom_image',
         category: def.materialCategory,
-        itemName: names
-          ? `自定義配件：${names}${colorText ? `（偏色：${colorText}）` : ''}`
-          : '自定義配件',
-        quantityHint: `共 ${group.count} 件`,
+        itemName:
+          formatMessage(m.customDecorName, {
+            name: names || getLocalizedAccessory('custom_image', locale).name,
+          }) + tintTag,
+        quantityHint: formatMessage(m.customDecorQty, { count: group.count }),
         suggestedHex: primaryHex ?? '#E4E4E7',
-        suggestedColorName: colorText || '原色',
+        suggestedColorName: colorText || m.customDecorColor,
       });
       continue;
     }
 
-    const { primaryHex, colorText } = summarizeColorNames(group.hexes);
+    const { primaryHex, colorText } = summarizeColorNames(group.hexes, locale);
+    const localizedAcc = getLocalizedAccessory(typeId, locale);
     items.push({
       id: `mat-decor-${typeId}`,
       category: def.materialCategory,
-      itemName: `${def.name}（${colorText}）`,
-      quantityHint: `共 ${group.count} 件`,
+      itemName:
+        locale === 'en'
+          ? `${localizedAcc.name} (${colorText})`
+          : `${localizedAcc.name}（${colorText}）`,
+      quantityHint: formatMessage(m.decorItemQty, { count: group.count }),
       suggestedHex: primaryHex,
       suggestedColorName: colorText,
     });
@@ -245,20 +294,31 @@ export function resolveMaterialSummary(
   // 3. 若有套用內建或自定義全版透明片，一併列為施工材料備註
   if (customOverlay) {
     const tintInfo = customOverlay.tintColor
-      ? classifyMaterialColor(customOverlay.tintColor)
+      ? classifyMaterialColor(customOverlay.tintColor, locale)
       : null;
-    const baseLabel = customOverlay.presetId
-      ? `卡套透明片：${customOverlay.fileName}`
-      : '自定義全版透明片';
+    const overlayDisplayName = customOverlay.presetId
+      ? getLocalizedOverlayPreset(customOverlay.presetId, locale).name
+      : locale === 'zh-TW'
+        ? '自定義全版透明片'
+        : customOverlay.fileName;
+    const colorLabel = tintInfo
+      ? formatMessage(m.overlayColorTinted, { color: tintInfo.name })
+      : m.overlayColorOriginal;
     items.push({
       id: 'mat-custom-overlay',
       category: 'deco_stickers',
-      itemName: tintInfo
-        ? `${baseLabel}（偏色：${tintInfo.name}）`
-        : `${baseLabel}（原色）`,
-      quantityHint: `1 張（透明度 ${Math.round(customOverlay.opacity * 100)}%）`,
+      itemName: customOverlay.presetId
+        ? formatMessage(m.overlayName, { name: overlayDisplayName })
+        : locale === 'zh-TW'
+          ? `${overlayDisplayName}（${colorLabel}）`
+          : formatMessage(m.overlayName, { name: `${overlayDisplayName} (${colorLabel})` }),
+      quantityHint: customOverlay.presetId
+        ? m.overlayBuiltinQty
+        : formatMessage(m.overlayCustomQty, {
+            pct: Math.round(customOverlay.opacity * 100),
+          }),
       suggestedHex: customOverlay.tintColor ?? '#E4E4E7',
-      suggestedColorName: tintInfo ? tintInfo.name : '透明原色',
+      suggestedColorName: colorLabel,
     });
   }
 

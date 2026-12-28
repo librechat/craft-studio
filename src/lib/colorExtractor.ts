@@ -1,10 +1,11 @@
 import { clampChroma, clampRgb, converter, formatHex } from 'culori';
 import {
-  B8_INNER_ASPECT,
   computePhotoCoverLayout,
+  DEFAULT_CARRIER_GEOMETRY,
   DEFAULT_PHOTO_TRANSFORM,
-} from '@/lib/b8Geometry';
-import type { PhotoTransform } from '@/types/canvas';
+  getCarrierInnerAspect,
+} from '@/lib/carrierGeometry';
+import type { CarrierGeometry, PhotoTransform } from '@/types/canvas';
 import type { ColorExtractor, ExtractedSwatch } from '@/types/color';
 
 const toOklab = converter('oklab');
@@ -277,28 +278,36 @@ export function extractSwatchesFromRgba(
 }
 
 /**
- * 僅針對 B8 內框當前可視範圍（含使用者平移與縮放後的 69:98 裁切區域）縮放繪製到離屏 Canvas 並取出 RGBA 像素與寬高。
+ * 僅針對載體內框當前可視範圍（含使用者平移與縮放後的裁切區域）縮放繪製到離屏 Canvas 並取出 RGBA 像素與寬高。
  * 確保被裁切掉的邊緣區域不會干擾應援主色提取，且保留空間座標供前景顯著性演算法使用。
  */
 function sampleImageToRgbaGrid(
   image: HTMLImageElement | ImageBitmap,
   maxDimension: number = SAMPLE_MAX_DIMENSION,
-  photoTransform: PhotoTransform = DEFAULT_PHOTO_TRANSFORM
+  photoTransform: PhotoTransform = DEFAULT_PHOTO_TRANSFORM,
+  carrier: CarrierGeometry = DEFAULT_CARRIER_GEOMETRY
 ): { data: Uint8ClampedArray; width: number; height: number } {
   const naturalWidth =
     'naturalWidth' in image ? image.naturalWidth || image.width : image.width;
   const naturalHeight =
     'naturalHeight' in image ? image.naturalHeight || image.height : image.height;
 
-  const { crop } = computePhotoCoverLayout(naturalWidth, naturalHeight, photoTransform);
+  const { crop } = computePhotoCoverLayout(
+    naturalWidth,
+    naturalHeight,
+    photoTransform,
+    carrier.innerSlot.width,
+    carrier.innerSlot.height
+  );
 
+  const innerAspect = getCarrierInnerAspect(carrier);
   const width =
-    B8_INNER_ASPECT >= 1
+    innerAspect >= 1
       ? maxDimension
-      : Math.max(1, Math.round(maxDimension * B8_INNER_ASPECT));
+      : Math.max(1, Math.round(maxDimension * innerAspect));
   const height =
-    B8_INNER_ASPECT >= 1
-      ? Math.max(1, Math.round(maxDimension / B8_INNER_ASPECT))
+    innerAspect >= 1
+      ? Math.max(1, Math.round(maxDimension / innerAspect))
       : maxDimension;
 
   const canvas = document.createElement('canvas');
@@ -320,9 +329,10 @@ function sampleImageToRgbaGrid(
 function sampleImageToRgba(
   image: HTMLImageElement | ImageBitmap,
   maxDimension: number = SAMPLE_MAX_DIMENSION,
-  photoTransform: PhotoTransform = DEFAULT_PHOTO_TRANSFORM
+  photoTransform: PhotoTransform = DEFAULT_PHOTO_TRANSFORM,
+  carrier: CarrierGeometry = DEFAULT_CARRIER_GEOMETRY
 ): Uint8ClampedArray {
-  return sampleImageToRgbaGrid(image, maxDimension, photoTransform).data;
+  return sampleImageToRgbaGrid(image, maxDimension, photoTransform, carrier).data;
 }
 
 /** Milestone 1 基礎 RGB 取色器（保留匯出以便對照與抽換） */
@@ -332,9 +342,10 @@ export class CanvasKMeansColorExtractor implements ColorExtractor {
   async extract(
     image: HTMLImageElement | ImageBitmap,
     count: number = DEFAULT_SWATCH_COUNT,
-    photoTransform: PhotoTransform = DEFAULT_PHOTO_TRANSFORM
+    photoTransform: PhotoTransform = DEFAULT_PHOTO_TRANSFORM,
+    carrier: CarrierGeometry = DEFAULT_CARRIER_GEOMETRY
   ): Promise<ExtractedSwatch[]> {
-    const rgba = sampleImageToRgba(image, SAMPLE_MAX_DIMENSION, photoTransform);
+    const rgba = sampleImageToRgba(image, SAMPLE_MAX_DIMENSION, photoTransform, carrier);
     return extractSwatchesFromRgba(rgba, count);
   }
 }
@@ -538,9 +549,10 @@ export class OklchKMeansColorExtractor implements ColorExtractor {
   async extract(
     image: HTMLImageElement | ImageBitmap,
     count: number = DEFAULT_SWATCH_COUNT,
-    photoTransform: PhotoTransform = DEFAULT_PHOTO_TRANSFORM
+    photoTransform: PhotoTransform = DEFAULT_PHOTO_TRANSFORM,
+    carrier: CarrierGeometry = DEFAULT_CARRIER_GEOMETRY
   ): Promise<ExtractedSwatch[]> {
-    const rgba = sampleImageToRgba(image, SAMPLE_MAX_DIMENSION, photoTransform);
+    const rgba = sampleImageToRgba(image, SAMPLE_MAX_DIMENSION, photoTransform, carrier);
     return extractSwatchesFromRgbaOklab(rgba, count);
   }
 }
@@ -993,12 +1005,14 @@ export class SaliencyForegroundColorExtractor implements ColorExtractor {
   async extract(
     image: HTMLImageElement | ImageBitmap,
     count: number = DEFAULT_SWATCH_COUNT,
-    photoTransform: PhotoTransform = DEFAULT_PHOTO_TRANSFORM
+    photoTransform: PhotoTransform = DEFAULT_PHOTO_TRANSFORM,
+    carrier: CarrierGeometry = DEFAULT_CARRIER_GEOMETRY
   ): Promise<ExtractedSwatch[]> {
     const { data, width, height } = sampleImageToRgbaGrid(
       image,
       SAMPLE_MAX_DIMENSION,
-      photoTransform
+      photoTransform,
+      carrier
     );
     return extractSwatchesFromRgbaSaliency(data, width, height, count);
   }
@@ -1012,10 +1026,11 @@ export async function extractSwatchesFromUrl(
   imageUrl: string,
   extractor: ColorExtractor = defaultColorExtractor,
   count: number = DEFAULT_SWATCH_COUNT,
-  photoTransform: PhotoTransform = DEFAULT_PHOTO_TRANSFORM
+  photoTransform: PhotoTransform = DEFAULT_PHOTO_TRANSFORM,
+  carrier: CarrierGeometry = DEFAULT_CARRIER_GEOMETRY
 ): Promise<ExtractedSwatch[]> {
   const img = await loadLocalImage(imageUrl);
-  return extractor.extract(img, count, photoTransform);
+  return extractor.extract(img, count, photoTransform, carrier);
 }
 
 function loadLocalImage(src: string): Promise<HTMLImageElement> {

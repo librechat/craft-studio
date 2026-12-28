@@ -1,4 +1,4 @@
-import { DEFAULT_OVERLAY_TRANSFORM } from '@/lib/b8Geometry';
+import { DEFAULT_OVERLAY_TRANSFORM } from '@/lib/carrierGeometry';
 import { MANGA_INK } from '@/lib/mangaVectorStyle';
 import type { BuiltinOverlayPresetId, CustomOverlayState } from '@/types/canvas';
 

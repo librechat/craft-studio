@@ -1,4 +1,5 @@
 import { ACCESSORY_REGISTRY } from '@/data/accessories';
+import { LANG_QUERY_PARAM, type Locale } from '@/i18n';
 import {
   createBuiltinOverlayState,
   isBuiltinOverlayPresetId,
@@ -536,10 +537,11 @@ export function hydrateSharedBuiltinOverlay(
   });
 }
 
-/** 組合完整可分享之配方網址（保留原頁路徑，清除舊查詢參數後寫入 ?r=...） */
+/** 組合完整可分享之配方網址（保留原頁路徑，清除舊查詢參數後寫入 ?r=...，選配附帶 &lang=...） */
 export function buildRecipeShareUrl(
   baseUrl: string,
-  payload: SharedRecipePayload
+  payload: SharedRecipePayload,
+  locale?: Locale
 ): string {
   const param = encodeRecipeToParam(payload);
   try {
@@ -547,10 +549,15 @@ export function buildRecipeShareUrl(
     url.search = '';
     url.hash = '';
     url.searchParams.set(RECIPE_QUERY_PARAM, param);
+    if (locale && locale !== 'zh-TW') {
+      url.searchParams.set(LANG_QUERY_PARAM, locale);
+    }
     return url.toString();
   } catch {
     const cleanBase = baseUrl.split('?')[0].split('#')[0];
-    return `${cleanBase}?${RECIPE_QUERY_PARAM}=${param}`;
+    const langSuffix =
+      locale && locale !== 'zh-TW' ? `&${LANG_QUERY_PARAM}=${locale}` : '';
+    return `${cleanBase}?${RECIPE_QUERY_PARAM}=${param}${langSuffix}`;
   }
 }
 

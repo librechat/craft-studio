@@ -1,6 +1,16 @@
-import { TEMPLATE_DEFINITIONS } from '@/data/templates';
+import {
+  DEFAULT_LOCALE,
+  formatMessage,
+  getLocalizedCarrierName,
+  getLocalizedPaletteInfo,
+  getLocalizedTemplate,
+  getMessages,
+  type Locale,
+} from '@/i18n';
+import { DEFAULT_CARRIER_ID } from '@/lib/carrierGeometry';
+import { classifyMaterialColor } from '@/lib/colorEngine';
 import type { SocialPlatform } from '@/types/affiliate';
-import type { TemplateStyleId } from '@/types/canvas';
+import type { CarrierId, TemplateStyleId } from '@/types/canvas';
 import type { ColorPalette } from '@/types/color';
 
 export const DEFAULT_PUBLIC_SITE_URL = 'https://librechat.github.io/craft-studio/';
@@ -9,11 +19,13 @@ export interface ShareTextOptions {
   templateId: TemplateStyleId;
   palette: ColorPalette;
   decorCount: number;
+  carrierId?: CarrierId;
+  locale?: Locale;
   siteUrl?: string;
   /** Milestone 7：若啟用「分享內文帶入配方網址」，於貼文中附帶可一鍵還原同款排版的專屬網址 */
   recipeUrl?: string;
   includeRecipeUrl?: boolean;
-  /** Milestone 11 預留：於分享內文中自動附帶對應採購網址 */
+  /** Milestone 11/12 預留：於分享內文中自動附帶對應採購網址 */
   affiliateLinksText?: string;
 }
 
@@ -56,24 +68,54 @@ export const SOCIAL_PLATFORMS: SocialPlatformMeta[] = [
   },
 ];
 
-/** 自動產生一句自然道地的台灣推活分享短文（支援切換帶入專屬配方網址，並預留 M11 採購網址插槽） */
+/** 自動產生對應語系（繁中／日／韓／英）之在地推活分享短文與 Hashtags */
 export function buildSocialShareText(options: ShareTextOptions): string {
   const {
     templateId,
     palette,
     decorCount,
+    carrierId = DEFAULT_CARRIER_ID,
+    locale = DEFAULT_LOCALE,
     siteUrl = DEFAULT_PUBLIC_SITE_URL,
     recipeUrl,
     includeRecipeUrl = false,
     affiliateLinksText,
   } = options;
 
-  const tpl = TEMPLATE_DEFINITIONS[templateId];
+  const tpl = getLocalizedTemplate(templateId, locale);
+  const palInfo = getLocalizedPaletteInfo(palette, locale);
+  const carrierName = getLocalizedCarrierName(carrierId, locale);
+  const s = getMessages(locale).share;
   const { primary, secondary, accent } = palette.swatches;
 
+  const pName =
+    locale === 'zh-TW'
+      ? primary.materialColorName
+      : classifyMaterialColor(primary.hex, locale).name;
+  const sName =
+    locale === 'zh-TW'
+      ? secondary.materialColorName
+      : classifyMaterialColor(secondary.hex, locale).name;
+  const aName =
+    locale === 'zh-TW'
+      ? accent.materialColorName
+      : classifyMaterialColor(accent.hex, locale).name;
+
   const lines = [
-    `剛幫本命配好一套【${tpl.name} × ${palette.name}】B8 硬卡套施工圖（共 ${decorCount} 件配件）✨`,
-    `60:30:10 配色：${primary.materialColorName} ${primary.hex} / ${secondary.materialColorName} ${secondary.hex} / ${accent.materialColorName} ${accent.hex}`,
+    formatMessage(s.lineIntro, {
+      template: tpl.name,
+      palette: palInfo.name,
+      carrier: carrierName,
+      count: decorCount,
+    }),
+    formatMessage(s.linePalette, {
+      pName,
+      pHex: primary.hex,
+      sName,
+      sHex: secondary.hex,
+      aName,
+      aHex: accent.hex,
+    }),
   ];
 
   if (affiliateLinksText?.trim()) {
@@ -81,11 +123,11 @@ export function buildSocialShareText(options: ShareTextOptions): string {
   }
 
   if (includeRecipeUrl && recipeUrl?.trim()) {
-    lines.push(`點連結直接套用我的同款配方試妝 👉 ${recipeUrl.trim()}`);
+    lines.push(formatMessage(s.lineRecipeCta, { url: recipeUrl.trim() }));
   } else {
-    lines.push(`免費本機試妝做自己的咕卡配方 👉 ${siteUrl}`);
+    lines.push(formatMessage(s.lineSiteCta, { url: siteUrl }));
   }
-  lines.push('#推活 #咕卡 #B8硬卡套 #痛卡套');
+  lines.push(s.hashtags);
 
   return lines.join('\n');
 }

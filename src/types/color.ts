@@ -1,3 +1,5 @@
+import type { CarrierGeometry } from './canvas';
+
 export interface ExtractedSwatch {
   id: string;
   hex: string;
@@ -11,7 +13,8 @@ export interface ColorExtractor {
   extract(
     image: HTMLImageElement | ImageBitmap,
     count?: number,
-    photoTransform?: { zoom: number; offsetX: number; offsetY: number }
+    photoTransform?: { zoom: number; offsetX: number; offsetY: number },
+    carrier?: CarrierGeometry
   ): Promise<ExtractedSwatch[]>;
 }
 

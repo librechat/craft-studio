@@ -22,6 +22,14 @@ import {
   TEMPLATE_DEFINITIONS,
   VISIBLE_TEMPLATE_LIST,
 } from '@/data/templates';
+import {
+  getLocalizedAccessory,
+  getLocalizedAccessoryGroup,
+  getLocalizedBorderSegmentLabel,
+  getLocalizedDecorItemLabel,
+  getLocalizedTemplate,
+} from '@/i18n';
+import { useI18n } from '@/i18n/I18nProvider';
 import { normalizeRibbonBorderConfig } from '@/lib/ribbonPatterns';
 import { HorizontalScrollStrip } from './HorizontalScrollStrip';
 import type {
@@ -139,6 +147,8 @@ export function LayerInspector({
   onCycleSelectCustomAsset,
   onDeleteCustomAsset,
 }: LayerInspectorProps) {
+  const { locale, messages, format } = useI18n();
+  const ins = messages.inspector;
   const [expandedGroups, setExpandedGroups] = useState<
     Partial<Record<AccessoryGroupId, boolean>>
   >(() => ({
@@ -233,17 +243,17 @@ export function LayerInspector({
                 <Shapes className="h-4 w-4 text-rose-500" />
               )}
               <h2 className="text-sm font-bold text-zinc-900">
-                {sectionMode === 'border_only' ? '卡套邊框風格' : '卡套風格與配件'}
+                {ins.borderSectionTitle}
               </h2>
             </div>
             <button
               type="button"
               onClick={onResetLayout}
-              title="將目前風格的配件位置、大小、角度與數量恢復為初始預設"
+              title={ins.resetLayoutTooltip}
               className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2 py-1 text-[11px] font-semibold text-zinc-600 transition hover:border-zinc-300 hover:bg-zinc-100 hover:text-zinc-900"
             >
               <RotateCcw className="h-3 w-3" />
-              重置排版
+              {ins.resetLayoutBtn}
             </button>
           </div>
 
@@ -251,13 +261,14 @@ export function LayerInspector({
           <div className="grid grid-cols-2 gap-1.5">
             {VISIBLE_TEMPLATE_LIST.map((tpl) => {
               const isActive = tpl.id === templateId;
+              const locTpl = getLocalizedTemplate(tpl.id, locale);
               return (
                 <button
                   key={tpl.id}
                   type="button"
                   onClick={() => onSelectTemplate(tpl.id)}
                   aria-pressed={isActive}
-                  title={tpl.description}
+                  title={locTpl.description}
                   className={`flex cursor-pointer flex-col rounded-xl border px-2.5 py-2 text-left transition ${
                     isActive
                       ? 'border-rose-500 bg-rose-50/70 ring-1 ring-rose-300'
@@ -270,14 +281,14 @@ export function LayerInspector({
                         isActive ? 'text-rose-600' : 'text-zinc-400'
                       }`}
                     >
-                      {tpl.badge}
+                      {locTpl.badge}
                     </span>
                     {isActive && (
                       <span className="h-1.5 w-1.5 rounded-full bg-rose-500" />
                     )}
                   </div>
                   <span className="mt-0.5 truncate text-[11px] font-bold text-zinc-900">
-                    {tpl.shortName}
+                    {locTpl.shortName}
                   </span>
                 </button>
               );
@@ -287,7 +298,7 @@ export function LayerInspector({
           {/* 舊版奶油膠連結向下相容提示 */}
           {templateId === 'cream_glue' && (
             <p className="rounded-xl border border-amber-200 bg-amber-50/70 px-2.5 py-1.5 text-[10.5px] leading-relaxed text-amber-900">
-              目前載入的是舊版奶油膠配方（奶油膠細節精修中，切換風格即可使用全新三層絲帶卡套）。
+              {ins.creamLegacyNotice}
             </p>
           )}
 
@@ -296,29 +307,29 @@ export function LayerInspector({
             <div className="flex flex-col gap-1.5 rounded-xl border border-[#f2e4e0] bg-[#fffaf8] p-2.5">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[11px] font-bold text-zinc-800">
-                  絲帶邊框三層結構
+                  {ins.ribbonStructureTitle}
                 </span>
                 <span className="text-[10px] text-zinc-400">
-                  點畫布邊框可各別換色／換花色
+                  {ins.ribbonStructureHint}
                 </span>
               </div>
 
               {/* 第 1 層：底層大蕾絲裙邊（選配，超出 B8 邊框） */}
               <div className="flex items-center justify-between gap-2 text-[11px]">
                 <span className="shrink-0 font-medium text-zinc-600">
-                  底層大蕾絲
+                  {ins.outerLaceLabel}
                 </span>
                 <div className="grid w-36 grid-cols-2 gap-0.5 rounded-lg bg-zinc-200/70 p-0.5">
                   {(
                     [
-                      { label: '無', value: false },
-                      { label: '開啟', value: true },
+                      { label: ins.optNone, value: false },
+                      { label: ins.optOn, value: true },
                     ] as const
                   ).map((opt) => {
                     const active = resolvedRibbonConfig.outerLace === opt.value;
                     return (
                       <button
-                        key={opt.label}
+                        key={String(opt.value)}
                         type="button"
                         onClick={() =>
                           onUpdateRibbonBorderConfig({ outerLace: opt.value })
@@ -340,19 +351,19 @@ export function LayerInspector({
               {/* 第 2 層：中層緞帶裙邊（必選：單層／雙層） */}
               <div className="flex items-center justify-between gap-2 text-[11px]">
                 <span className="shrink-0 font-medium text-zinc-600">
-                  中層緞帶裙
+                  {ins.ribbonLayersLabel}
                 </span>
                 <div className="grid w-36 grid-cols-2 gap-0.5 rounded-lg bg-zinc-200/70 p-0.5">
                   {(
                     [
-                      { label: '單層', value: 1 as const },
-                      { label: '雙層', value: 2 as const },
+                      { label: ins.optSingle, value: 1 as const },
+                      { label: ins.optDual, value: 2 as const },
                     ] as const
                   ).map((opt) => {
                     const active = resolvedRibbonConfig.ribbonLayers === opt.value;
                     return (
                       <button
-                        key={opt.label}
+                        key={opt.value}
                         type="button"
                         onClick={() =>
                           onUpdateRibbonBorderConfig({ ribbonLayers: opt.value })
@@ -374,14 +385,14 @@ export function LayerInspector({
               {/* 第 3 層：最內圈細帶滾邊（無／細緞帶／細蕾絲） */}
               <div className="flex items-center justify-between gap-2 text-[11px]">
                 <span className="shrink-0 font-medium text-zinc-600">
-                  內圈滾邊
+                  {ins.innerTrimLabel}
                 </span>
                 <div className="grid w-36 grid-cols-3 gap-0.5 rounded-lg bg-zinc-200/70 p-0.5">
                   {(
                     [
-                      { label: '無', value: 'none' as RibbonInnerTrimStyle },
-                      { label: '細緞帶', value: 'satin' as RibbonInnerTrimStyle },
-                      { label: '細蕾絲', value: 'lace' as RibbonInnerTrimStyle },
+                      { label: ins.optNone, value: 'none' as RibbonInnerTrimStyle },
+                      { label: ins.optSatin, value: 'satin' as RibbonInnerTrimStyle },
+                      { label: ins.optLace, value: 'lace' as RibbonInnerTrimStyle },
                     ] as const
                   ).map((opt) => {
                     const active = resolvedRibbonConfig.innerTrim === opt.value;
@@ -421,7 +432,7 @@ export function LayerInspector({
                       : 'text-zinc-500 hover:text-zinc-800'
                   }`}
                 >
-                  單色擠花
+                  {ins.creamSingleBtn}
                 </button>
                 <button
                   type="button"
@@ -432,7 +443,7 @@ export function LayerInspector({
                       : 'text-zinc-500 hover:text-zinc-800'
                   }`}
                 >
-                  雙色交錯
+                  {ins.creamDualBtn}
                 </button>
               </div>
             )}
@@ -450,16 +461,20 @@ export function LayerInspector({
                   style={{ backgroundColor: selectedBorder.color }}
                 />
                 <span className="text-xs font-bold text-zinc-900">
-                  {selectedBorder.label}
+                  {getLocalizedBorderSegmentLabel(
+                    selectedBorder.id,
+                    locale,
+                    resolvedRibbonConfig
+                  )}
                 </span>
               </div>
               <span className="inline-flex items-center gap-1 rounded-md bg-white/90 px-2 py-0.5 text-[10px] font-semibold text-zinc-600">
                 <Lock className="h-3 w-3" />
-                固定邊框
+                {ins.fixedBorderBadge}
               </span>
             </div>
             <p className="mt-1 text-[11px] leading-snug text-zinc-600">
-              此為底層固定邊框，請於右側「單件換色」點選任一色塊即可換色。
+              {ins.fixedBorderHint}
             </p>
           </div>
         ) : selectedItem ? (
@@ -487,7 +502,7 @@ export function LayerInspector({
                   />
                 )}
                 <span className="truncate text-xs font-bold text-zinc-900">
-                  {selectedItem.label}
+                  {getLocalizedDecorItemLabel(selectedItem, locale)}
                 </span>
               </div>
               <span className="shrink-0 font-mono text-[10px] text-zinc-500">
@@ -497,10 +512,10 @@ export function LayerInspector({
             <p className="mt-1 flex items-center gap-1 text-[10px] leading-snug text-rose-700">
               <Move className="h-3 w-3 shrink-0" />
               {selectedItem.typeId === 'custom_image'
-                ? '畫布直接拖拉縮放／旋轉；右側「單件換色」可疊加偏色濾鏡'
+                ? ins.customDecorHint
                 : selectedItemDef?.dualColor
-                  ? '雙色配件：右側可切換「主色／輔色」獨立上色'
-                  : '高亮框上可直接拖拉移動／縮放／旋轉、左上複製、右上刪除'}
+                  ? ins.dualColorHint
+                  : ins.normalDecorHint}
             </p>
           </div>
         ) : null)}
@@ -518,13 +533,13 @@ export function LayerInspector({
             accept="image/*"
             onChange={handleAccessoryFileChange}
             className="sr-only"
-            aria-label="上傳自定義透明去背配件圖"
+            aria-label={ins.customUploadInputAria}
           />
 
           {/* 橫向可滑動分類膠囊列（支援手機觸控滑動 ＋ 桌機滑鼠滾輪／按住拖曳／左右箭頭） */}
           <HorizontalScrollStrip
             role="tablist"
-            ariaLabel="手機配件分類"
+            ariaLabel={ins.mobileCategoryAria}
             className="gap-1.5 pb-1"
           >
             <button
@@ -538,7 +553,7 @@ export function LayerInspector({
                   : 'border border-zinc-200 bg-zinc-50 text-zinc-700 hover:border-rose-300'
               }`}
             >
-              <span>使用中</span>
+              <span>{ins.pillActive}</span>
               <span
                 className={`rounded-full px-1 font-mono text-[9.5px] ${
                   mobileAccessoryPill === 'active'
@@ -552,6 +567,7 @@ export function LayerInspector({
 
             {groupedLibrary.map(({ group, items }) => {
               const isSelected = mobileAccessoryPill === group.id;
+              const locGroup = getLocalizedAccessoryGroup(group.id, locale);
               const placedCount = items.reduce(
                 (sum, def) =>
                   sum + decorItems.filter((i) => i.typeId === def.typeId).length,
@@ -570,7 +586,7 @@ export function LayerInspector({
                       : 'border border-zinc-200 bg-white text-zinc-600 hover:border-zinc-300 hover:text-zinc-900'
                   }`}
                 >
-                  <span>{group.shortLabel}</span>
+                  <span>{locGroup.shortLabel}</span>
                   {placedCount > 0 && (
                     <span
                       className={`h-1.5 w-1.5 rounded-full ${
@@ -595,7 +611,10 @@ export function LayerInspector({
               }`}
             >
               <ImagePlus className="h-3 w-3" />
-              <span>自訂{customAssets.length > 0 ? `(${customAssets.length})` : ''}</span>
+              <span>
+                {ins.pillCustom}
+                {customAssets.length > 0 ? `(${customAssets.length})` : ''}
+              </span>
             </button>
           </HorizontalScrollStrip>
 
@@ -604,6 +623,7 @@ export function LayerInspector({
             activeBoardDefs.length > 0 ? (
               <div className="grid grid-cols-5 gap-1.5">
                 {activeBoardDefs.map((def) => {
+                  const locAcc = getLocalizedAccessory(def.typeId, locale);
                   const matches = decorItems.filter(
                     (item) => item.typeId === def.typeId
                   );
@@ -645,7 +665,7 @@ export function LayerInspector({
                           e.stopPropagation();
                           onAddAccessory(def.typeId);
                         }}
-                        aria-label={`新增一個${def.name}`}
+                        aria-label={format(ins.addOneAria, { name: locAcc.name })}
                         className="absolute top-0.5 right-0.5 flex h-4 w-4 cursor-pointer items-center justify-center rounded-full border border-zinc-200 bg-white text-zinc-600 shadow-2xs transition hover:border-rose-400 hover:bg-rose-500 hover:text-white disabled:cursor-not-allowed disabled:opacity-35"
                       >
                         <Plus className="h-2.5 w-2.5" />
@@ -670,7 +690,7 @@ export function LayerInspector({
                           className="h-7 w-7"
                         />
                         <span className="mt-0.5 max-w-full truncate text-[9.5px] font-semibold text-zinc-700">
-                          {def.shortName}
+                          {locAcc.shortName}
                         </span>
                       </button>
                     </div>
@@ -679,15 +699,13 @@ export function LayerInspector({
               </div>
             ) : (
               <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-zinc-200 bg-zinc-50/60 px-3 py-3 text-center">
-                <p className="text-[11px] text-zinc-500">
-                  畫板目前尚無小配件，請點上方任一分類挑選新增
-                </p>
+                <p className="text-[11px] text-zinc-500">{ins.activeBoardEmpty}</p>
                 <button
                   type="button"
                   onClick={() => setMobileAccessoryPill('ribbons_chains')}
                   className="cursor-pointer rounded-full bg-rose-500 px-3 py-1 text-[11px] font-bold text-white"
                 >
-                  前往緞帶與鍊條 →
+                  {getLocalizedAccessoryGroup('ribbons_chains', locale).label} →
                 </button>
               </div>
             )
@@ -699,7 +717,7 @@ export function LayerInspector({
                 className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-dashed border-rose-300 bg-rose-50/40 px-3 py-2 text-xs font-semibold text-rose-700 transition hover:border-rose-400 hover:bg-rose-50"
               >
                 <ImagePlus className="h-3.5 w-3.5" />
-                上傳自定義去背配件圖（PNG / WebP）
+                {ins.customUploadBtn}
               </button>
               {customAssets.length > 0 && (
                 <div className="flex flex-col gap-1.5">
@@ -743,12 +761,14 @@ export function LayerInspector({
                             className="inline-flex cursor-pointer items-center gap-0.5 rounded-lg border border-zinc-200 bg-white px-2 py-1 text-[10px] font-semibold text-zinc-700 disabled:opacity-40"
                           >
                             <Plus className="h-3 w-3" />
-                            新增
+                            {ins.customAddBtn}
                           </button>
                           <button
                             type="button"
                             onClick={() => onDeleteCustomAsset(asset.assetId)}
-                            aria-label={`移除臨時配件 ${asset.name}`}
+                            aria-label={format(ins.customDeleteAssetAria, {
+                              name: asset.name,
+                            })}
                             className="cursor-pointer rounded-lg p-1 text-zinc-400 hover:bg-red-50 hover:text-red-600"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
@@ -766,6 +786,7 @@ export function LayerInspector({
                 groupedLibrary.find((entry) => entry.group.id === mobileAccessoryPill)
                   ?.items ?? []
               ).map((def) => {
+                const locAcc = getLocalizedAccessory(def.typeId, locale);
                 const count = decorItems.filter((i) => i.typeId === def.typeId).length;
                 const isFull = count >= def.maxCount;
                 return (
@@ -776,8 +797,8 @@ export function LayerInspector({
                     onClick={() => onAddAccessory(def.typeId)}
                     title={
                       isFull
-                        ? `${def.name}已達上限 (${def.maxCount})`
-                        : `新增「${def.name}」到畫板`
+                        ? format(ins.maxCountReached, { max: def.maxCount })
+                        : format(ins.clickToAddTitle, { name: locAcc.name })
                     }
                     className="relative flex cursor-pointer flex-col items-center rounded-xl border border-zinc-200/80 bg-zinc-50/50 px-1 py-1.5 transition hover:border-rose-300 hover:bg-rose-50/50 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
                   >
@@ -794,7 +815,7 @@ export function LayerInspector({
                       className="h-7 w-7"
                     />
                     <span className="mt-0.5 max-w-full truncate text-[9.5px] font-medium text-zinc-700">
-                      {def.shortName}
+                      {locAcc.shortName}
                     </span>
                   </button>
                 );
@@ -807,16 +828,17 @@ export function LayerInspector({
           <div className={showBorderSection ? 'border-t border-zinc-100 pt-2.5' : ''}>
             <div className="mb-1.5 flex items-center justify-between text-xs">
               <span className="font-semibold text-zinc-700">
-                畫板使用中（點圖示輪替高亮）
+                {ins.activeBoardTitle}
               </span>
-              <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[10px] font-semibold text-zinc-600">
-                共 {decorItems.length} 件
+              <span className="rounded-full bg-zinc-100 px-2 py-0.5 font-mono text-[10px] font-semibold text-zinc-600">
+                {decorItems.length}
               </span>
             </div>
 
             {activeBoardDefs.length > 0 ? (
               <div className="grid grid-cols-4 gap-1.5">
                 {activeBoardDefs.map((def) => {
+                  const locAcc = getLocalizedAccessory(def.typeId, locale);
                   const matches = decorItems.filter(
                     (item) => item.typeId === def.typeId
                   );
@@ -860,10 +882,10 @@ export function LayerInspector({
                         }}
                         title={
                           isFull
-                            ? `${def.name}已達上限 (${def.maxCount})`
-                            : `再新增一個${def.name}`
+                            ? format(ins.maxCountReached, { max: def.maxCount })
+                            : format(ins.clickToAddTitle, { name: locAcc.name })
                         }
-                        aria-label={`新增一個${def.name}`}
+                        aria-label={format(ins.addOneAria, { name: locAcc.name })}
                         className="absolute top-1 right-1 flex h-4.5 w-4.5 cursor-pointer items-center justify-center rounded-full border border-zinc-200 bg-white text-zinc-600 shadow-2xs transition hover:border-rose-400 hover:bg-rose-500 hover:text-white disabled:cursor-not-allowed disabled:opacity-35"
                       >
                         <Plus className="h-2.5 w-2.5" />
@@ -872,11 +894,7 @@ export function LayerInspector({
                       <button
                         type="button"
                         onClick={() => onCycleSelectAccessoryType(def.typeId)}
-                        title={
-                          count > 1
-                            ? `點擊輪替高亮畫板上的${def.name}（共 ${count} 個）`
-                            : `點擊高亮畫板上的${def.name}`
-                        }
+                        title={format(ins.clickToCycleTitle, { name: locAcc.name })}
                         className="flex w-full cursor-pointer flex-col items-center pt-2"
                       >
                         <AccessoryVectorThumb
@@ -893,7 +911,7 @@ export function LayerInspector({
                           className="h-8 w-8"
                         />
                         <span className="mt-1 max-w-full truncate text-[10px] font-semibold text-zinc-700">
-                          {def.shortName}
+                          {locAcc.shortName}
                         </span>
                       </button>
                     </div>
@@ -902,7 +920,7 @@ export function LayerInspector({
               </div>
             ) : (
               <p className="rounded-xl border border-dashed border-zinc-200 bg-zinc-50/50 px-3 py-2 text-center text-[11px] text-zinc-400">
-                畫板目前尚無小配件，請從下方分類配件庫點選新增
+                {ins.activeBoardEmpty}
               </p>
             )}
           </div>
@@ -910,17 +928,16 @@ export function LayerInspector({
           {/* 可摺疊分類配件庫 */}
           <div className="border-t border-zinc-100 pt-2.5">
             <div className="mb-1.5 flex items-center justify-between text-xs">
-              <span className="font-semibold text-zinc-700">
-                配件庫（按分類展開 · 點擊新增）
-              </span>
-              <span className="text-[10px] text-zinc-400">
-                共 {ACCESSORY_LIST.length} 款
+              <span className="font-semibold text-zinc-700">{ins.libraryTitle}</span>
+              <span className="font-mono text-[10px] text-zinc-400">
+                {ACCESSORY_LIST.length}
               </span>
             </div>
 
             <div className="flex flex-col gap-1.5">
               {groupedLibrary.map(({ group, items }) => {
                 const isOpen = Boolean(expandedGroups[group.id]);
+                const locGroup = getLocalizedAccessoryGroup(group.id, locale);
                 const placedInGroup = items.reduce(
                   (sum, def) =>
                     sum + decorItems.filter((i) => i.typeId === def.typeId).length,
@@ -939,7 +956,7 @@ export function LayerInspector({
                       className="flex w-full cursor-pointer items-center justify-between px-2.5 py-1.5 text-left transition hover:bg-zinc-100/70"
                     >
                       <span className="flex items-center gap-1.5 text-[11px] font-bold text-zinc-800">
-                        <span>{group.label}</span>
+                        <span>{locGroup.label}</span>
                         <span className="font-normal text-zinc-400">
                           ({items.length})
                         </span>
@@ -947,7 +964,7 @@ export function LayerInspector({
                       <span className="flex items-center gap-1.5">
                         {placedInGroup > 0 && (
                           <span className="rounded-full bg-rose-100 px-1.5 py-0.2 font-mono text-[9px] font-bold text-rose-700">
-                            已放 {placedInGroup}
+                            ×{placedInGroup}
                           </span>
                         )}
                         {isOpen ? (
@@ -961,6 +978,7 @@ export function LayerInspector({
                     {isOpen && (
                       <div className="grid grid-cols-4 gap-1.5 border-t border-zinc-200/60 bg-white p-2">
                         {items.map((def) => {
+                          const locAcc = getLocalizedAccessory(def.typeId, locale);
                           const count = decorItems.filter(
                             (i) => i.typeId === def.typeId
                           ).length;
@@ -974,10 +992,10 @@ export function LayerInspector({
                               onClick={() => onAddAccessory(def.typeId)}
                               title={
                                 isFull
-                                  ? `${def.name}已達上限（${def.maxCount} 個）`
-                                  : `點擊新增「${def.name}」${def.dualColor ? '（支援雙色換色）' : ''}`
+                                  ? format(ins.maxCountReached, { max: def.maxCount })
+                                  : format(ins.clickToAddTitle, { name: locAcc.name })
                               }
-                              aria-label={`新增${def.name}`}
+                              aria-label={format(ins.addOneAria, { name: locAcc.name })}
                               className="group relative flex cursor-pointer flex-col items-center rounded-lg border border-zinc-200/80 bg-zinc-50/40 px-1 py-1.5 transition hover:border-rose-300 hover:bg-rose-50/50 disabled:cursor-not-allowed disabled:opacity-45"
                             >
                               {count > 0 && (
@@ -987,10 +1005,10 @@ export function LayerInspector({
                               )}
                               {def.dualColor && (
                                 <span
-                                  title="支援雙色換色"
+                                  title={ins.dualColorHint}
                                   className="absolute top-0.5 left-0.5 rounded bg-rose-100 px-1 text-[8px] leading-tight font-bold text-rose-700"
                                 >
-                                  2色
+                                  2C
                                 </span>
                               )}
                               <AccessoryVectorThumb
@@ -1000,7 +1018,7 @@ export function LayerInspector({
                                 className="h-8 w-8 transition-transform group-hover:scale-105"
                               />
                               <span className="mt-1 max-w-full truncate text-[10px] font-medium text-zinc-700">
-                                {def.shortName}
+                                {locAcc.shortName}
                               </span>
                             </button>
                           );
@@ -1018,9 +1036,8 @@ export function LayerInspector({
             <div className="mb-1.5 flex items-center justify-between text-xs">
               <span className="inline-flex items-center gap-1 font-semibold text-zinc-700">
                 <ImagePlus className="h-3.5 w-3.5 text-rose-500" />
-                自定義配件（本機上傳）
+                {ins.customUploadSectionTitle}
               </span>
-              <span className="text-[10px] text-zinc-400">可縮放旋轉偏色</span>
             </div>
 
             <input
@@ -1029,7 +1046,7 @@ export function LayerInspector({
               accept="image/*"
               onChange={handleAccessoryFileChange}
               className="sr-only"
-              aria-label="上傳自定義透明去背配件圖"
+              aria-label={ins.customUploadInputAria}
             />
 
             <button
@@ -1038,7 +1055,7 @@ export function LayerInspector({
               className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-dashed border-rose-300 bg-rose-50/40 px-3 py-2 text-xs font-semibold text-rose-700 transition hover:border-rose-400 hover:bg-rose-50"
             >
               <ImagePlus className="h-3.5 w-3.5" />
-              上傳自定義配件圖（PNG / WebP）
+              {ins.customUploadBtn}
             </button>
 
             {customAssets.length > 0 && (
@@ -1071,11 +1088,7 @@ export function LayerInspector({
                         type="button"
                         disabled={count === 0}
                         onClick={() => onCycleSelectCustomAsset(asset.assetId)}
-                        title={
-                          count === 0
-                            ? '點右側「新增」放上畫板'
-                            : `點擊輪替高亮畫板上的「${asset.name}」`
-                        }
+                        title={format(ins.clickToCycleTitle, { name: asset.name })}
                         className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-left disabled:cursor-default"
                       >
                         <span className="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-zinc-200 bg-[repeating-conic-gradient(#f4f4f5_0%_25%,#ffffff_0%_50%)] bg-[length:8px_8px]">
@@ -1105,7 +1118,7 @@ export function LayerInspector({
                           </div>
                           {isActive && count > 1 && (
                             <p className="text-[10px] font-medium text-rose-600">
-                              第 {activeIndex + 1} / {count} 個
+                              {activeIndex + 1} / {count}
                             </p>
                           )}
                         </div>
@@ -1121,13 +1134,17 @@ export function LayerInspector({
                           className="inline-flex cursor-pointer items-center gap-0.5 rounded-lg border border-zinc-200 bg-white px-2 py-1 text-[10px] font-semibold text-zinc-700 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 disabled:cursor-not-allowed disabled:opacity-40"
                         >
                           <Plus className="h-3 w-3" />
-                          新增
+                          {ins.customAddBtn}
                         </button>
                         <button
                           type="button"
                           onClick={() => onDeleteCustomAsset(asset.assetId)}
-                          title={`移除臨時配件「${asset.name}」`}
-                          aria-label={`移除臨時配件 ${asset.name}`}
+                          title={format(ins.customDeleteAssetAria, {
+                            name: asset.name,
+                          })}
+                          aria-label={format(ins.customDeleteAssetAria, {
+                            name: asset.name,
+                          })}
                           className="cursor-pointer rounded-lg p-1 text-zinc-400 transition hover:bg-red-50 hover:text-red-600"
                         >
                           <Trash2 className="h-3.5 w-3.5" />

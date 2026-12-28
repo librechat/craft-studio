@@ -46,7 +46,7 @@ export default defineConfig({
       use: {
         ...devices['iPhone 13'],
       },
-      testMatch: /mobile-rwd\.spec\.ts|export-png-pdf\.spec\.ts/,
+      testMatch: /mobile-rwd\.spec\.ts|export-png-pdf\.spec\.ts|i18n\.spec\.ts/,
     },
   ],
 });

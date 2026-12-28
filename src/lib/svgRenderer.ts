@@ -1,11 +1,19 @@
 import { ACCESSORY_REGISTRY } from '@/data/accessories';
-import { B8_GEOMETRY, B8_VIEWBOX } from '@/lib/b8Geometry';
+import {
+  DEFAULT_CARRIER_GEOMETRY,
+  getCarrierViewBox,
+  resolveCarrierGeometry,
+} from '@/lib/carrierGeometry';
 import {
   renderTemplateBorderSegments,
   type RenderedBorderSegment,
 } from '@/lib/borderRenderers';
 import { hoistSvgDefs } from '@/lib/ribbonPatterns';
-import type { CardDesignState, DecorItemInstance } from '@/types/canvas';
+import type {
+  CardDesignState,
+  CarrierGeometry,
+  DecorItemInstance,
+} from '@/types/canvas';
 
 export interface RenderedDecorItem {
   item: DecorItemInstance;
@@ -32,7 +40,7 @@ export interface TwoLayerSvgStrings {
 }
 
 /** 預設出血邊（90px）：確保位於卡緣且放大至 300% 的表層配件於 PNG 匯出時不被裁切 */
-export const DEFAULT_EXPORT_BLEED = 90;
+export const DEFAULT_EXPORT_BLEED = DEFAULT_CARRIER_GEOMETRY.exportBleed;
 
 /** 計算單一配件的標準 SVG transform 字串 */
 export function buildDecorTransform(item: DecorItemInstance): string {
@@ -42,11 +50,16 @@ export function buildDecorTransform(item: DecorItemInstance): string {
 /**
  * 產生兩層式向量渲染模型（供 React 互動預覽與純 SVG 字串輸出共用單一資料來源）
  */
-export function buildTwoLayerRenderModel(design: CardDesignState): TwoLayerRenderModel {
+export function buildTwoLayerRenderModel(
+  design: CardDesignState,
+  carrierOverride?: CarrierGeometry
+): TwoLayerRenderModel {
+  const carrier = carrierOverride ?? resolveCarrierGeometry(design.carrierId);
   const borders = renderTemplateBorderSegments(
     design.templateId,
     design.borderSegments,
-    design.ribbonBorderConfig
+    design.ribbonBorderConfig,
+    carrier
   );
   const items: RenderedDecorItem[] = design.decorItems.map((item) => {
     const def = ACCESSORY_REGISTRY[item.typeId];
@@ -64,19 +77,21 @@ export function buildTwoLayerRenderModel(design: CardDesignState): TwoLayerRende
 
 /**
  * 序列化為兩張完整獨立的純淨 SVG 字串（decorSvg + shadowSvg），
- * 預設四周各外擴出血邊（bleed），確保超出 B8 卡框外緣的立體配件匯出 PNG 時完整保留。
+ * 預設四周各外擴出血邊（bleed），確保超出載體卡框外緣的立體配件匯出 PNG 時完整保留。
  */
 export function buildTwoLayerSvgStrings(
   design: CardDesignState,
-  bleed: number = DEFAULT_EXPORT_BLEED
+  bleed?: number,
+  carrierOverride?: CarrierGeometry
 ): TwoLayerSvgStrings {
-  const { borders, items } = buildTwoLayerRenderModel(design);
-  const safeBleed = Math.max(0, Math.round(bleed));
-  const width = B8_GEOMETRY.viewBoxWidth + safeBleed * 2;
-  const height = B8_GEOMETRY.viewBoxHeight + safeBleed * 2;
+  const carrier = carrierOverride ?? resolveCarrierGeometry(design.carrierId);
+  const { borders, items } = buildTwoLayerRenderModel(design, carrier);
+  const safeBleed = Math.max(0, Math.round(bleed ?? carrier.exportBleed));
+  const width = carrier.viewBoxWidth + safeBleed * 2;
+  const height = carrier.viewBoxHeight + safeBleed * 2;
   const viewBox =
     safeBleed === 0
-      ? B8_VIEWBOX
+      ? getCarrierViewBox(carrier)
       : `${-safeBleed} ${-safeBleed} ${width} ${height}`;
 
   const rawDecorBody = [
