@@ -12,7 +12,9 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "test:e2e:headed": "playwright test --headed",
-    "test:e2e:ui": "playwright test --ui"
+    "test:e2e:ui": "playwright test --ui",
+    "i18n:review": "node scripts/export-i18n-review.mjs",
+    "i18n:screenshots": "node scripts/capture-i18n-screenshots.mjs"
   },
   "dependencies": {
     "culori": "^4.0.2",

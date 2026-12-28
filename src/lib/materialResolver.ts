@@ -29,7 +29,7 @@ function formatRibbonPatternSuffix(
   const norm = normalizeRibbonPattern(pattern);
   if (norm === 'solid') return '';
   const patName = getLocalizedRibbonPattern(norm, locale).name;
-  return locale === 'en' ? `${patName} ` : `${patName}・`;
+  return locale === 'en' || locale === 'ko' ? `${patName} ` : `${patName}・`;
 }
 
 /** 收集一組色碼對應之去重手作材料多語色名 */

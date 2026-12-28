@@ -2190,7 +2190,7 @@ export function StudioWorkspace({
             <Sparkles className="h-3.5 w-3.5 sm:h-4 sm:w-4 lg:h-4.5 lg:w-4.5" />
           </div>
           <div className="min-w-0">
-            <h1 className="truncate text-sm font-bold tracking-tight text-zinc-900 lg:text-base">
+            <h1 className="truncate text-[13px] font-bold tracking-tight text-zinc-900 sm:text-sm lg:text-base">
               <span className="sm:hidden">{messages.meta.brandTitleCompact}</span>
               <span className="hidden sm:inline">{messages.meta.brandTitleFull}</span>
             </h1>
@@ -2259,7 +2259,7 @@ export function StudioWorkspace({
             type="button"
             onClick={() => headerPhotoInputRef.current?.click()}
             title={messages.header.uploadTooltip}
-            className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-zinc-200 bg-zinc-50 px-2 py-1.5 text-xs font-bold text-zinc-800 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 active:scale-[0.98] sm:gap-1.5 sm:px-3 sm:py-2"
+            className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-zinc-200 bg-zinc-50 px-1.5 py-1.5 text-xs font-bold text-zinc-800 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 active:scale-[0.98] sm:gap-1.5 sm:px-3 sm:py-2"
           >
             <ImagePlus className="h-3.5 w-3.5 shrink-0 text-rose-500" />
             <span className="min-[440px]:hidden">
@@ -2281,12 +2281,12 @@ export function StudioWorkspace({
               onClick={() => setExportMenuOpen((prev) => !prev)}
               aria-expanded={exportMenuOpen}
               aria-haspopup="menu"
-              className="inline-flex cursor-pointer items-center gap-1 rounded-xl bg-rose-500 px-2.5 py-1.5 text-xs font-bold text-white shadow-2xs transition hover:bg-rose-600 active:scale-[0.98] sm:px-3.5 sm:py-2"
+              className="inline-flex cursor-pointer items-center gap-1 rounded-xl bg-rose-500 px-2 py-1.5 text-xs font-bold text-white shadow-2xs transition hover:bg-rose-600 active:scale-[0.98] sm:px-3.5 sm:py-2"
             >
               <Download className="h-3.5 w-3.5 shrink-0" />
               <span>{messages.header.exportBtn}</span>
               <ChevronDown
-                className={`h-3.5 w-3.5 transition-transform ${
+                className={`h-3.5 w-3.5 transition-transform max-[409px]:hidden ${
                   exportMenuOpen ? 'rotate-180' : ''
                 }`}
               />

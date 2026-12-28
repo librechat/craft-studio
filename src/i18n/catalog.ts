@@ -77,25 +77,25 @@ const TEMPLATE_CATALOG: Record<TemplateStyleId, LocalizedRecord<LocalizedTemplat
         '三層可組合緞帶／蕾絲裙邊（大蕾絲底層、單／雙層緞帶裙邊、細緞帶或細蕾絲內框）與 6 款花色紋理。',
     },
     ja: {
-      name: 'リボン痛ケース風',
-      shortName: 'リボン痛ケース',
+      name: 'フリルリボン風',
+      shortName: 'フリルリボン',
       badge: 'Style A',
       description:
-        '3層カスタム枠（下層レース・1〜2重フリルリボン・内枠細リボン/レース）＋6種リボン柄対応。',
+        '3層カスタム枠（土台レース・1〜2重フリルリボン・内枠細リボン/レース）＋6種リボン柄対応。',
     },
     ko: {
-      name: '리본 탑로더 스타일',
-      shortName: '리본 탑로더',
+      name: '프릴 리본 탑꾸',
+      shortName: '리본 탑꾸',
       badge: 'Style A',
       description:
-        '3단 조합 리본/레이스 프레임(하단 레이스·1~2단 프릴·안쪽 마감)과 6종 리본 패턴 지원.',
+        '3단 조합 리본·레이스 테두리(바깥 레이스·1~2단 프릴·안쪽 마감)와 6종 리본 패턴 지원.',
     },
     en: {
-      name: 'Ribbon Ita Case',
-      shortName: 'Ribbon Case',
+      name: 'Ruffle Ribbon Deco',
+      shortName: 'Ribbon Deco',
       badge: 'Style A',
       description:
-        'Composable 3-layer ribbon & lace frame (outer lace, 1–2 layer pleated ribbon, inner trim) with 6 fabric patterns.',
+        'Customizable 3-layer ribbon & lace frame (outer lace, 1–2 layer pleated ribbon, inner trim) with 6 fabric patterns.',
     },
   },
   cream_glue: {
@@ -112,16 +112,16 @@ const TEMPLATE_CATALOG: Record<TemplateStyleId, LocalizedRecord<LocalizedTemplat
       description: 'フリル口金の波型ホイップ枠（単色／2色交互）＋大きめパーツ配置。',
     },
     ko: {
-      name: '데코덴 크림 스타일',
+      name: '데코덴 크림 탑꾸',
       shortName: '데코덴 크림',
       badge: 'Style B',
-      description: '프릴 깍지 웨이브 크림 테두리(단색/2색 교차)와 포인트 파츠 조합.',
+      description: '프릴 깍지 웨이브 크림 테두리(단색·투톤)와 포인트 파츠 조합.',
     },
     en: {
       name: 'Decoden Cream',
-      shortName: 'Cream Deco',
+      shortName: 'Decoden',
       badge: 'Style B',
-      description: 'Ruffle-piped cream frame (single or dual tone) with statement charms.',
+      description: 'Ruffle-piped cream frame (single or two-tone) with statement charms.',
     },
   },
   korean_guka: {
@@ -135,7 +135,7 @@ const TEMPLATE_CATALOG: Record<TemplateStyleId, LocalizedRecord<LocalizedTemplat
       name: '韓国風シールデコ',
       shortName: '韓国風シール',
       badge: 'Style B',
-      description: 'ラインストーン細フレーム＋対角線シール＆英字タグの抜け感レイアウト。',
+      description: 'ラインストーン枠＋対角線シール＆英字タグの抜け感レイアウト。',
     },
     ko: {
       name: '키치 스티커 탑꾸',
@@ -147,7 +147,7 @@ const TEMPLATE_CATALOG: Record<TemplateStyleId, LocalizedRecord<LocalizedTemplat
       name: 'Korean Sticker Deco',
       shortName: 'Sticker Deco',
       badge: 'Style B',
-      description: 'Slim rhinestone metal frame with airy diagonal stickers & lettering tags.',
+      description: 'Polco-style slim rhinestone frame with airy diagonal stickers & word tags.',
     },
   },
 };
@@ -174,33 +174,33 @@ const RIBBON_PATTERN_CATALOG: Record<
   },
   gold_edge: {
     'zh-TW': { name: '兩側滾金線', shortName: '滾金線', description: '緞帶雙側鑲香檳金織邊' },
-    ja: { name: '金縁ライン', shortName: '金縁', description: '両端にシャンパンゴールドの縁取り' },
-    ko: { name: '골드 라인', shortName: '금선', description: '양쪽 가장자리 샴페인 골드 스티치' },
+    ja: { name: 'ゴールドエッジ', shortName: '金ライン', description: '両端にシャンパンゴールドの縁取り' },
+    ko: { name: '골드 라인', shortName: '골드선', description: '양쪽 가장자리 샴페인 골드 라인' },
     en: { name: 'Gold Edge', shortName: 'Gold', description: 'Metallic champagne gold edge trim' },
   },
   plaid: {
     'zh-TW': { name: '學院格紋', shortName: '學院格', description: '經典英倫／日系制服交錯蘇格蘭格紋' },
-    ja: { name: 'タータンチェック', shortName: '学院柄', description: '制服風のトラッドなタータンチェック' },
+    ja: { name: 'タータンチェック', shortName: 'タータン', description: '制服風のトラッドなタータンチェック' },
     ko: { name: '타탄 체크', shortName: '타탄', description: '스쿨룩 감성의 클래식 타탄 체크' },
     en: { name: 'Tartan Plaid', shortName: 'Plaid', description: 'Classic preppy school-uniform tartan' },
   },
   gingham: {
     'zh-TW': { name: '棋盤格', shortName: '棋盤格', description: '雙色交錯可愛格紋／野餐格' },
-    ja: { name: 'ギンガムチェック', shortName: '格子柄', description: '可愛い2色交差のギンガムチェック' },
+    ja: { name: 'ギンガムチェック', shortName: 'ギンガム', description: '可愛い2色交差のギンガムチェック' },
     ko: { name: '깅엄 체크', shortName: '깅엄', description: '귀여운 투톤 깅엄 체커보드 패턴' },
-    en: { name: 'Gingham', shortName: 'Check', description: 'Cute two-tone gingham checkerboard' },
+    en: { name: 'Gingham', shortName: 'Gingham', description: 'Cute two-tone gingham checkerboard' },
   },
   stripe: {
     'zh-TW': { name: '條紋', shortName: '條紋', description: '俐落雙色條紋緞帶（經典制服／應援風）' },
-    ja: { name: 'ストライプ', shortName: '縞柄', description: 'すっきりした2色ストライプリボン' },
+    ja: { name: 'ストライプ', shortName: 'ストライプ', description: 'すっきりした2色ストライプリボン' },
     ko: { name: '스트라이프', shortName: '줄무늬', description: '깔끔한 투톤 스트라이프 리본' },
-    en: { name: 'Stripe', shortName: 'Stripe', description: 'Crisp two-tone varsity stripe ribbon' },
+    en: { name: 'Striped', shortName: 'Stripe', description: 'Crisp two-tone varsity stripe ribbon' },
   },
   sheer_organdy: {
     'zh-TW': { name: '微透雪紡', shortName: '微透雪紡', description: '輕盈半透歐根紗／雪紡材質（隱約透出底色）' },
-    ja: { name: '透けオーガンジー', shortName: 'シフォン', description: '下地がふんわり透ける軽やかオーガンジー' },
-    ko: { name: '시스루 오간자', shortName: '시폰', description: '은은하게 비치는 가벼운 시폰/오간자' },
-    en: { name: 'Sheer Organdy', shortName: 'Sheer', description: 'Translucent airy chiffon / organdy' },
+    ja: { name: 'シアーオーガンジー', shortName: 'シアー', description: '下地がふんわり透ける軽やかオーガンジー' },
+    ko: { name: '시스루 오간자', shortName: '오간자', description: '은은하게 비치는 가벼운 시스루 오간자' },
+    en: { name: 'Sheer Organza', shortName: 'Sheer', description: 'Translucent airy organza ribbon' },
   },
 };
 
@@ -247,13 +247,13 @@ const OVERLAY_PRESET_CATALOG: Record<
       description: '日系精緻花邊拱門與星點窗框',
     },
     ja: {
-      name: 'レース窓枠',
+      name: 'レースアーチ枠',
       shortName: 'レース枠',
-      description: '繊細なアーチ型レース＆星粒フレーム',
+      description: '繊細なアーチ型レース＆きらめき星フレーム',
     },
     ko: {
-      name: '레이스 윈도우',
-      shortName: '레이스창',
+      name: '레이스 프레임',
+      shortName: '레이스',
       description: '우아한 레이스 아치와 별빛 프레임',
     },
     en: {
@@ -269,12 +269,12 @@ const OVERLAY_PRESET_CATALOG: Record<
       description: '細緻十字星芒與斜向光束閃膜',
     },
     ja: {
-      name: 'ホログラム閃膜',
-      shortName: 'ホロ閃膜',
-      description: '繊細なキラキラ十字星＆斜めラメ光沢',
+      name: 'ホログラムシート',
+      shortName: 'ホログラム',
+      description: '繊細なキラキラ星＆斜めオーロラ光沢',
     },
     ko: {
-      name: '홀로그램 반짝이',
+      name: '별빛 홀로그램',
       shortName: '홀로그램',
       description: '영롱한 별빛 반짝이와 사선 광택 필름',
     },
@@ -302,15 +302,15 @@ const ACCESSORY_GROUP_CATALOG: Record<
 > = {
   ribbons_chains: {
     'zh-TW': { label: '蝴蝶結與鍊條', shortLabel: '緞帶鍊條' },
-    ja: { label: 'リボン・チェーン', shortLabel: 'リボン鎖' },
-    ko: { label: '리본 & 체인', shortLabel: '리본체인' },
+    ja: { label: 'リボン・チェーン', shortLabel: 'リボン' },
+    ko: { label: '리본 & 체인', shortLabel: '리본·체인' },
     en: { label: 'Ribbons & Chains', shortLabel: 'Ribbons' },
   },
   gems_pearls: {
     'zh-TW': { label: '珍珠、水鑽與皇冠', shortLabel: '珠鑽皇冠' },
-    ja: { label: 'パール・ビジュー・王冠', shortLabel: '珠・王冠' },
-    ko: { label: '진주 · 큐빅 · 왕관', shortLabel: '진주왕관' },
-    en: { label: 'Pearls, Gems & Crown', shortLabel: 'Gems' },
+    ja: { label: 'パール・ビジュー・王冠', shortLabel: 'ビジュー' },
+    ko: { label: '진주 · 큐빅 · 왕관', shortLabel: '진주·큐빅' },
+    en: { label: 'Pearls, Gems & Crowns', shortLabel: 'Gems' },
   },
   wings_headwear: {
     'zh-TW': { label: '翅膀與頭飾', shortLabel: '翅膀頭飾' },
@@ -328,7 +328,7 @@ const ACCESSORY_GROUP_CATALOG: Record<
     'zh-TW': { label: '花卉、貝殼與透明件', shortLabel: '花貝透明' },
     ja: { label: '花・貝殻・クリア', shortLabel: '花・クリア' },
     ko: { label: '꽃 · 조개 · 투명', shortLabel: '꽃·투명' },
-    en: { label: 'Flowers, Shells & Clear', shortLabel: 'Nature' },
+    en: { label: 'Flowers, Shells & Bubbles', shortLabel: 'Nature' },
   },
   charms_metals: {
     'zh-TW': { label: '愛心、星星與金屬吊飾', shortLabel: '吊飾金屬' },
@@ -343,6 +343,10 @@ const ACCESSORY_GROUP_CATALOG: Record<
     en: { label: 'Stickers & Text', shortLabel: 'Stickers' },
   },
 };
+
+export const LOCALIZED_ACCESSORY_GROUP_IDS = Object.keys(
+  ACCESSORY_GROUP_CATALOG
+) as AccessoryGroupId[];
 
 export function getLocalizedAccessoryGroup(
   id: AccessoryGroupId,
@@ -381,87 +385,87 @@ const ACCESSORY_CATALOG: Record<
 > = {
   bow: {
     'zh-TW': { name: '雙層有尾蝴蝶結', shortName: '有尾結' },
-    ja: { name: '2重タレ付きリボン', shortName: 'タレリボン' },
-    ko: { name: '2단 꼬리 리본', shortName: '꼬리리본' },
-    en: { name: 'Double Tail Bow', shortName: 'Tail Bow' },
+    ja: { name: 'タレ付き2重リボン', shortName: '大リボン' },
+    ko: { name: '2단 더블 리본', shortName: '2단리본' },
+    en: { name: 'Double Ribbon Bow', shortName: 'Big Bow' },
   },
   bow_tie: {
     'zh-TW': { name: '無尾領結', shortName: '領結' },
-    ja: { name: 'タレなしリボン', shortName: '蝶リボン' },
+    ja: { name: 'タレなしリボン', shortName: 'リボン' },
     ko: { name: '보타이 리본', shortName: '보타이' },
     en: { name: 'Bow Tie', shortName: 'Bow Tie' },
   },
   ribbon_lace_up: {
     'zh-TW': { name: 'X形細帶', shortName: 'X形細帶' },
     ja: { name: '編み上げリボン', shortName: '編み上げ' },
-    ko: { name: 'X자 스트랩 리본', shortName: 'X스트랩' },
+    ko: { name: '레이스업 리본', shortName: '레이스업' },
     en: { name: 'Lace-Up Ribbon', shortName: 'Lace-Up' },
   },
   ribbon_lace_trim: {
     'zh-TW': { name: '蕾絲花邊條', shortName: '蕾絲條' },
-    ja: { name: 'レースライン', shortName: 'レース条' },
-    ko: { name: '레이스 라인', shortName: '레이스줄' },
-    en: { name: 'Lace Trim Strip', shortName: 'Lace Strip' },
+    ja: { name: 'レーステープ', shortName: 'レース' },
+    ko: { name: '레이스 라인', shortName: '레이스' },
+    en: { name: 'Lace Trim', shortName: 'Lace' },
   },
   ribbon_lace_corner: {
     'zh-TW': { name: '三角蕾絲角飾', shortName: '角蕾絲' },
-    ja: { name: '三角レース角飾り', shortName: '角レース' },
-    ko: { name: '삼각 코너 레이스', shortName: '코너레이스' },
+    ja: { name: '三角コーナーレース', shortName: '角レース' },
+    ko: { name: '삼각 코너 레이스', shortName: '코너장식' },
     en: { name: 'Corner Lace', shortName: 'Corner' },
   },
   ribbon_rose: {
     'zh-TW': { name: '緞帶折玫瑰', shortName: '緞帶花' },
     ja: { name: '巻きバラリボン', shortName: '巻きバラ' },
     ko: { name: '리본 장미', shortName: '리본장미' },
-    en: { name: 'Ribbon Rose', shortName: 'Rib. Rose' },
+    en: { name: 'Ribbon Rose', shortName: 'Rosette' },
   },
   chain_draped: {
     'zh-TW': { name: '垂墜長鍊條', shortName: '垂墜鍊' },
-    ja: { name: '垂れパールチェーン', shortName: '垂れ珠鎖' },
+    ja: { name: '垂れパールチェーン', shortName: '垂パール' },
     ko: { name: '드롭 진주 체인', shortName: '드롭진주' },
-    en: { name: 'Draped Pearl Chain', shortName: 'Drop Pearl' },
+    en: { name: 'Pearl Drop Chain', shortName: 'Beads' },
   },
   chain_vertical_u: {
     'zh-TW': { name: '縱向雙掛鍊', shortName: 'U型鍊' },
-    ja: { name: 'U字パールチェーン', shortName: 'U字珠鎖' },
+    ja: { name: 'U字パールチェーン', shortName: 'Uパール' },
     ko: { name: 'U자 진주 체인', shortName: 'U자진주' },
-    en: { name: 'U-Loop Pearl Chain', shortName: 'U-Pearl' },
+    en: { name: 'Pearl Loop Chain', shortName: 'U-Pearl' },
   },
   chain_horizontal: {
     'zh-TW': { name: '橫向鍊條', shortName: '橫向鍊' },
-    ja: { name: '横パールチェーン', shortName: '横珠鎖' },
+    ja: { name: '横パールチェーン', shortName: '横パール' },
     ko: { name: '가로 진주 체인', shortName: '가로진주' },
-    en: { name: 'Swag Pearl Chain', shortName: 'Swag Pearl' },
+    en: { name: 'Draped Pearl Chain', shortName: 'Pearl Arc' },
   },
   chain_metal_draped: {
     'zh-TW': { name: '金屬垂墜鍊', shortName: '金垂鍊' },
-    ja: { name: '垂れメタルチェーン', shortName: '垂れ金鎖' },
+    ja: { name: '垂れメタルチェーン', shortName: '垂メタル' },
     ko: { name: '드롭 메탈 체인', shortName: '드롭메탈' },
-    en: { name: 'Draped Metal Chain', shortName: 'Drop Chain' },
+    en: { name: 'Metal Drop Chain', shortName: 'Chain' },
   },
   chain_metal_u: {
     'zh-TW': { name: '金屬U型鍊', shortName: '金U鍊' },
-    ja: { name: 'U字メタルチェーン', shortName: 'U字金鎖' },
+    ja: { name: 'U字メタルチェーン', shortName: 'Uメタル' },
     ko: { name: 'U자 메탈 체인', shortName: 'U자메탈' },
-    en: { name: 'U-Loop Metal Chain', shortName: 'U-Chain' },
+    en: { name: 'Metal Loop Chain', shortName: 'U-Chain' },
   },
   chain_metal_swag: {
     'zh-TW': { name: '金屬橫鍊', shortName: '金橫鍊' },
-    ja: { name: '横メタルチェーン', shortName: '横金鎖' },
+    ja: { name: '横メタルチェーン', shortName: '横メタル' },
     ko: { name: '가로 메탈 체인', shortName: '가로메탈' },
-    en: { name: 'Swag Metal Chain', shortName: 'Swag Chain' },
+    en: { name: 'Draped Metal Chain', shortName: 'Metal Arc' },
   },
   pearl_corner: {
     'zh-TW': { name: '珍珠轉角鏈（舊版）', shortName: '轉角鏈' },
     ja: { name: '角パールチェーン（旧）', shortName: '角パール' },
     ko: { name: '코너 진주 체인(구)', shortName: '코너진주' },
-    en: { name: 'Corner Pearl (Legacy)', shortName: 'Corner Prl' },
+    en: { name: 'Corner Pearl (Legacy)', shortName: 'Pearl Trim' },
   },
   pearl_dot: {
     'zh-TW': { name: '珍珠', shortName: '珍珠' },
     ja: { name: '半円パール', shortName: 'パール' },
     ko: { name: '반진주', shortName: '진주' },
-    en: { name: 'Pearl Dot', shortName: 'Pearl' },
+    en: { name: 'Flatback Pearl', shortName: 'Pearl' },
   },
   rhinestone_gem: {
     'zh-TW': { name: '水鑽', shortName: '水鑽' },
@@ -472,8 +476,8 @@ const ACCESSORY_CATALOG: Record<
   bijou_brooch: {
     'zh-TW': { name: '寶石花盤扣', shortName: '寶石扣' },
     ja: { name: 'センターパーツ', shortName: 'ビジュー' },
-    ko: { name: '보석 센터파츠', shortName: '보석파츠' },
-    en: { name: 'Center Bijou', shortName: 'Bijou' },
+    ko: { name: '보석 센터 파츠', shortName: '센터파츠' },
+    en: { name: 'Center Gem', shortName: 'Cameo' },
   },
   cream_heart: {
     'zh-TW': { name: '立體愛心', shortName: '立體愛心' },
@@ -519,7 +523,7 @@ const ACCESSORY_CATALOG: Record<
   },
   headwear_dog_ears: {
     'zh-TW': { name: '狗耳頭飾', shortName: '狗耳' },
-    ja: { name: 'たれ犬耳', shortName: '犬耳' },
+    ja: { name: 'たれ耳（いぬ）', shortName: '犬耳' },
     ko: { name: '강아지 귀', shortName: '강아지귀' },
     en: { name: 'Puppy Ears', shortName: 'Puppy' },
   },
@@ -531,7 +535,7 @@ const ACCESSORY_CATALOG: Record<
   },
   headwear_angel_halo: {
     'zh-TW': { name: '天使光圈', shortName: '天使環' },
-    ja: { name: '天使の輪', shortName: '天使輪' },
+    ja: { name: '天使の輪', shortName: '天使の輪' },
     ko: { name: '천사 링', shortName: '천사링' },
     en: { name: 'Angel Halo', shortName: 'Halo' },
   },
@@ -561,19 +565,19 @@ const ACCESSORY_CATALOG: Record<
   },
   sweet_gummy_bear: {
     'zh-TW': { name: '軟糖小熊', shortName: '軟糖熊' },
-    ja: { name: 'グミベア', shortName: 'くまグミ' },
-    ko: { name: '하리보 곰돌이', shortName: '곰젤리' },
+    ja: { name: 'くまグミ', shortName: 'くまグミ' },
+    ko: { name: '곰돌이 젤리', shortName: '곰젤리' },
     en: { name: 'Gummy Bear', shortName: 'Gummy' },
   },
   sweet_candy: {
     'zh-TW': { name: '糖果', shortName: '糖果' },
-    ja: { name: 'キャンディ', shortName: '飴' },
+    ja: { name: 'キャンディ', shortName: 'キャンディ' },
     ko: { name: '캔디', shortName: '캔디' },
     en: { name: 'Wrapped Candy', shortName: 'Candy' },
   },
   sweet_lollipop: {
     'zh-TW': { name: '棒棒糖', shortName: '棒棒糖' },
-    ja: { name: 'ペロペロキャンディ', shortName: '棒飴' },
+    ja: { name: 'ペロペロキャンディ', shortName: 'ロリポップ' },
     ko: { name: '롤리팝', shortName: '롤리팝' },
     en: { name: 'Lollipop', shortName: 'Lollipop' },
   },
@@ -586,7 +590,7 @@ const ACCESSORY_CATALOG: Record<
   flower_daisy: {
     'zh-TW': { name: '小花', shortName: '小花' },
     ja: { name: 'お花', shortName: '小花' },
-    ko: { name: '데이지 꽃', shortName: '작은꽃' },
+    ko: { name: '데이지 꽃', shortName: '데이지' },
     en: { name: 'Daisy Flower', shortName: 'Daisy' },
   },
   flower_rose: {
@@ -597,8 +601,8 @@ const ACCESSORY_CATALOG: Record<
   },
   shell_scallop: {
     'zh-TW': { name: '扇貝', shortName: '扇貝' },
-    ja: { name: 'ホタテ貝', shortName: '貝殻' },
-    ko: { name: '가리비 조개', shortName: '조개' },
+    ja: { name: 'シェルパーツ', shortName: '貝殻' },
+    ko: { name: '조개껍데기', shortName: '조개' },
     en: { name: 'Scallop Shell', shortName: 'Shell' },
   },
   shell_conch: {
@@ -609,13 +613,13 @@ const ACCESSORY_CATALOG: Record<
   },
   clear_bubble: {
     'zh-TW': { name: '透明泡泡', shortName: '泡泡' },
-    ja: { name: 'シャボン玉', shortName: '泡' },
+    ja: { name: 'シャボン玉', shortName: 'シャボン' },
     ko: { name: '투명 버블', shortName: '버블' },
     en: { name: 'Clear Bubble', shortName: 'Bubble' },
   },
   clear_ice_cube: {
     'zh-TW': { name: '透明冰塊', shortName: '冰塊' },
-    ja: { name: 'クリア氷', shortName: '氷' },
+    ja: { name: 'アイスキューブ', shortName: '氷' },
     ko: { name: '투명 얼음', shortName: '얼음' },
     en: { name: 'Ice Cube', shortName: 'Ice' },
   },
@@ -647,7 +651,7 @@ const ACCESSORY_CATALOG: Record<
     'zh-TW': { name: '可愛鈕扣', shortName: '鈕扣' },
     ja: { name: 'ミニボタン', shortName: 'ボタン' },
     ko: { name: '미니 단추', shortName: '단추' },
-    en: { name: 'Cute Button', shortName: 'Button' },
+    en: { name: 'Mini Button', shortName: 'Button' },
   },
   sticker_sparkle: {
     'zh-TW': { name: '星芒貼紙', shortName: '星芒' },
@@ -665,11 +669,11 @@ const ACCESSORY_CATALOG: Record<
     'zh-TW': { name: '應援短字標', shortName: '短字標' },
     ja: { name: '推し文字タグ', shortName: '文字タグ' },
     ko: { name: '레터링 태그', shortName: '태그' },
-    en: { name: 'Lettering Tag', shortName: 'Tag' },
+    en: { name: 'Word Tag', shortName: 'Tag' },
   },
   sticker_doodle_heart: {
     'zh-TW': { name: '塗鴉愛心', shortName: '塗鴉心' },
-    ja: { name: '手描きハート', shortName: '落書心' },
+    ja: { name: '手描きハート', shortName: '手描き♡' },
     ko: { name: '낙서 하트', shortName: '낙서하트' },
     en: { name: 'Doodle Heart', shortName: 'Doodle' },
   },
@@ -704,6 +708,10 @@ const ACCESSORY_CATALOG: Record<
     en: { name: 'Custom Charm', shortName: 'Custom' },
   },
 };
+
+export const LOCALIZED_ACCESSORY_IDS = Object.keys(
+  ACCESSORY_CATALOG
+) as AccessoryTypeId[];
 
 export function getLocalizedAccessory(
   typeId: AccessoryTypeId,
@@ -749,41 +757,41 @@ export function getLocalizedBorderSegmentLabel(
   const map: Record<string, LocalizedRecord<string>> = {
     ribbon_lace_skirt: {
       'zh-TW': '底層大蕾絲裙邊',
-      ja: '下層ワイドレースフリル',
-      ko: '하단 와이드 레이스 프릴',
-      en: 'Outer Wide Lace Skirt',
+      ja: '土台ワイドレース',
+      ko: '바깥 와이드 레이스 프릴',
+      en: 'Outer Lace Ruffle',
     },
     ribbon_outer: isDual
       ? {
           'zh-TW': '外層緞帶裙邊',
           ja: '外側フリルリボン',
-          ko: '바깥층 리본 프릴',
-          en: 'Outer Ribbon Frill',
+          ko: '바깥층 프릴 리본',
+          en: 'Outer Pleated Ribbon',
         }
       : {
           'zh-TW': '外側粗緞帶裙邊',
           ja: '幅広フリルリボン',
-          ko: '와이드 리본 프릴',
-          en: 'Wide Ribbon Frill',
+          ko: '와이드 프릴 리본',
+          en: 'Wide Pleated Ribbon',
         },
     ribbon_mid: {
       'zh-TW': '內層緞帶裙邊',
       ja: '内側重ねフリルリボン',
       ko: '안쪽 레이어드 리본',
-      en: 'Inner Layered Ribbon',
+      en: 'Inner Pleated Ribbon',
     },
     ribbon_inner: isInnerLace
       ? {
           'zh-TW': '內側細蕾絲滾邊',
           ja: '内枠細レース',
           ko: '안쪽 얇은 레이스',
-          en: 'Inner Slim Lace Trim',
+          en: 'Inner Narrow Lace Trim',
         }
       : {
           'zh-TW': '內側細緞帶滾邊',
           ja: '内枠細サテンリボン',
           ko: '안쪽 얇은 리본 마감',
-          en: 'Inner Slim Satin Trim',
+          en: 'Inner Narrow Satin Trim',
         },
     cream_odd: {
       'zh-TW': '荷葉擠花 A 區',
@@ -799,9 +807,9 @@ export function getLocalizedBorderSegmentLabel(
     },
     rhinestone_base: {
       'zh-TW': '細鑽金屬底框',
-      ja: '細ラインストーン枠',
+      ja: 'ラインストーン枠',
       ko: '슬림 큐빅 프레임',
-      en: 'Rhinestone Metal Frame',
+      en: 'Rhinestone Chain Frame',
     },
     rhinestone_gems: {
       'zh-TW': '閃耀爪鑽亮片',
@@ -829,18 +837,18 @@ const PALETTE_STYLE_CATALOG: Record<
     },
     ja: {
       name: '王道アイドル風',
-      shortName: '王道ステージ',
-      tagline: '華やかメンカラ × 暖白/ネイビー × シャンパンゴールド',
+      shortName: '王道',
+      tagline: '華やかメンカラ × アイボリー/ネイビー × シャンパンゴールド',
     },
     ko: {
       name: '정석 아이돌 무대',
-      shortName: '왕도 무대',
-      tagline: '선명한 최애색 × 크림화이트/네이비 × 샴페인 골드',
+      shortName: '정석 무대',
+      tagline: '선명한 최애색 × 크림 화이트/네이비 × 샴페인 골드',
     },
     en: {
-      name: 'Idol Stage Classic',
+      name: 'Idol Classic',
       shortName: 'Idol Stage',
-      tagline: 'Vivid bias hue × warm white/navy balance × champagne gold',
+      tagline: 'Vivid signature hue × warm white or navy × champagne gold',
     },
   },
   morandi_soft: {
@@ -852,16 +860,16 @@ const PALETTE_STYLE_CATALOG: Record<
     ja: {
       name: 'くすみパステル風',
       shortName: 'くすみ系',
-      tagline: '優しいくすみ推し色 × クリーム白 × 濃色同系リボン',
+      tagline: '優しいくすみ推し色 × クリーム白 × 深み同系色リボン',
     },
     ko: {
-      name: '모란디 파스텔',
-      shortName: '모란디',
+      name: '소프트 뮤트 파스텔',
+      shortName: '뮤트 톤',
       tagline: '차분한 뮤트 톤 × 크림 아이보리 × 딥 톤온톤 포인트',
     },
     en: {
-      name: 'Soft Morandi Pastel',
-      shortName: 'Morandi',
+      name: 'Soft Dusty Pastel',
+      shortName: 'Dusty',
       tagline: 'Muted pastel hue × creamy ivory × deeper tonal ribbon',
     },
   },
@@ -873,18 +881,18 @@ const PALETTE_STYLE_CATALOG: Record<
     },
     ja: {
       name: 'ゴシック・地雷系',
-      shortName: '暗黒・地雷',
+      shortName: '地雷・ゴス',
       tagline: '漆黒ベース × 高コントラスト推し色 × 白レース／シルバー',
     },
     ko: {
-      name: '다크 고딕 아카데미',
+      name: '다크 고딕 아카데미아',
       shortName: '다크 고딕',
       tagline: '차콜 블랙 베이스 × 선명한 대비색 × 화이트 레이스/실버',
     },
     en: {
-      name: 'Dark Academia Gothic',
+      name: 'Dark Gothic',
       shortName: 'Dark Gothic',
-      tagline: 'Charcoal velvet base × bold bias contrast × white lace / silver',
+      tagline: 'Charcoal black base × bold contrast accent × white lace & silver',
     },
   },
   y2k_sweet_cool: {
@@ -896,17 +904,17 @@ const PALETTE_STYLE_CATALOG: Record<
     ja: {
       name: '甘辛Y2Kポップ',
       shortName: '甘辛 Y2K',
-      tagline: '鮮やか主色 × 反対色アクセント × メタリック銀・黒',
+      tagline: '鮮やか推し色 × 反対色アクセント × メタリック銀・黒',
     },
     ko: {
-      name: '키치 Y2K 보색',
+      name: '키치 Y2K 팝',
       shortName: '키치 Y2K',
-      tagline: '비비드 메인색 × 분할 보색 포인트 × 메탈 실버/블랙',
+      tagline: '비비드 메인색 × 강렬한 보색 포인트 × 메탈 실버/블랙',
     },
     en: {
-      name: 'Sweet-Cool Y2K',
+      name: 'Y2K Cyber Pop',
       shortName: 'Y2K Pop',
-      tagline: 'High-energy hue × split-complementary pop × liquid silver/black',
+      tagline: 'High-energy hue × bold contrast pop × liquid silver & black',
     },
   },
   macaron_duo: {
@@ -916,19 +924,19 @@ const PALETTE_STYLE_CATALOG: Record<
       tagline: '夢幻糖果主色 × 鄰近柔和跳色雙搭 × 糖霜珍珠點綴',
     },
     ja: {
-      name: 'マカロン2色ゆめかわ',
+      name: 'ゆめかわマカロン',
       shortName: 'マカロン',
-      tagline: 'ゆめかわ主色 × 隣り合うパステル2色 × パール白',
+      tagline: 'ゆめかわ推し色 × 隣り合うパステル2色 × パール白',
     },
     ko: {
       name: '마카롱 투톤 캔디',
       shortName: '마카롱',
-      tagline: '달콤 파스텔 메인 × 유사 파스텔 투톤 × 슈가 화이트',
+      tagline: '달콤 파스텔 메인 × 부드러운 파스텔 투톤 × 슈가 화이트',
     },
     en: {
       name: 'Macaron Pastel Duo',
       shortName: 'Macaron',
-      tagline: 'Dreamy candy hue × analogous pastel pair × frosting pearl',
+      tagline: 'Dreamy candy hue × matching pastel pair × pearl white',
     },
   },
 };
@@ -954,13 +962,13 @@ const CURATED_MOOD_CATALOG: Record<CuratedPaletteMood, LocalizedRecord<string>> 
     'zh-TW': '清爽氣泡',
     ja: '爽やかソーダ',
     ko: '청량 소다',
-    en: 'Fresh Soda',
+    en: 'Fresh & Fizzy',
   },
   dreamy: {
     'zh-TW': '夢幻星空',
     ja: 'ゆめかわ星空',
     ko: '몽환 별빛',
-    en: 'Dreamy Starry',
+    en: 'Starry Dream',
   },
   cool: {
     'zh-TW': '酷帥暗黑',
@@ -987,31 +995,31 @@ export function getLocalizedCuratedMood(
 // 10. 31 個 CIEDE2000 手作材料基準色名
 // ============================================================================
 const MATERIAL_ANCHOR_NAMES: Record<string, LocalizedRecord<string>> = {
-  'red-idol': { 'zh-TW': '應援正紅', ja: 'トゥルーレッド', ko: '트루 레드', en: 'Idol Red' },
-  'red-wine': { 'zh-TW': '酒紅絲絨', ja: 'ワインレッド', ko: '와인 벨벳', en: 'Wine Velvet' },
+  'red-idol': { 'zh-TW': '應援正紅', ja: 'トゥルーレッド', ko: '트루 레드', en: 'True Red' },
+  'red-wine': { 'zh-TW': '酒紅絲絨', ja: 'ワインレッド', ko: '와인 벨벳', en: 'Wine Red' },
   'red-rose': { 'zh-TW': '乾燥玫瑰紅', ja: 'くすみローズ', ko: '말린 장미', en: 'Dusty Rose' },
   'pink-sakura': { 'zh-TW': '櫻花粉', ja: '桜ピンク', ko: '벚꽃 핑크', en: 'Sakura Pink' },
   'pink-mist': { 'zh-TW': '霧面粉煙', ja: 'ミルキーピンク', ko: '미스트 핑크', en: 'Misty Pink' },
   'pink-magenta': { 'zh-TW': '甜心桃紅', ja: 'ベリーピンク', ko: '핫 마젠타', en: 'Berry Magenta' },
   'pink-dusty': { 'zh-TW': '莫蘭迪灰粉', ja: 'ダスティピンク', ko: '더스티 핑크', en: 'Dusty Mauve' },
   'coral-peach': { 'zh-TW': '蜜桃珊瑚粉', ja: 'ピーチコーラル', ko: '피치 코랄', en: 'Peach Coral' },
-  'orange-apricot': { 'zh-TW': '杏桃奶橘', ja: 'アプリコット', ko: '살구 크림', en: 'Cream Apricot' },
+  'orange-apricot': { 'zh-TW': '杏桃奶橘', ja: 'アプリコット', ko: '살구 크림', en: 'Apricot Cream' },
   'orange-vivid': { 'zh-TW': '活力橘', ja: 'ビタミンオレンジ', ko: '비비드 오렌지', en: 'Vivid Orange' },
   'yellow-butter': { 'zh-TW': '奶油鵝黃', ja: 'クリームイエロー', ko: '버터 옐로우', en: 'Butter Yellow' },
   'gold-champagne': { 'zh-TW': '香檳金', ja: 'シャンパンゴールド', ko: '샴페인 골드', en: 'Champagne Gold' },
-  'yellow-sun': { 'zh-TW': '應援亮黃', ja: 'サンイエロー', ko: '선샤인 옐로우', en: 'Sun Yellow' },
-  'green-mint': { 'zh-TW': '薄荷蘇打綠', ja: 'ミントグリーン', ko: '민트 소다', en: 'Mint Soda' },
+  'yellow-sun': { 'zh-TW': '應援亮黃', ja: 'サンイエロー', ko: '선샤인 옐로우', en: 'Sunny Yellow' },
+  'green-mint': { 'zh-TW': '薄荷蘇打綠', ja: 'ミントグリーン', ko: '민트 소다', en: 'Mint Green' },
   'green-sage': { 'zh-TW': '莫蘭迪鼠尾草綠', ja: 'セージグリーン', ko: '세이지 그린', en: 'Sage Green' },
   'green-emerald': { 'zh-TW': '翡翠森林綠', ja: 'エメラルド', ko: '에메랄드 그린', en: 'Emerald Green' },
   'blue-baby': { 'zh-TW': '寶寶天藍', ja: 'ベビーブルー', ko: '베이비 블루', en: 'Baby Blue' },
-  'blue-haze': { 'zh-TW': '霧霾灰藍', ja: 'くすみブルー', ko: '헤이즈 블루', en: 'Haze Blue' },
+  'blue-haze': { 'zh-TW': '霧霾灰藍', ja: 'くすみブルー', ko: '헤이즈 블루', en: 'Dusty Blue' },
   'blue-idol': { 'zh-TW': '晴空應援藍', ja: 'スカイブルー', ko: '스카이 블루', en: 'Sky Blue' },
   'navy-royal': { 'zh-TW': '寶石皇室藍', ja: 'ロイヤルブルー', ko: '로열 블루', en: 'Royal Blue' },
   'navy-deep': { 'zh-TW': '深海軍藍', ja: 'ディープネイビー', ko: '딥 네이비', en: 'Deep Navy' },
   'purple-lavender': { 'zh-TW': '薰衣草粉紫', ja: 'ラベンダー', ko: '라벤더', en: 'Lavender' },
-  'purple-taro': { 'zh-TW': '霧面芋泥紫', ja: 'くすみパープル', ko: '타로 밀크', en: 'Dusty Taro' },
-  'purple-stage': { 'zh-TW': '星夜亮紫', ja: 'スターパープル', ko: '스타 퍼플', en: 'Star Purple' },
-  'brown-oat': { 'zh-TW': '燕麥奶茶', ja: 'ミルクティー', ko: '오트 밀크티', en: 'Oat Milk Tea' },
+  'purple-taro': { 'zh-TW': '霧面芋泥紫', ja: 'くすみパープル', ko: '타로 밀크', en: 'Dusty Lilac' },
+  'purple-stage': { 'zh-TW': '星夜亮紫', ja: 'スターパープル', ko: '스타 퍼플', en: 'Vivid Purple' },
+  'brown-oat': { 'zh-TW': '燕麥奶茶', ja: 'ミルクティー', ko: '오트 밀크티', en: 'Oat Beige' },
   'brown-cocoa': { 'zh-TW': '深可可摩卡', ja: 'モカブラウン', ko: '다크 모카', en: 'Dark Cocoa' },
   'white-pure': { 'zh-TW': '純白蕾絲', ja: 'ピュアホワイト', ko: '퓨어 화이트', en: 'Pure White' },
   'white-cream': { 'zh-TW': '奶油米白', ja: 'アイボリー', ko: '크림 아이보리', en: 'Cream Ivory' },
@@ -1046,8 +1054,8 @@ const COMMON_SWATCH_CATALOG: Record<string, LocalizedRecord<LocalizedLabelPair>>
   },
   '#E0A29A': {
     'zh-TW': { name: '玫瑰金', shortName: '玫金' },
-    ja: { name: 'ローズゴールド', shortName: 'ピンク金' },
-    ko: { name: '로즈골드', shortName: '로즈골드' },
+    ja: { name: 'ローズゴールド', shortName: 'ローズ' },
+    ko: { name: '로즈골드', shortName: '로즈' },
     en: { name: 'Rose Gold', shortName: 'Rose' },
   },
   '#1F1D24': {
@@ -1059,8 +1067,8 @@ const COMMON_SWATCH_CATALOG: Record<string, LocalizedRecord<LocalizedLabelPair>>
   '#FFFFFF': {
     'zh-TW': { name: '純白（漫畫原色）', shortName: '白' },
     ja: { name: '純白（線画色）', shortName: '白' },
-    ko: { name: '화이트(선화)', shortName: '화이트' },
-    en: { name: 'White (Line Art)', shortName: 'White' },
+    ko: { name: '화이트 (기본)', shortName: '화이트' },
+    en: { name: 'White (Default)', shortName: 'White' },
   },
   '#FAF1E4': {
     'zh-TW': { name: '蕾絲色（奶油米白）', shortName: '蕾絲白' },

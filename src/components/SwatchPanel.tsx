@@ -1329,13 +1329,15 @@ export function SwatchPanel({
           <button
             type="button"
             onClick={() => onTabChange('part_color')}
-            className="flex w-full cursor-pointer items-center justify-between rounded-xl border border-dashed border-zinc-200 bg-zinc-50/50 px-3 py-2 text-[11px] font-medium text-zinc-600 transition hover:border-rose-300 hover:bg-rose-50/40 hover:text-rose-700"
+            className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border border-dashed border-zinc-200 bg-zinc-50/50 px-3 py-2 text-left text-[11px] font-medium text-zinc-600 transition hover:border-rose-300 hover:bg-rose-50/40 hover:text-rose-700"
           >
-            <span className="inline-flex items-center gap-1.5">
-              <Paintbrush className="h-3.5 w-3.5 text-rose-500" />
-              {pm.goPartColorPrompt}
+            <span className="inline-flex items-center gap-1.5 leading-snug">
+              <Paintbrush className="h-3.5 w-3.5 shrink-0 text-rose-500" />
+              <span>{pm.goPartColorPrompt}</span>
             </span>
-            <span className="font-bold text-rose-600">{pm.goPartColorCta}</span>
+            <span className="shrink-0 whitespace-nowrap font-bold text-rose-600">
+              {pm.goPartColorCta}
+            </span>
           </button>
         </div>
       ) : mobileCompact ? (

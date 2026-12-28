@@ -2,7 +2,7 @@
 
 > **建立日期：** 2026-12-22  
 > **專案目錄：** `e:\CraftStudio`  
-> **狀態：** Milestone 8.7（絲帶三層組合邊框＋6 花色）、Playwright 自動化 E2E CI 與手機／窄版緊湊互動優化已完成，下一步為 Milestone 9（多語言支援）或實機最後一哩路驗證
+> **狀態：** Milestone 9（繁中／日／韓／英多語言支援＋在地化採購單位＋三語獨立母語盲審全量優化與 8 張視覺截圖複驗）已完成，下一步為 Milestone 10（獨立網域上線＋Google AdSense）或 Milestone 11（台灣蝦皮分潤起跑）
 
 ---
 
@@ -333,20 +333,25 @@ export type SocialPlatform = 'x' | 'threads' | 'instagram' | 'line';
 - [x] 導入純前端靜態友善的多語系架構（`src/i18n/` 嚴格型別字典＋`I18nProvider`＋頂欄精簡 `<LanguageSwitcher />`），支援 **繁體中文（`zh-TW`）、日本語（`ja`）、한국어（`ko`）、English（`en`）**，採單一靜態入口＋`?lang=ja|ko|en|zh-TW` 推廣直連＋`localStorage` 持久化＋瀏覽器語系自動偵測（非 CJK 瀏覽器預設進入 English）
 - [x] 完整 4 語在地化涵蓋全站 UI、3 套風格、6 款緞帶花色、3 款內建透明片、全部 53 款配件與 7 大分類（含雙色部位名稱）、31 組 CIEDE2000 材料色名、5 套 OKLCH 風格與 **120 組靈感配色庫**、1080×1350 PNG 施工圖與 A4 1:1 描圖底紙 Canvas 字型與排版、各語系原創「動手做做法與推薦材料」標語，以及社群分享在地化短文／hashtag（`#推活`／`#硬質ケースデコ`／`#탑꾸`／`#toploaderdeco`）與 `&lang=` 配方分享連結；**台灣限定 7-11 ibon 按鈕僅於繁中顯示**，海外語系顯示在地化 A4 100% 實際大小列印教學
 - [x] 補齊 `src/i18n/i18n.test.ts`（120 組靈感庫與 53 配件 100% 覆蓋率驗證）與 `e2e/i18n.spec.ts`（桌機 Chromium ＋ iPhone 13 Mobile WebKit 跨語系零溢位、切換持久化、ibon 區域顯示與瀏覽器自動偵測 E2E）
+- [x] **後續校對與在地化細修（已完成程式與工具面；異模型／母語回饋可隨時迭代）：**
+  * **緞帶／蕾絲採購單位四語在地化：** 依 B8 外框實際周長（約 `35.4cm`）與手折盒褶收縮倍率（約 `2.5×` → 手折需 `90～100cm`、現成打褶約 `55～65cm`、內框細滾邊約 `40～45cm`），於 `src/i18n/messages/*.ts` 改採「實際公分＋當地常見採購單位」雙標——繁中（台灣）：**碼**（1 碼＝36 吋 ≈ 91.4cm）、日文：**10cm / 1m**、韓文：**1마（碼）/ 1m**、英文：**yard (`yd`) / cm**
+  * **三語文案品質防呆與視覺快檢工具：** (1) 於 `src/i18n/i18n.test.ts` 補齊全量字典／目錄／120 組靈感庫之「語系洩漏＋`{placeholder}` 一致性」自動單元測試（含防堵簡／繁中文詞彙滲入日文與日文全形 `・` 滲入韓文材料清單）；(2) 建立 `npm run i18n:review`（`scripts/export-i18n-review.mjs`）自動產出 `docs/I18N_REVIEW_TABLE.md` 四語對照審校表＋推活圈詞彙表＋異模型盲審 Prompt；(3) 建立 `npm run i18n:screenshots`（`scripts/capture-i18n-screenshots.mjs`）自動產出 4 語 × 桌機 1280px／手機 390px 共 8 張視覺快檢圖；(4) 完成日／韓／英三語獨立盲審（P0＋P1 全量套用：修正韓文材料清單日文 `・` 拼接 bug、消除日文翻譯腔與殘留中文詞 `香檳金` 等、去除 HARIBO／Blackpink／Barbie 等品牌商標、改用圈內道地用語 `フリルリボン風`／`保存・共有`／`바깥 와이드 레이스`／`Ruffle Ribbon Deco`／`Decoden Cream`／`Clear Overlay`／`Placement Guide`／`#polco`，並同步修正桌機與 390px 手機折行截斷）
 
-### Milestone 10：Google 廣告版位（AdSense）
+### Milestone 10：獨立網域上線 ＋ Google 廣告版位（AdSense）
+- [ ] **獨立頂層網域（Custom Domain）與託管升級：** 挑選並購買跨四語通用、不綁死 B8 尺寸（保留 M13 擴充彈性）之短網域（如 Cloudflare Registrar / Porkbun `.com`），取代 `librechat.github.io/craft-studio/` 以提升社群推廣信任度並符合 Google AdSense 審核資格（AdSense 幾乎不核准 `*.github.io` 子網域）；同步評估將靜態部署由 GitHub Pages 轉移至 **Cloudflare Pages**（零主機費、根網域免子路徑、全球 CDN，並原生支援後續 `/go/*` 分潤轉址與動態 OG Functions）
 - [ ] 規劃不干擾畫布操作與手機體驗的 Google AdSense 廣告版位配置（桌機／手機響應式安全區域）
 - [ ] 補上隱私權政策／Cookie 聲明與靜態站點廣告腳本載入設定
 
 ### Milestone 11：台灣蝦皮分潤與「動手做指南＆推薦材料道具」（台灣平台擴散起跑點）
-- [ ] **Checkpoint 1（「照草稿動手做」體驗包裝＋精準材料與道具清單）：**
+- [ ] **Checkpoint 1（「照草稿動手做」體驗包裝＋精準材料與道具清單＋免費教學導流）：**
   * 將採購分潤區塊包裝為親和實用的「**看做法與推薦材料／道具來動手做吧！**」（繁中原創文案），串聯 M5「1:1 描圖底紙」提供 3～4 步依目前設計動態生成之精簡組裝步驟
-  * 建立抗死鏈分潤賣場設定檔（`src/data/affiliateShops.json`，預留多國區域結構，可搭配 `/go/*` 自訂轉址），清單區分為「**這張草稿的精準材料**（動態依三層邊框、花色與畫板配件推算）」與「**新手必備手作道具**（B7000 膠水／熱熔膠槍、彎頭鑷子、透明雙面膠、手作剪刀／新手工具組）」，按鈕導向對應台灣蝦皮分潤網址（含 `target="_blank" rel="sponsored noopener noreferrer"` 與埋點）
+  * **免費教學影片抗死鏈導流（暫不強推未驗證縫製紙型）：** 在實際親手實作驗證縫製紙型之前，先沿用 M5「1:1 描圖定位底紙」，並依使用者目前選的卡套結構動態提供對應語系之免費 YouTube 教學搜尋捷徑（如繁中「B8 緞帶 硬卡套 教學 折褶」、日文「硬質ケースデコ リボン フリル 作り方」等；日後可補精選公開影片，或待實作驗證後於中長期評估專屬可列印打褶紙型）
+  * 建立抗死鏈分潤賣場設定檔（`src/data/affiliateShops.json`，預留多國區域結構，可搭配 `/go/*` 自訂轉址），清單區分為「**這張草稿的精準材料**（動態依三層邊框、花色與畫板配件推算，含在地採購單位換算）」與「**新手必備手作道具**（B7000 膠水／熱熔膠槍、彎頭鑷子、透明雙面膠、手作剪刀／新手工具組）」，按鈕導向對應台灣蝦皮分潤網址（含 `target="_blank" rel="sponsored noopener noreferrer"` 與埋點）
 - [ ] **Checkpoint 2：** 更新 M4 社群分享功能，讓自動帶入的分享內文同步包含對應採購／工具網址
 - [ ] 補齊數據埋點（`upload_image`、`select_style`、`export_png`、`click_affiliate_link`）與靜態部署驗證，正式啟動台灣社群平台擴散
 
 ### Milestone 12：國外分潤網店串接
-- [ ] 依 M9 多語系延用「動手做做法＋精準材料與推薦道具」架構，對應各國常用手作材料網店聯盟分潤（日語：Amazon JP / 樂天、韓語：Coupang Partners 等、英語：Amazon Associates）
+- [ ] 依 M9 多語系延用「動手做做法（含該語系免費教學影片搜尋捷徑）＋精準材料（含在地購買單位）與推薦道具」架構，對應各國常用手作材料網店聯盟分潤（日語：Amazon JP / 樂天、韓語：Coupang Partners 等、英語：Amazon Associates）
 - [ ] 驗證各語系採購按鈕、分享內文採購網址與分潤揭露聲明
 
 ### Milestone 13（長期目標）：多尺寸與多品項推活版型擴充
@@ -390,3 +395,6 @@ export type SocialPlatform = 'x' | 'threads' | 'instagram' | 'line';
 * **2026-12-27：** 建立完整端對端測試計畫 `docs/E2E_TEST_PLAN.md`、導入 **Playwright 自動化 E2E（6 支測試腳本涵蓋桌機 Chromium ＋ iPhone 13 Mobile WebKit，共 7 組案例）** 與 GitHub Actions CI（`.github/workflows/e2e.yml`）；並依實測回饋完成細節打磨：(1) 無內圈滾邊時中層緞帶內緣改呈現立體波浪褶裙收口；(2) 移除邊框頁重複之「底層邊框分區」清單；(3) 實作手機／窄版緊湊方案 A＋B（橫向分類膠囊＋共用跨裝置 `HorizontalScrollStrip` 支援滑鼠滾輪／拖曳／左右箭頭、5 欄配件格、單件換色「應援配方｜小卡主色」雙區色點與 50/50 自訂色＋最近自訂色列、整卡配方雙子分頁、三段式 0%/35%/62% 抽屜高度與選完自動回彈）。
 * **2026-12-28：** 提前完成 M13 底層架構解耦——**抽離通用載體幾何登錄檔 `CarrierGeometry`**（`src/lib/carrierGeometry.ts`＋`carrierGeometry.test.ts`），於 `CardDesignState` 預留 `carrierId?: CarrierId`（預設 `b8_toploader` 向下相容），並將 `borderRenderers`、`svgRenderer`、`colorExtractor`、`exportCard`、`stencilExport`（含 A4 左右並排／寬版單張自動排版）、`materialResolver`、`B8Stage`、`StencilExportModal` 與 `StudioWorkspace` 全部改為動態讀取 `CarrierGeometry`，方便日後無痛擴充明信片套／證件套／應援扇／徽章托。
 * **2026-12-28：** 完成 **Milestone 9（多語言支援：`zh-TW` / `ja` / `ko` / `en`）**：建立靜態輸出友善之 `src/i18n/` 模組（含 4 語 UI 字典、全量 53 配件／7 分類／3 風格／6 緞帶花色／3 內建透明片／31 材料色錨點／6 常用色與 **120 組靈感配色庫** 完整在地化、各語系 Canvas 字型堆疊與原創 DIY 推廣標語），頂欄加入精簡 `<LanguageSwitcher />`（支援 `?lang=` 推廣直連、`localStorage` 記憶與非 CJK 瀏覽器自動英文偵測），同步支援 1080×1350 PNG 施工圖、A4 1:1 描圖底紙（台灣限定 7-11 ibon 僅於繁中顯示）與 4 語社群分享 hashtag／`&lang=` 配方網址；全站通過 **15 支 Vitest（78 項）＋ TypeScript 零錯誤 ＋ Next.js 靜態建置 ＋ 13 項 Playwright E2E（桌機 Chromium ＋ 手機 WebKit）**。
+* **2026-12-28：** 依競品調研（`akariamami.booth.pm` 等）與上線前評估補充路線圖待辦：(1) 於 **M9 後續細修**加入「緞帶／蕾絲四語採購單位雙標（台灣碼 / 日本 10cm・1m / 韓國 1마・1m / 歐美 yd・cm）」與「三語自動化洩漏檢查＋4 語對照審校表＋截圖快檢」；(2) 於 **M10** 併入「獨立頂層網域（Custom Domain）與 Cloudflare Pages 託管評估（滿足 AdSense 審核與根網域推廣需求）」；(3) 於 **M11 / M12** 納入「暫不繪製未驗證縫製紙型，改沿用 M5 1:1 底紙並動態導引免費 YouTube 教學搜尋捷徑」。
+* **2026-12-28：** 完成 **Milestone 9 後續細修**：(1) 更新四語緞帶／蕾絲與細鑽邊框之在地化採購單位雙標（台灣碼 / 日本 1m・50cm / 韓國 1마・1m / 歐美 yd・cm）；(2) 擴充 `src/i18n/i18n.test.ts` 驗證全站 UI＋54 配件＋31 色名＋120 靈感庫零語系洩漏且 `{placeholder}` 100% 一致（80/80 通過）；(3) 新增 `npm run i18n:review` 產出 `docs/I18N_REVIEW_TABLE.md`（附推活圈詞彙表與異模型盲審 Prompt）；(4) 新增 `npm run i18n:screenshots` 實拍 8 張四語截圖，實測並修復手機 390px 日／韓／英頂欄標題截斷與桌機日／韓／英數處短標折行省略號（13/13 Playwright E2E 全過）。
+* **2026-12-28：** 完成 **日／韓／英三語獨立母語盲審並全量套用 P0＋P1 升級與複驗**：修正 `src/lib/materialResolver.ts` 韓文花色拼接殘留日文全形 `・` 之程式 bug；全面升級 `src/i18n/messages/{ja,ko,en}.ts`、`catalog.ts` 與 `curatedNames.ts`（120 組色票全掃：清零日文殘留中文詞 `香檳金`／`内蔵`／`試着`／`自由色`／`閃膜`／`落書心` 等、去除 HARIBO／Blackpink／Barbie 等商標、統一韓文 `~어요` 語氣與圈內搭詞、將英文術語升級為歐美 K-pop 手作圈常用之 `Ruffle Ribbon Deco`／`Decoden Cream`／`Clear Overlay`／`Design Card`／`Placement Guide`／`#polco` 與修正 `nonShareableWarning` 單複數文法）；擴充 `src/i18n/i18n.test.ts` 封鎖新規詞彙，並補強 `OverlayPanel`／`SwatchPanel`／`LayerInspector` `shrink-0 whitespace-nowrap` 排版防折行；重跑審校表、Vitest（15 檔／80 項）、TypeScript、Next.js 靜態建置、8 張四語截圖視覺複驗與 13 項 Playwright E2E 全數通過。

@@ -306,10 +306,10 @@ export function LayerInspector({
           {templateId === 'ribbon_ita' && onUpdateRibbonBorderConfig && (
             <div className="flex flex-col gap-1.5 rounded-xl border border-[#f2e4e0] bg-[#fffaf8] p-2.5">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-bold text-zinc-800">
+                <span className="shrink-0 whitespace-nowrap text-[11px] font-bold text-zinc-800">
                   {ins.ribbonStructureTitle}
                 </span>
-                <span className="text-[10px] text-zinc-400">
+                <span className="text-right text-[10px] leading-tight text-zinc-400">
                   {ins.ribbonStructureHint}
                 </span>
               </div>

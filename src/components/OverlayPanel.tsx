@@ -57,12 +57,14 @@ export function OverlayPanel({
           : 'flex flex-col gap-2.5 rounded-2xl border border-[#f0e4e0] bg-white p-4 shadow-2xs'
       }
     >
-      <div className="flex items-center justify-between text-xs">
-        <span className="inline-flex items-center gap-1.5 font-bold text-zinc-900">
-          <Layers className="h-3.5 w-3.5 text-indigo-500" />
+      <div className="flex items-center justify-between gap-2 text-xs">
+        <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap font-bold text-zinc-900">
+          <Layers className="h-3.5 w-3.5 shrink-0 text-indigo-500" />
           {om.sectionTitle}
         </span>
-        <span className="text-[10px] text-zinc-400">{om.privacyHint}</span>
+        <span className="text-right text-[10px] leading-tight text-zinc-400">
+          {om.privacyHint}
+        </span>
       </div>
 
       {/* 3 款免上傳內建透明片快速切換列 */}

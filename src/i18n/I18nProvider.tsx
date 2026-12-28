@@ -138,7 +138,9 @@ export function LanguageSwitcher() {
         <span className="min-[410px]:hidden">
           {locale === 'zh-TW' ? '繁' : locale === 'ja' ? '日' : locale === 'ko' ? '한' : 'EN'}
         </span>
-        <ChevronDown className={`h-3 w-3 transition-transform ${open ? 'rotate-180' : ''}`} />
+        <ChevronDown
+          className={`h-3 w-3 transition-transform max-[409px]:hidden ${open ? 'rotate-180' : ''}`}
+        />
       </button>
 
       {open && (

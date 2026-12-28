@@ -23,7 +23,7 @@ test.describe('Milestone 9 多語言支援（繁中 / 日本語 / 한국어 / En
       {
         lang: 'ja',
         htmlLang: 'ja',
-        exportBtn: '書き出し',
+        exportBtn: '保存・共有',
         stencilMenu: /1:1 実寸台紙/,
         stencilPdfBtn: /印刷用 A4 PDF/,
         closeBtn: '閉じる',
@@ -91,16 +91,16 @@ test.describe('Milestone 9 多語言支援（繁中 / 日本語 / 한국어 / En
     await page.getByRole('button', { name: '切換介面語言' }).click();
     await page.getByRole('menuitemradio', { name: '日本語' }).click();
     await expect(page.locator('html')).toHaveAttribute('lang', 'ja');
-    await expect(page.getByRole('button', { name: '書き出し' })).toBeVisible();
+    await expect(page.getByRole('button', { name: '保存・共有' })).toBeVisible();
 
     // 重新整理後應從 localStorage 記住日本語
     await page.reload();
     await waitForAnyStudioReady(page);
     await expect(page.locator('html')).toHaveAttribute('lang', 'ja');
-    await expect(page.getByRole('button', { name: '書き出し' })).toBeVisible();
+    await expect(page.getByRole('button', { name: '保存・共有' })).toBeVisible();
 
     // 開啟分享彈窗，確認日文 hashtag（#硬質ケースデコ）與配方連結含 &lang=ja
-    await page.getByRole('button', { name: '書き出し' }).click();
+    await page.getByRole('button', { name: '保存・共有' }).click();
     await page.getByRole('menuitem', { name: /SNSでシェア/ }).click();
     const shareDialog = page.getByRole('dialog');
     await expect(shareDialog).toBeVisible();
