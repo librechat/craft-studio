@@ -87,9 +87,12 @@ import {
 } from '@/lib/localMediaCache';
 import {
   buildQuickStripColors,
-  pushRecentPaintedColor,
+  createPaintedColorHistoryFromList,
+  EMPTY_PAINTED_COLOR_HISTORY,
+  recordPaintedColor,
   resolveAutoSelectedBorderSegment,
   resolveSmartAccessoryColors,
+  type PaintedColorHistory,
 } from '@/lib/quickSwatches';
 import {
   buildRecipeShareUrl,
@@ -229,7 +232,8 @@ export function StudioWorkspace({
 
   const [swatches, setSwatches] = useState<ExtractedSwatch[]>([]);
   const [recentCustomColors, setRecentCustomColors] = useState<string[]>([]);
-  const [recentPaintedColors, setRecentPaintedColors] = useState<string[]>([]);
+  const [paintedColorHistory, setPaintedColorHistory] =
+    useState<PaintedColorHistory>(EMPTY_PAINTED_COLOR_HISTORY);
 
   // 右側面板分頁（全域整卡配方 vs. 單件換色）與手機／窄版 4 格三段高度抽屜狀態（收合 0% / 標準 35% / 加高 62%）
   const [colorPanelTab, setColorPanelTab] =
@@ -500,7 +504,9 @@ export function StudioWorkspace({
         });
         if (restored.recentCustomColors.length > 0) {
           setRecentCustomColors(restored.recentCustomColors);
-          setRecentPaintedColors(restored.recentCustomColors);
+          setPaintedColorHistory(
+            createPaintedColorHistoryFromList(restored.recentCustomColors)
+          );
         }
         setRecipeBanner({
           kind: 'autosaved',
@@ -528,7 +534,9 @@ export function StudioWorkspace({
         });
         if (saved.recentCustomColors && saved.recentCustomColors.length > 0) {
           setRecentCustomColors(saved.recentCustomColors);
-          setRecentPaintedColors(saved.recentCustomColors);
+          setPaintedColorHistory(
+            createPaintedColorHistoryFromList(saved.recentCustomColors)
+          );
         }
         setRecipeBanner({
           kind: 'autosaved',
@@ -871,7 +879,7 @@ export function StudioWorkspace({
     if (!pending) return;
     pendingAppliedCustomHexRef.current = null;
     setRecentCustomColors((prev) => pushRecentCustomColor(prev, pending, 5));
-    setRecentPaintedColors((prev) => pushRecentPaintedColor(prev, pending));
+    setPaintedColorHistory((prev) => recordPaintedColor(prev, pending));
   };
 
   const applyColorToSelectedTarget = (
@@ -1144,10 +1152,14 @@ export function StudioWorkspace({
       setSelectedColorChannel('primary');
     }
     setSelectedTarget(target);
-    // 桌機右側自動切到「單件換色」；手機端不再強跳調色盤分頁，改以情境快選色條支援不切頁換色
+    // 桌機右側自動切到「單件換色」；手機端點擊畫布「邊框」保留跳轉調色盤（方便換色與選緞帶花色），
+    // 點擊畫布「配件」則停留在目前分頁，改以情境快選色條免切頁換色
     if (target || (customOverlay && innerControlMode === 'overlay')) {
       setColorPanelTab('part_color');
       if (target && options?.source === 'canvas' && !isMobileToolsCollapsed) {
+        if (target.kind === 'border_segment') {
+          setMobileToolTab('palette');
+        }
         snapMobileDrawerFromTall();
       }
     } else {
@@ -1431,7 +1443,7 @@ export function StudioWorkspace({
     pendingAppliedCustomHexRef.current = null;
     const applied = applyColorToSelectedTarget(hex);
     if (applied) {
-      setRecentPaintedColors((prev) => pushRecentPaintedColor(prev, hex));
+      setPaintedColorHistory((prev) => recordPaintedColor(prev, hex));
     }
     snapMobileDrawerFromTall();
   };
@@ -1448,7 +1460,7 @@ export function StudioWorkspace({
     pendingAppliedCustomHexRef.current = null;
     if (applied) {
       setRecentCustomColors((prev) => pushRecentCustomColor(prev, upper, 5));
-      setRecentPaintedColors((prev) => pushRecentPaintedColor(prev, upper));
+      setPaintedColorHistory((prev) => recordPaintedColor(prev, upper));
     }
   };
 
@@ -1458,7 +1470,7 @@ export function StudioWorkspace({
     const applied = applyColorToSelectedTarget(upper);
     if (applied) {
       setRecentCustomColors((prev) => pushRecentCustomColor(prev, upper, 5));
-      setRecentPaintedColors((prev) => pushRecentPaintedColor(prev, upper));
+      setPaintedColorHistory((prev) => recordPaintedColor(prev, upper));
     }
   };
 
@@ -2143,7 +2155,7 @@ export function StudioWorkspace({
     setInnerControlMode('photo');
     resetWorkspace(createDefaultWorkspaceSnapshot());
     setRecentCustomColors([]);
-    setRecentPaintedColors([]);
+    setPaintedColorHistory(EMPTY_PAINTED_COLOR_HISTORY);
     setSelectedTarget(null);
     setColorPanelTab('global_recipe');
     setExtractNonce((n) => n + 1);
@@ -2182,10 +2194,10 @@ export function StudioWorkspace({
           activePalette.swatches.secondary.hex,
           activePalette.swatches.accent.hex,
         ],
-        recentPaintedColors,
-        3
+        paintedColorHistory,
+        5
       ),
-    [activePalette, recentPaintedColors]
+    [activePalette, paintedColorHistory]
   );
 
   const handleSelectMobileTab = (tab: MobileToolTab) => {
@@ -2671,7 +2683,7 @@ export function StudioWorkspace({
                 : 'h-[35dvh] max-h-[38dvh] min-h-[192px]'
           }`}
         >
-          {/* 情境快選色條：畫布有選取目標且目前不在調色盤分頁時顯示，3 應援配方色 ＋ 最近 3 個非配方色免切頁 1 點換色 */}
+          {/* 情境快選色條：畫布有選取目標且目前不在調色盤分頁時顯示，3 應援配方色 ＋ 預設金／銀／玫金與最近使用色（最多 5 色） */}
           {effectiveTarget &&
             selectedTargetInfo.label &&
             mobileToolTab !== 'palette' && (
@@ -2680,7 +2692,7 @@ export function StudioWorkspace({
                 activeColorHex={selectedTargetInfo.color}
                 dualColor={selectedTargetInfo.dualColor}
                 recipeColors={quickStripColors.recipeColors}
-                recentNonRecipeColors={quickStripColors.recentNonRecipeColors}
+                extraColors={quickStripColors.extraColors}
                 onChangeColorChannel={setSelectedColorChannel}
                 onPaintColor={handlePaintTargetColor}
                 onOpenFullPalette={() => {

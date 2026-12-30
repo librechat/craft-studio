@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import {
   attachErrorCollector,
   clickBowWingOnCanvas,
+  clickCanvasBorderSegment,
   visibleOf,
   waitForStudioReady,
 } from './helpers';
@@ -95,7 +96,7 @@ test.describe('手機／窄版 RWD 一屏雙區工作台（M8.5）', () => {
     await visibleOf(page.getByRole('button', { name: '緞帶花', exact: true })).click();
     await expect(drawer).toHaveAttribute('data-drawer-height', 'standard');
 
-    //    (C) 直接點擊畫板上的配件（蝴蝶結結耳）→ 不再強跳調色盤分頁，改於配件頁上方浮現「情境快選色條」（含雙色切換＋3 配方色＋「更多」按鈕）
+    //    (C) 直接點擊畫板上的「配件（蝴蝶結）」→ 停留在配件頁並浮現情境快選色條（預設含 3 配方色 ＋ 金／銀／玫金金屬色）
     await clickBowWingOnCanvas(page, 'bow-1');
     await expect(accessoriesTab).toHaveAttribute('aria-pressed', 'true');
     await expect(paletteTab).toHaveAttribute('aria-pressed', 'false');
@@ -103,8 +104,8 @@ test.describe('手機／窄版 RWD 一屏雙區工作台（M8.5）', () => {
     const quickBar = page.locator('[data-quick-swatch-bar="true"]');
     await expect(quickBar).toBeVisible();
     await expect(quickBar.locator('[data-quick-group="recipe"] button')).toHaveCount(3);
-    // 尚未用過非配方色前，不顯示最近非配方色區塊
-    await expect(quickBar.locator('[data-quick-group="recent"]')).toHaveCount(0);
+    // 預設應直接顯示金、銀、玫瑰金三款金屬色
+    await expect(quickBar.locator('[data-quick-group="extra"] button')).toHaveCount(3);
 
     // 點擊情境快選色條的「更多」→ 進入「調色盤 → 單件換色（雙區色點＋單排花色）」
     await quickBar.getByRole('button', { name: /前往完整調色盤/ }).click();
@@ -126,13 +127,18 @@ test.describe('手機／窄版 RWD 一屏雙區工作台（M8.5）', () => {
       recentRegion.getByRole('button', { name: '套用最近自訂色 #11AA99' })
     ).toBeVisible();
 
-    // 切回「配件」分頁 → 驗證剛剛用過的非配方色 #11AA99 出現在情境快選色條的「最近使用 3 色」區塊
+    // 切回「配件」分頁 → 驗證 #11AA99 加入快捷色條且原本 3 款金屬色仍完整保留（共 4 顆）
     await accessoriesTab.click();
     await expect(quickBar).toBeVisible();
+    await expect(quickBar.locator('[data-quick-group="extra"] button')).toHaveCount(4);
     await expect(
-      quickBar.locator('[data-quick-group="recent"] button[title*="#11AA99"]')
+      quickBar.locator('[data-quick-group="extra"] button[title*="#11AA99"]')
     ).toBeVisible();
-    await paletteTab.click();
+
+    //    (D) 反過來直接點擊畫板上的「邊框」→ 保留自動跳轉「調色盤 → 單件換色」
+    await clickCanvasBorderSegment(page, 'ribbon_outer');
+    await expect(paletteTab).toHaveAttribute('aria-pressed', 'true');
+    await expect(visibleOf(page.getByRole('button', { name: '學院格', exact: true }))).toBeVisible();
 
     // 5. 調色盤「整卡應援配方」拆為「主色與 5 風格」與「靈感配色庫」子頁籤；且無多餘底層邊框清單
     await expect(visibleOf(page.getByText('底層邊框分區（點選目標）'))).toHaveCount(0);

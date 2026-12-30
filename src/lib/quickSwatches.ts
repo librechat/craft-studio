@@ -6,6 +6,27 @@ import type {
 } from '@/types/canvas';
 import type { ColorPalette } from '@/types/color';
 
+/** 快捷選色條預設內建之三款常用金屬色（金、銀、玫瑰金） */
+export const DEFAULT_METALLIC_QUICK_HEXES = [
+  '#D4AF37', // 金
+  '#C8D0D8', // 銀
+  '#E0A29A', // 玫瑰金
+] as const;
+
+const METALLIC_HEX_SET: ReadonlySet<string> = new Set(DEFAULT_METALLIC_QUICK_HEXES);
+
+export interface PaintedColorHistory {
+  /** 最近使用順序（最新在前，大寫 #RRGGBB） */
+  order: string[];
+  /** 各色票於本次編輯階段的實際使用次數（超過 5 色時優先汰換低頻金屬色） */
+  counts: Record<string, number>;
+}
+
+export const EMPTY_PAINTED_COLOR_HISTORY: PaintedColorHistory = {
+  order: [],
+  counts: {},
+};
+
 /** 材質／類型感知之配件初始配色（避免全部套主色而與外框緞帶撞色） */
 const WHITE_BASE_ACCESSORIES: ReadonlySet<AccessoryTypeId> = new Set([
   'chain_draped',
@@ -95,28 +116,53 @@ export function resolveAutoSelectedBorderSegment(
   return nextSegments.some((seg) => seg.id === candidate) ? candidate : null;
 }
 
-/** 記錄使用者實際套用至物件的顏色（去重、最新在前、最多保留 maxCount 筆） */
-export function pushRecentPaintedColor(
-  recent: string[],
+/** 由既有自訂色陣列初始化上色歷史（重整還原時相容） */
+export function createPaintedColorHistoryFromList(
+  hexes: string[]
+): PaintedColorHistory {
+  const order: string[] = [];
+  const counts: Record<string, number> = {};
+  for (const raw of hexes) {
+    const clean = sanitizeHex(raw, '');
+    if (!clean || counts[clean]) continue;
+    order.push(clean);
+    counts[clean] = 1;
+  }
+  return { order, counts };
+}
+
+/** 記錄使用者實際套用至物件的顏色（更新最新排序並累加使用頻率次數） */
+export function recordPaintedColor(
+  history: PaintedColorHistory,
   hex: string,
-  maxCount = 12
-): string[] {
+  maxTracked = 24
+): PaintedColorHistory {
   const normalized = sanitizeHex(hex, '');
-  if (!normalized) return recent;
-  const filtered = recent.filter((c) => c.toUpperCase() !== normalized);
-  return [normalized, ...filtered].slice(0, maxCount);
+  if (!normalized) return history;
+  const nextOrder = [
+    normalized,
+    ...history.order.filter((c) => c.toUpperCase() !== normalized),
+  ].slice(0, maxTracked);
+  const nextCounts = {
+    ...history.counts,
+    [normalized]: (history.counts[normalized] ?? 0) + 1,
+  };
+  return { order: nextOrder, counts: nextCounts };
 }
 
 /**
  * 組合情境快選色條顯示的兩組色票：
  * 1. 目前的 3 個應援配方色（60% / 30% / 10%）
- * 2. 除了這 3 個應援配方色之外，最近實際使用過的最多 3 個顏色
+ * 2. 擴充快捷色（上限 maxExtra = 5）：
+ *    - 預設先納入「金、銀、玫瑰金」三款金屬色（自動避開與當前 3 配方色重疊者）
+ *    - 使用者新增最近使用色時，若總數 <= 5 則完整保留三款金屬色
+ *    - 超過 5 色後，優先汰換使用頻率最低的金屬色（同頻率依 玫瑰金 → 銀 → 金 汰換；若某金屬色高頻使用，則保留該金屬色並汰換較舊的低頻自訂色）
  */
 export function buildQuickStripColors(
   recipeHexes: string[],
-  recentPaintedHexes: string[],
-  maxRecent = 3
-): { recipeColors: string[]; recentNonRecipeColors: string[] } {
+  history: PaintedColorHistory,
+  maxExtra = 5
+): { recipeColors: string[]; extraColors: string[] } {
   const recipeColors: string[] = [];
   const recipeSet = new Set<string>();
 
@@ -128,15 +174,75 @@ export function buildQuickStripColors(
     }
   }
 
-  const recentNonRecipeColors: string[] = [];
-  const seenRecent = new Set<string>();
-  for (const raw of recentPaintedHexes) {
-    const clean = sanitizeHex(raw, '');
-    if (!clean || recipeSet.has(clean) || seenRecent.has(clean)) continue;
-    seenRecent.add(clean);
-    recentNonRecipeColors.push(clean);
-    if (recentNonRecipeColors.length >= maxRecent) break;
+  interface Candidate {
+    hex: string;
+    isMetallic: boolean;
+    count: number;
+    /** 愈小愈新（0 = 最新使用；未使用之預設金屬色給較大序號：金 1000、銀 1001、玫瑰金 1002） */
+    recencyRank: number;
   }
 
-  return { recipeColors, recentNonRecipeColors };
+  const pool: Candidate[] = [];
+  const seen = new Set<string>();
+
+  history.order.forEach((raw, idx) => {
+    const clean = sanitizeHex(raw, '');
+    if (!clean || recipeSet.has(clean) || seen.has(clean)) return;
+    seen.add(clean);
+    pool.push({
+      hex: clean,
+      isMetallic: METALLIC_HEX_SET.has(clean),
+      count: history.counts[clean] ?? 1,
+      recencyRank: idx,
+    });
+  });
+
+  DEFAULT_METALLIC_QUICK_HEXES.forEach((hex, idx) => {
+    if (recipeSet.has(hex) || seen.has(hex)) return;
+    seen.add(hex);
+    pool.push({
+      hex,
+      isMetallic: true,
+      count: 0,
+      recencyRank: 1000 + idx,
+    });
+  });
+
+  // 超過 maxExtra（5）時逐一汰換：優先汰換使用頻率最低的金屬色（除非該金屬色頻率高於最舊非金屬色）
+  while (pool.length > maxExtra) {
+    const metallics = pool.filter((c) => c.isMetallic);
+    const nonMetallics = pool.filter((c) => !c.isMetallic);
+
+    const worstMetallic = metallics.reduce<Candidate | null>((worst, cur) => {
+      if (!worst) return cur;
+      if (cur.count !== worst.count) return cur.count < worst.count ? cur : worst;
+      return cur.recencyRank > worst.recencyRank ? cur : worst;
+    }, null);
+
+    const worstNonMetallic = nonMetallics.reduce<Candidate | null>((worst, cur) => {
+      if (!worst) return cur;
+      if (cur.count !== worst.count) return cur.count < worst.count ? cur : worst;
+      return cur.recencyRank > worst.recencyRank ? cur : worst;
+    }, null);
+
+    let toEvict: Candidate;
+    if (worstMetallic && worstNonMetallic) {
+      // 金屬色使用頻率 <= 最低頻非金屬色時優先汰換低頻金屬色；若金屬色高頻使用則改汰換較舊低頻非金屬色
+      toEvict =
+        worstMetallic.count <= worstNonMetallic.count
+          ? worstMetallic
+          : worstNonMetallic;
+    } else {
+      toEvict = (worstMetallic ?? worstNonMetallic)!;
+    }
+
+    const evictIdx = pool.indexOf(toEvict);
+    if (evictIdx === -1) break;
+    pool.splice(evictIdx, 1);
+  }
+
+  return {
+    recipeColors,
+    extraColors: pool.map((c) => c.hex),
+  };
 }

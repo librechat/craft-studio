@@ -11,7 +11,6 @@ import {
 test.describe('PNG 施工圖與 1:1 A4 描圖輔助底紙匯出（Chromium ＋ Mobile WebKit）', () => {
   test('套用三層邊框與緞帶花色後可完整匯出非空白 1080×1350 PNG 施工圖與有效 A4 PDF 底紙', async ({
     page,
-    isMobile,
   }) => {
     const errors = attachErrorCollector(page);
     await page.goto('/');
@@ -23,12 +22,6 @@ test.describe('PNG 施工圖與 1:1 A4 描圖輔助底紙匯出（Chromium ＋ M
     await ribbonBox.getByRole('button', { name: '雙層', exact: true }).click();
 
     await clickCanvasBorderSegment(page, 'ribbon_outer');
-    if (isMobile) {
-      await page
-        .locator('[data-quick-swatch-bar="true"]')
-        .getByRole('button', { name: /前往完整調色盤/ })
-        .click();
-    }
     await visibleOf(page.getByRole('button', { name: '學院格', exact: true })).click();
 
     // 2. 匯出 M4 PNG 施工圖（1080×1350）

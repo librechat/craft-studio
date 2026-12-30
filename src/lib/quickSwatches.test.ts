@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { generateSupportPaletteList } from './colorEngine';
 import {
   buildQuickStripColors,
-  pushRecentPaintedColor,
+  DEFAULT_METALLIC_QUICK_HEXES,
+  EMPTY_PAINTED_COLOR_HISTORY,
+  recordPaintedColor,
   resolveAutoSelectedBorderSegment,
   resolveSmartAccessoryColors,
 } from './quickSwatches';
@@ -14,7 +16,6 @@ describe('quickSwatches & smart UX helpers', () => {
     const secondary = palette.swatches.secondary.hex;
     const accent = palette.swatches.accent.hex;
 
-    // 珍珠／蕾絲／透明件一律預設純白
     expect(resolveSmartAccessoryColors('pearl_dot', palette, primary)).toEqual({
       color: '#FFFFFF',
     });
@@ -25,7 +26,6 @@ describe('quickSwatches & smart UX helpers', () => {
       color: '#FFFFFF',
     });
 
-    // 雙色主件提供對比雙色
     expect(resolveSmartAccessoryColors('bow', palette, primary)).toEqual({
       color: secondary,
       accentColor: primary,
@@ -39,7 +39,6 @@ describe('quickSwatches & smart UX helpers', () => {
       accentColor: primary,
     });
 
-    // 領結與耳飾走 30% 輔色；金屬鍊／水鑽／甜點走 10% 點綴色
     expect(resolveSmartAccessoryColors('bow_tie', palette, primary)).toEqual({
       color: secondary,
     });
@@ -83,7 +82,6 @@ describe('quickSwatches & smart UX helpers', () => {
       )
     ).toBe('ribbon_inner');
 
-    // 關閉邊框層不自動選取
     expect(
       resolveAutoSelectedBorderSegment(
         { ...baseCfg, outerLace: true },
@@ -93,21 +91,52 @@ describe('quickSwatches & smart UX helpers', () => {
     ).toBeNull();
   });
 
-  it('情境快選色條嚴格排除目前 3 個應援配方色，並取最近使用的 3 個非配方色', () => {
-    let recent: string[] = [];
-    recent = pushRecentPaintedColor(recent, '#111111');
-    recent = pushRecentPaintedColor(recent, '#E87996'); // 與配方色重疊
-    recent = pushRecentPaintedColor(recent, '#222222');
-    recent = pushRecentPaintedColor(recent, '#333333');
-    recent = pushRecentPaintedColor(recent, '#444444');
-    recent = pushRecentPaintedColor(recent, '#222222'); // 移到最前
+  it('快捷色條預設顯示金／銀／玫金，總數 <= 5 時全保留，超過 5 色後優先汰換低頻金屬色', () => {
+    const recipe = ['#E87996', '#FFF5F8', '#3B82F6'];
 
-    const res = buildQuickStripColors(
-      ['#E87996', '#FFF5F8', '#D4AF37'],
-      recent,
-      3
-    );
-    expect(res.recipeColors).toEqual(['#E87996', '#FFF5F8', '#D4AF37']);
-    expect(res.recentNonRecipeColors).toEqual(['#222222', '#444444', '#333333']);
+    // 初始 0 使用色：預設顯示金、銀、玫瑰金
+    const initial = buildQuickStripColors(recipe, EMPTY_PAINTED_COLOR_HISTORY, 5);
+    expect(initial.recipeColors).toEqual(recipe);
+    expect(initial.extraColors).toEqual([...DEFAULT_METALLIC_QUICK_HEXES]);
+
+    // 使用 2 個非配方色後總共 5 色（2 自訂 + 3 金屬），三款金屬色皆完整保留
+    let history = EMPTY_PAINTED_COLOR_HISTORY;
+    history = recordPaintedColor(history, '#111111');
+    history = recordPaintedColor(history, '#222222');
+    const atFive = buildQuickStripColors(recipe, history, 5);
+    expect(atFive.extraColors).toEqual([
+      '#222222',
+      '#111111',
+      '#D4AF37',
+      '#C8D0D8',
+      '#E0A29A',
+    ]);
+
+    // 先多次點選「玫瑰金 (#E0A29A)」提高頻率（2 次），再新增第 3 個自訂色 #333333（總數 6 > 5）
+    // 應優先汰換未使用（頻率 0）且序位較後的「銀 (#C8D0D8)」，保留高頻的玫瑰金！
+    history = recordPaintedColor(history, '#E0A29A');
+    history = recordPaintedColor(history, '#E0A29A');
+    history = recordPaintedColor(history, '#333333');
+    const evictedSilver = buildQuickStripColors(recipe, history, 5);
+    expect(evictedSilver.extraColors).toHaveLength(5);
+    expect(evictedSilver.extraColors).toContain('#E0A29A');
+    expect(evictedSilver.extraColors).toContain('#D4AF37');
+    expect(evictedSilver.extraColors).not.toContain('#C8D0D8');
+
+    // 再新增 #444444、#555555、#666666：先汰換未用的金 (#D4AF37)，高頻的玫瑰金 (2 次) 仍會被保留！
+    history = recordPaintedColor(history, '#444444');
+    history = recordPaintedColor(history, '#555555');
+    history = recordPaintedColor(history, '#666666');
+    const afterMany = buildQuickStripColors(recipe, history, 5);
+    expect(afterMany.extraColors).toHaveLength(5);
+    expect(afterMany.extraColors).toContain('#E0A29A');
+    expect(afterMany.extraColors).not.toContain('#D4AF37');
+    expect(afterMany.extraColors).not.toContain('#111111');
+  });
+
+  it('快捷色條自動排除與目前 3 個應援配方色重複的金屬色', () => {
+    const recipeWithGold = ['#E87996', '#FFF5F8', '#D4AF37'];
+    const res = buildQuickStripColors(recipeWithGold, EMPTY_PAINTED_COLOR_HISTORY, 5);
+    expect(res.extraColors).toEqual(['#C8D0D8', '#E0A29A']);
   });
 });
