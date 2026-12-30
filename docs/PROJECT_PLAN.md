@@ -340,7 +340,7 @@ export type SocialPlatform = 'x' | 'threads' | 'instagram' | 'line';
 ### Milestone 10：獨立網域上線 ＋ Google 廣告版位（AdSense）
 - [x] **Cloudflare Pages 免費上線與動態網域支援：** 選定通用品牌名稱 **`mirudeck`** 並成功部署至 Cloudflare Pages（`https://mirudeck.pages.dev/`，零主機費、根路徑 `/`、推上 `main` 自動重新部署）；實作 `src/lib/siteOrigin.ts`（含單元測試），讓 PNG 施工圖浮水印、1:1 A4 描圖底紙頁尾浮水印與社群分享首頁網址自動跟隨當前公開部署網域
 - [x] **Google AdSense 安全廣告架構（環境變數控管、零干擾）：** 建立 `src/lib/adsense.ts`（含 5 項單元測試）、`<AdSenseSlot />` 與 `layout.tsx` 條件式 `<Script>` ＋ `<meta name="google-adsense-account">`，僅於設定合法 `NEXT_PUBLIC_ADSENSE_CLIENT`（`ca-pub-...`）與 Slot ID 時啟用（未設定時自動收合為 `null`、零留白且 100% 維持零外部請求隱私契約）；版位嚴格限定於「桌機工作室頁尾下方（`hidden lg:flex`）」與「`/about/`、`/privacy/` 頁尾」，絕不侵入行動端 `h-dvh` 固定畫布或匯出彈窗
-- [x] **AdSense 審核必備 4 語合規與指南頁：** 新增全 4 語（`zh-TW` / `ja` / `ko` / `en`）靜態頁面 `/about/`（MiruDeck 關於與 B8 手作指南：四大特色、B8 76×101mm / 69×98mm / 65% 安全區規格、四步驟與 5 大 FAQ，預防工具站被判低價值內容）與 `/privacy/`（隱私權政策、本機零上傳保證、`localStorage`/`IndexedDB` 清除說明、Google AdSense 與 DoubleClick Cookie 退出連結、未來聯盟行銷揭露），並於桌機頁尾與手機「匯出」下拉選單底部提供零空間損耗入口
+- [x] **AdSense 審核必備 4 語合規與指南頁：** 新增全 4 語（`zh-TW` / `ja` / `ko` / `en`）靜態頁面 `/about/`（MiruDeck 關於與 B8 手作指南：四大特色、B8 76×101mm / 69×98mm / 65% 安全區規格、四步驟與 5 大 FAQ，預防工具站被判低價值內容）與 `/privacy/`（隱私權政策、本機零上傳保證、`localStorage`/`IndexedDB` 清除說明、中性技術口吻之第三方 Cookie 與 Google AdSense 官方退出連結），並於頂欄右側提供精簡 `?` 指南／隱私下拉按鈕（桌機頁尾同步保留常駐連結）
 - [x] **SEO、社群 OG 預覽卡與啟用文件：** 補齊向量 favicon（`src/app/icon.svg`）、1200×630 社群分享預覽圖（`public/og-cover.png`）、完整 OpenGraph / Twitter Card Metadata、靜態 `robots.txt` 與 `sitemap.xml`（`export const dynamic = 'force-static'`）、`.env.example` 與 `docs/ADSENSE_SETUP.md` 啟用指南；全站 4 語防洩漏測試（`i18n.test.ts`）與跨裝置 E2E（`e2e/info-and-seo.spec.ts`）皆已補齊驗證
 - [ ] **正式獨立頂級網域與 AdSense 送審（營運期手動設定）：** 待流量驗證準備就緒時，購買正式網域（如 `mirudeck.com`）綁定至 Cloudflare Pages 專案，並依 `docs/ADSENSE_SETUP.md` 補上 `public/ads.txt` 與 Cloudflare Production 環境變數送審啟用
 
@@ -349,12 +349,13 @@ export type SocialPlatform = 'x' | 'threads' | 'instagram' | 'line';
   * 將採購分潤區塊包裝為親和實用的「**看做法與推薦材料／道具來動手做吧！**」（繁中原創文案），串聯 M5「1:1 描圖底紙」提供 3～4 步依目前設計動態生成之精簡組裝步驟
   * **免費教學影片抗死鏈導流（暫不強推未驗證縫製紙型）：** 在實際親手實作驗證縫製紙型之前，先沿用 M5「1:1 描圖定位底紙」，並依使用者目前選的卡套結構動態提供對應語系之免費 YouTube 教學搜尋捷徑（如繁中「B8 緞帶 硬卡套 教學 折褶」、日文「硬質ケースデコ リボン フリル 作り方」等；日後可補精選公開影片，或待實作驗證後於中長期評估專屬可列印打褶紙型）
   * 建立抗死鏈分潤賣場設定檔（`src/data/affiliateShops.json`，預留多國區域結構，可搭配 `/go/*` 自訂轉址），清單區分為「**這張草稿的精準材料**（動態依三層邊框、花色與畫板配件推算，含在地採購單位換算）」與「**新手必備手作道具**（B7000 膠水／熱熔膠槍、彎頭鑷子、透明雙面膠、手作剪刀／新手工具組）」，按鈕導向對應台灣蝦皮分潤網址（含 `target="_blank" rel="sponsored noopener noreferrer"` 與埋點）
+- [ ] **兩層低調透明分潤揭露：** 於推薦材料區塊標題旁加上 11px 低彩度合規註記（如「部分為合作賣場連結，購買價格不變」），並於 `/privacy/` 外部連結條款補上中性合作連結與追蹤 Cookie 說明
 - [ ] **Checkpoint 2：** 更新 M4 社群分享功能，讓自動帶入的分享內文同步包含對應採購／工具網址
 - [ ] 補齊數據埋點（`upload_image`、`select_style`、`export_png`、`click_affiliate_link`）與靜態部署驗證，正式啟動台灣社群平台擴散
 
 ### Milestone 12：國外分潤網店串接
 - [ ] 依 M9 多語系延用「動手做做法（含該語系免費教學影片搜尋捷徑）＋精準材料（含在地購買單位）與推薦道具」架構，對應各國常用手作材料網店聯盟分潤（日語：Amazon JP / 樂天、韓語：Coupang Partners 等、英語：Amazon Associates）
-- [ ] 驗證各語系採購按鈕、分享內文採購網址與分潤揭露聲明
+- [ ] 驗證各語系採購按鈕、分享內文採購網址與各國合規低調揭露（美國 FTC／Amazon Associates、日本景品表示法ステマ規制 PR 標示、韓國 Coupang Partners 指定聲明，採材料區 11px 註記＋隱私頁同步更新）
 
 ### Milestone 13（長期目標）：多尺寸與多品項推活版型擴充
 > 定位：網站正式上線並完成台灣／海外分潤營運後之中長期擴充目標。

@@ -423,8 +423,11 @@ export const ZH_TW_MESSAGES: Messages = {
     stencilFailed: '1:1 描圖底紙產生失敗，請重新嘗試。',
   },
   footer: {
+    infoBtnAria: '使用指南與網站資訊',
     aboutGuide: '關於與使用指南',
+    aboutGuideSub: 'B8 規格、操作步驟與常見問題',
     privacyPolicy: '隱私權政策',
+    privacyPolicySub: '本機零上傳保證與資料處理說明',
     adLabel: '廣告',
     backToStudio: '返回試妝工作室',
     siteInfoHeading: '網站資訊',

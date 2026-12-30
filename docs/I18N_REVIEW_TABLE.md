@@ -480,8 +480,11 @@
 
 | Key | 繁中 (zh-TW) | 日本語 (ja) | 한국어 (ko) | English (en) |
 | :--- | :--- | :--- | :--- | :--- |
+| `footer.infoBtnAria` | 使用指南與網站資訊 | 使い方・サイト案内を開く | 사용 가이드 및 사이트 안내 | Guide & site info |
 | `footer.aboutGuide` | 關於與使用指南 | 使い方・サイト案内 | 소개 및 사용 가이드 | About & Guide |
+| `footer.aboutGuideSub` | B8 規格、操作步驟與常見問題 | B8 寸法・使い方・よくある質問 | B8 규격, 사용 방법 및 FAQ | B8 specs, 4-step guide & FAQ |
 | `footer.privacyPolicy` | 隱私權政策 | プライバシーポリシー | 개인정보 처리방침 | Privacy Policy |
+| `footer.privacyPolicySub` | 本機零上傳保證與資料處理說明 | 画像アップロードなし・データ取り扱い | 로컬 처리 원칙 및 데이터 안내 | 100% local processing & data policy |
 | `footer.adLabel` | 廣告 | 広告 | 광고 | Advertisement |
 | `footer.backToStudio` | 返回試妝工作室 | デコスタジオに戻る | 스튜디오로 돌아가기 | Back to Studio |
 | `footer.siteInfoHeading` | 網站資訊 | サイト案内 | 사이트 안내 | Site Info |

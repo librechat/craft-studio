@@ -9,6 +9,7 @@ import {
   ChevronUp,
   Download,
   Frame,
+  HelpCircle,
   History,
   ImagePlus,
   Layers,
@@ -224,8 +225,10 @@ export function StudioWorkspace({
   const snapMobileDrawerFromTall = () => {
     setMobileDrawerHeight((prev) => (prev === 'tall' ? 'standard' : prev));
   };
+  const [infoMenuOpen, setInfoMenuOpen] = useState<boolean>(false);
   const [exportMenuOpen, setExportMenuOpen] = useState<boolean>(false);
   const headerPhotoInputRef = useRef<HTMLInputElement | null>(null);
+  const infoMenuRef = useRef<HTMLDivElement | null>(null);
   const exportMenuRef = useRef<HTMLDivElement | null>(null);
 
   const [isExtracting, setIsExtracting] = useState<boolean>(true);
@@ -1055,20 +1058,30 @@ export function StudioWorkspace({
     redoWorkspace();
   };
 
-  // 點擊選單外部或按 Esc 關閉頂欄「匯出」下拉選單
+  // 點擊選單外部或按 Esc 關閉頂欄「指南／匯出」下拉選單
   useEffect(() => {
-    if (!exportMenuOpen) return;
+    if (!exportMenuOpen && !infoMenuOpen) return;
     const handlePointerDown = (event: MouseEvent) => {
+      const target = event.target as Node;
       if (
+        exportMenuOpen &&
         exportMenuRef.current &&
-        !exportMenuRef.current.contains(event.target as Node)
+        !exportMenuRef.current.contains(target)
       ) {
         setExportMenuOpen(false);
+      }
+      if (
+        infoMenuOpen &&
+        infoMenuRef.current &&
+        !infoMenuRef.current.contains(target)
+      ) {
+        setInfoMenuOpen(false);
       }
     };
     const handleKeyDown = (event: globalThis.KeyboardEvent) => {
       if (event.key === 'Escape') {
         setExportMenuOpen(false);
+        setInfoMenuOpen(false);
       }
     };
     document.addEventListener('mousedown', handlePointerDown);
@@ -1077,7 +1090,7 @@ export function StudioWorkspace({
       document.removeEventListener('mousedown', handlePointerDown);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [exportMenuOpen]);
+  }, [exportMenuOpen, infoMenuOpen]);
 
   const handleHeaderPhotoChange = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -2195,32 +2208,99 @@ export function StudioWorkspace({
 
   return (
     <div className="mx-auto flex h-dvh max-w-6xl flex-col overflow-hidden lg:h-auto lg:min-h-dvh lg:overflow-visible lg:px-6 lg:py-5">
-      {/* 精簡統一頂欄（桌機＆手機一致：左側品牌＋隱私標章；右側語系切換＋復原／反復原＋上傳小卡＋匯出選單） */}
-      <header className="relative z-40 flex shrink-0 items-center justify-between gap-1.5 border-b border-[#efe2de] bg-white/95 px-2 py-2 backdrop-blur-xs sm:gap-2 sm:px-3 lg:mb-4 lg:rounded-2xl lg:border lg:px-4 lg:py-2.5 lg:shadow-2xs">
+      {/* 精簡統一頂欄（桌機＆手機一致：左側品牌＋隱私標章；右側說明按鈕＋語系切換＋復原／反復原＋上傳小卡＋匯出選單） */}
+      <header className="relative z-40 flex shrink-0 items-center justify-between gap-1 border-b border-[#efe2de] bg-white/95 px-2 py-2 backdrop-blur-xs sm:gap-2 sm:px-3 lg:mb-4 lg:rounded-2xl lg:border lg:px-4 lg:py-2.5 lg:shadow-2xs">
         <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
-          <div className="flex h-7.5 w-7.5 shrink-0 items-center justify-center rounded-xl bg-rose-500 text-white shadow-2xs sm:h-8 sm:w-8 lg:h-9 lg:w-9">
+          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-rose-500 text-white shadow-2xs sm:h-8 sm:w-8 lg:h-9 lg:w-9">
             <Sparkles className="h-3.5 w-3.5 sm:h-4 sm:w-4 lg:h-4.5 lg:w-4.5" />
           </div>
           <div className="min-w-0">
-            <h1 className="truncate text-[13px] font-bold tracking-tight text-zinc-900 sm:text-sm lg:text-base">
+            <h1 className="truncate text-[12px] font-bold tracking-tight text-zinc-900 sm:text-sm lg:text-base">
               <span className="sm:hidden">{messages.meta.brandTitleCompact}</span>
               <span className="hidden sm:inline">{messages.meta.brandTitleFull}</span>
             </h1>
-            <p className="hidden text-[11px] text-zinc-500 lg:block">
+            <p className="hidden truncate text-[11px] text-zinc-500 lg:block">
               {messages.header.brandSubtitle}
             </p>
           </div>
           <span
             title={messages.meta.privacyDetail}
-            className="hidden items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700 md:inline-flex"
+            className="hidden shrink-0 items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-medium whitespace-nowrap text-emerald-700 lg:inline-flex"
           >
             <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
             <span>{messages.meta.privacyShort}</span>
           </span>
         </div>
 
-        {/* 右側精簡動作鈕列：語系切換 ＋ 復原／反復原 ＋ 上傳小卡 ＋ 匯出 */}
+        {/* 右側精簡動作鈕列：? 指南／隱私 ＋ 語系切換 ＋ 復原／反復原 ＋ 上傳小卡 ＋ 匯出 */}
         <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+          <div ref={infoMenuRef} className="relative">
+            <button
+              type="button"
+              onClick={() => {
+                setExportMenuOpen(false);
+                setInfoMenuOpen((prev) => !prev);
+              }}
+              aria-expanded={infoMenuOpen}
+              aria-haspopup="menu"
+              aria-label={messages.footer.infoBtnAria}
+              title={messages.footer.infoBtnAria}
+              className={`inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-xl border transition active:scale-95 sm:h-8 sm:w-8 ${
+                infoMenuOpen
+                  ? 'border-rose-300 bg-rose-50 text-rose-600'
+                  : 'border-zinc-200 bg-zinc-50 text-zinc-600 hover:border-rose-300 hover:bg-rose-50 hover:text-rose-600'
+              }`}
+            >
+              <HelpCircle className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+            </button>
+
+            {infoMenuOpen && (
+              <div
+                role="menu"
+                aria-label={messages.footer.siteInfoHeading}
+                className="absolute -left-10 z-50 mt-1.5 w-60 origin-top rounded-2xl border border-[#eee1dc] bg-white p-1.5 shadow-xl ring-1 ring-black/5 sm:right-0 sm:left-auto sm:w-64 sm:origin-top-right"
+              >
+                <a
+                  href={resolveStaticRoute('/about/')}
+                  role="menuitem"
+                  onClick={() => setInfoMenuOpen(false)}
+                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left transition hover:bg-rose-50"
+                >
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-rose-100 text-rose-600">
+                    <BookOpen className="h-4 w-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-zinc-900">
+                      {messages.footer.aboutGuide}
+                    </p>
+                    <p className="text-[10px] text-zinc-500">
+                      {messages.footer.aboutGuideSub}
+                    </p>
+                  </div>
+                </a>
+
+                <a
+                  href={resolveStaticRoute('/privacy/')}
+                  role="menuitem"
+                  onClick={() => setInfoMenuOpen(false)}
+                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left transition hover:bg-emerald-50"
+                >
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700">
+                    <Shield className="h-4 w-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-zinc-900">
+                      {messages.footer.privacyPolicy}
+                    </p>
+                    <p className="text-[10px] text-zinc-500">
+                      {messages.footer.privacyPolicySub}
+                    </p>
+                  </div>
+                </a>
+              </div>
+            )}
+          </div>
+
           <LanguageSwitcher />
 
           <div
@@ -2238,7 +2318,7 @@ export function StudioWorkspace({
                   : messages.header.undoEmptyTooltip
               }
               aria-label={messages.header.undo}
-              className="inline-flex h-7.5 w-7.5 cursor-pointer items-center justify-center text-zinc-700 transition hover:bg-rose-50 hover:text-rose-600 active:scale-95 disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-zinc-700 sm:h-8 sm:w-8"
+              className="inline-flex h-7 w-7 cursor-pointer items-center justify-center text-zinc-700 transition hover:bg-rose-50 hover:text-rose-600 active:scale-95 disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-zinc-700 sm:h-8 sm:w-8"
             >
               <Undo2 className="h-3.5 w-3.5" />
             </button>
@@ -2253,7 +2333,7 @@ export function StudioWorkspace({
                   : messages.header.redoEmptyTooltip
               }
               aria-label={messages.header.redo}
-              className="inline-flex h-7.5 w-7.5 cursor-pointer items-center justify-center text-zinc-700 transition hover:bg-rose-50 hover:text-rose-600 active:scale-95 disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-zinc-700 sm:h-8 sm:w-8"
+              className="inline-flex h-7 w-7 cursor-pointer items-center justify-center text-zinc-700 transition hover:bg-rose-50 hover:text-rose-600 active:scale-95 disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-zinc-700 sm:h-8 sm:w-8"
             >
               <Redo2 className="h-3.5 w-3.5" />
             </button>
@@ -2271,7 +2351,7 @@ export function StudioWorkspace({
             type="button"
             onClick={() => headerPhotoInputRef.current?.click()}
             title={messages.header.uploadTooltip}
-            className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-zinc-200 bg-zinc-50 px-1.5 py-1.5 text-xs font-bold text-zinc-800 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 active:scale-[0.98] sm:gap-1.5 sm:px-3 sm:py-2"
+            className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-xl border border-zinc-200 bg-zinc-50 px-1.5 text-[11px] font-bold text-zinc-800 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 active:scale-[0.98] sm:h-8 sm:gap-1.5 sm:px-3 sm:text-xs"
           >
             <ImagePlus className="h-3.5 w-3.5 shrink-0 text-rose-500" />
             <span className="min-[440px]:hidden">
@@ -2290,10 +2370,13 @@ export function StudioWorkspace({
           <div ref={exportMenuRef} className="relative">
             <button
               type="button"
-              onClick={() => setExportMenuOpen((prev) => !prev)}
+              onClick={() => {
+                setInfoMenuOpen(false);
+                setExportMenuOpen((prev) => !prev);
+              }}
               aria-expanded={exportMenuOpen}
               aria-haspopup="menu"
-              className="inline-flex cursor-pointer items-center gap-1 rounded-xl bg-rose-500 px-2 py-1.5 text-xs font-bold text-white shadow-2xs transition hover:bg-rose-600 active:scale-[0.98] sm:px-3.5 sm:py-2"
+              className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-xl bg-rose-500 px-1.5 text-[11px] font-bold text-white shadow-2xs transition hover:bg-rose-600 active:scale-[0.98] sm:h-8 sm:px-3.5 sm:text-xs"
             >
               <Download className="h-3.5 w-3.5 shrink-0" />
               <span>{messages.header.exportBtn}</span>
@@ -2404,29 +2487,6 @@ export function StudioWorkspace({
                     </p>
                   </div>
                 </button>
-
-                <div className="mt-1.5 border-t border-[#f0e4e0] pt-1.5">
-                  <div className="grid grid-cols-2 gap-1 px-1">
-                    <a
-                      href={resolveStaticRoute('/about/')}
-                      role="menuitem"
-                      onClick={() => setExportMenuOpen(false)}
-                      className="inline-flex items-center justify-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-medium text-zinc-600 transition hover:bg-zinc-100 hover:text-rose-600"
-                    >
-                      <BookOpen className="h-3 w-3 shrink-0" />
-                      <span className="truncate">{messages.footer.aboutGuide}</span>
-                    </a>
-                    <a
-                      href={resolveStaticRoute('/privacy/')}
-                      role="menuitem"
-                      onClick={() => setExportMenuOpen(false)}
-                      className="inline-flex items-center justify-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-medium text-zinc-600 transition hover:bg-zinc-100 hover:text-rose-600"
-                    >
-                      <Shield className="h-3 w-3 shrink-0" />
-                      <span className="truncate">{messages.footer.privacyPolicy}</span>
-                    </a>
-                  </div>
-                </div>
               </div>
             )}
           </div>

@@ -423,8 +423,11 @@ export const KO_MESSAGES: Messages = {
     stencilFailed: '1:1 A4 가이드 생성에 실패했습니다. 다시 시도해 주세요.',
   },
   footer: {
+    infoBtnAria: '사용 가이드 및 사이트 안내',
     aboutGuide: '소개 및 사용 가이드',
+    aboutGuideSub: 'B8 규격, 사용 방법 및 FAQ',
     privacyPolicy: '개인정보 처리방침',
+    privacyPolicySub: '로컬 처리 원칙 및 데이터 안내',
     adLabel: '광고',
     backToStudio: '스튜디오로 돌아가기',
     siteInfoHeading: '사이트 안내',

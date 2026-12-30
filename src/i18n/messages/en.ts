@@ -423,8 +423,11 @@ export const EN_MESSAGES: Messages = {
     stencilFailed: 'Failed to generate the 1:1 A4 placement guide. Please try again.',
   },
   footer: {
+    infoBtnAria: 'Guide & site info',
     aboutGuide: 'About & Guide',
+    aboutGuideSub: 'B8 specs, 4-step guide & FAQ',
     privacyPolicy: 'Privacy Policy',
+    privacyPolicySub: '100% local processing & data policy',
     adLabel: 'Advertisement',
     backToStudio: 'Back to Studio',
     siteInfoHeading: 'Site Info',

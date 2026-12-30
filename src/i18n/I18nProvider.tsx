@@ -129,7 +129,7 @@ export function LanguageSwitcher() {
         aria-expanded={open}
         aria-label={messages.header.languageAria}
         title={messages.header.languageAria}
-        className="inline-flex h-7.5 cursor-pointer items-center gap-0.5 rounded-xl border border-zinc-200 bg-zinc-50 px-1.5 text-[11px] font-bold text-zinc-700 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 sm:h-8 sm:gap-1 sm:px-2 sm:text-xs"
+        className="inline-flex h-7 cursor-pointer items-center gap-0.5 rounded-xl border border-zinc-200 bg-zinc-50 px-1.5 text-[11px] font-bold text-zinc-700 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 sm:h-8 sm:gap-1 sm:px-2 sm:text-xs"
       >
         <Globe className="h-3.5 w-3.5 shrink-0 text-zinc-500" />
         <span className="max-[409px]:hidden">{currentMeta.shortLabel}</span>

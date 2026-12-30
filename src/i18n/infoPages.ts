@@ -441,8 +441,8 @@ export const ABOUT_PAGE_CONTENT: Record<Locale, AboutPageContent> = {
 export const PRIVACY_PAGE_CONTENT: Record<Locale, PrivacyPageContent> = {
   'zh-TW': {
     pageTitle: '隱私權政策｜MiruDeck',
-    eyebrow: 'PRIVACY & COOKIE POLICY',
-    title: '隱私權政策與廣告 Cookie 聲明',
+    eyebrow: 'PRIVACY POLICY',
+    title: '隱私權政策',
     updatedLabel: '最後更新日期：2026 年 12 月 30 日',
     summaryCallout:
       '核心承諾：MiruDeck 為純前端靜態網頁工具，你上傳的小卡照片、自定義配件與透明片全程僅於你的瀏覽器本機端處理，絕不上傳、不儲存、也不傳輸至任何伺服器。',
@@ -477,11 +477,10 @@ export const PRIVACY_PAGE_CONTENT: Record<Locale, PrivacyPageContent> = {
       },
       {
         id: 'adsense-cookies',
-        title: '4. Google AdSense 廣告與第三方 Cookie 聲明',
+        title: '4. Cookie 與第三方服務',
         paragraphs: [
-          '為維持免費工具營運與網域主機開銷，本站可能於工作室非操作安全區（如桌機版頁尾下方或指南頁面）展示由 Google AdSense 提供的廣告。',
-          '包含 Google 在內的第三方廣告供應商會使用 Cookie（例如 DoubleClick Cookie），根據使用者先前造訪本站或其他網站的紀錄來放送相關廣告。Google 使用廣告 Cookie，可讓 Google 及其合作夥伴依據使用者造訪本站及網際網路上其他網站的紀錄放送個人化廣告。',
-          '你隨時可以前往 Google 廣告設定頁面停用個人化廣告，或透過業界共通退訂頁面管理第三方廣告 Cookie：',
+          '本站可能使用第三方服務（包含 Google AdSense）協助提供網站內容。包含 Google 在內的第三方供應商可能會使用 Cookie（例如 DoubleClick Cookie），依據使用者先前造訪本站或其他網站的紀錄顯示相關資訊。',
+          'Google 使用廣告 Cookie，可讓 Google 及其合作夥伴依據使用者造訪本站及網際網路上其他網站的紀錄放送個人化廣告。你隨時可以透過以下官方頁面停用個人化廣告或管理第三方 Cookie：',
         ],
         links: [
           {
@@ -499,18 +498,12 @@ export const PRIVACY_PAGE_CONTENT: Record<Locale, PrivacyPageContent> = {
         ],
       },
       {
-        id: 'affiliate',
-        title: '5. 外部材料連結與聯盟行銷揭露',
-        paragraphs: [
-          '本站於未來版本可能於材料建議區塊提供手作材料與工具的外部電商聯盟分潤連結（如蝦皮、Amazon、樂天等）。當你透過這些連結前往電商平台消費時，本站可能獲得微薄佣金以支持免費工具持續維護，且不會增加你的任何購買價格。點擊外部連結後，該電商平台之隱私權與交易規範將依各平台政策為準。',
-        ],
-      },
-      {
         id: 'contact',
-        title: '6. 版權聲明、政策修訂與聯絡方式',
+        title: '5. 外部連結、版權聲明與聯絡方式',
         paragraphs: [
-          '使用者上傳至本機瀏覽器預覽的小卡圖片、角色與素材之智慧財產權均歸原權利人所有，請僅於合法個人同人創作與手作參考範圍內使用。',
-          '本政策可能配合功能更新或法規需求適時修訂並公布於本頁。若對隱私權或網站運作有任何疑問，歡迎透過 GitHub 專案頁與我們聯繫：',
+          '本站頁面可能包含指向外部網站的連結；點擊離開本站後，該網站之隱私權規範與內容將依各網站政策為準。',
+          '使用者上傳至本機瀏覽器預覽的小卡圖片、角色與素材之智慧財產權均歸原權利人所有，請僅於合法個人手作參考範圍內使用。',
+          '本政策可能配合功能更新或法規需求適時修訂並公布於本頁。若對資料處理或網站運作有任何疑問，歡迎透過 GitHub 專案頁與我們聯繫：',
         ],
         links: [
           {
@@ -524,8 +517,8 @@ export const PRIVACY_PAGE_CONTENT: Record<Locale, PrivacyPageContent> = {
 
   ja: {
     pageTitle: 'プライバシーポリシー｜MiruDeck',
-    eyebrow: 'PRIVACY & COOKIE POLICY',
-    title: 'プライバシーポリシー・広告配信について',
+    eyebrow: 'PRIVACY POLICY',
+    title: 'プライバシーポリシー',
     updatedLabel: '最終更新日：2026年12月30日',
     summaryCallout:
       '大切な約束：MiruDeck はブラウザ完結型の静的ツールです。読み込んだトレカ画像・カスタムパーツ・クリアシートはすべて端末内のみで処理され、外部サーバーへ送信・保存されることは一切ありません。',
@@ -559,11 +552,10 @@ export const PRIVACY_PAGE_CONTENT: Record<Locale, PrivacyPageContent> = {
       },
       {
         id: 'adsense-cookies',
-        title: '4. Google AdSense 広告および Cookie について',
+        title: '4. Cookie および第三者配信サービスについて',
         paragraphs: [
-          '当サイトでは無料ツールの運営・維持のため、PC 版フッター下部や案内ページなど操作を妨げない領域に第三者配信の広告サービス（Google AdSense）を掲載する場合があります。',
-          'Google などの第三者広告配信事業者は、ユーザーの興味に応じた広告を表示するために Cookie を使用することがあります。Cookie を使用することで、当サイトや他サイトへの過去のアクセス情報に基づきパーソナライズ広告が配信される場合があります。',
-          'パーソナライズ広告は Google の広告設定ページからいつでも無効にできます。また、第三者配信事業者の Cookie 利用については以下のページで管理できます。',
+          '当サイトでは、第三者配信サービス（Google AdSense を含む）を利用する場合があります。Google などの第三者配信事業者は、当サイトや他サイトへの過去のアクセス情報に基づき関連性の高い情報を表示するため、Cookie を使用することがあります。',
+          'Google による広告 Cookie の利用により、Google およびそのパートナーはアクセス情報に基づいてパーソナライズ広告を配信する場合があります。パーソナライズ広告の無効化や Cookie の管理は以下の公式ページからいつでも行えます。',
         ],
         links: [
           {
@@ -581,16 +573,10 @@ export const PRIVACY_PAGE_CONTENT: Record<Locale, PrivacyPageContent> = {
         ],
       },
       {
-        id: 'affiliate',
-        title: '5. アフィリエイトリンク（外部ショップ紹介）について',
-        paragraphs: [
-          '今後のアップデートにより、手芸資材や道具の紹介欄に Amazon・楽天等のアフィリエイトリンクを掲載する場合があります。リンク経由で商品を購入されても追加費用は発生せず、発生した紹介料は無料ツールの開発・維持費に充てられます。外部サイトでの購入や個人情報管理は各サイトの規約に従います。',
-        ],
-      },
-      {
         id: 'contact',
-        title: '6. 著作権・免責事項およびお問い合わせ',
+        title: '5. 外部リンク・著作権およびお問い合わせ',
         paragraphs: [
+          '当サイトから外部サイトへ移動された場合、移動先サイトで提供される情報やプライバシー管理については各サイトのポリシーに従います。',
           'ユーザーがご自身のブラウザ内でプレビューに使用する画像・キャラクター等の権利は各権利者に帰属します。個人で楽しむハンドメイド設計の範囲内でご利用ください。',
           '本ポリシーは必要に応じて改定され、本ページに掲載された時点で効力を生じます。お問い合わせや不具合報告は GitHub Issues よりご連絡ください。',
         ],
@@ -606,8 +592,8 @@ export const PRIVACY_PAGE_CONTENT: Record<Locale, PrivacyPageContent> = {
 
   ko: {
     pageTitle: '개인정보 처리방침｜MiruDeck',
-    eyebrow: 'PRIVACY & COOKIE POLICY',
-    title: '개인정보 처리방침 및 광고 쿠키 안내',
+    eyebrow: 'PRIVACY POLICY',
+    title: '개인정보 처리방침',
     updatedLabel: '최종 업데이트: 2026년 12월 30일',
     summaryCallout:
       '핵심 약속: MiruDeck은 순수 브라우저 기반 정적 웹 도구입니다. 사용자가 불러온 포토카드 사진, 커스텀 파츠, 투명 필름은 모두 사용자 기기의 브라우저 내부에서만 처리되며 외부 서버로 절대 업로드되거나 저장되지 않습니다.',
@@ -641,11 +627,10 @@ export const PRIVACY_PAGE_CONTENT: Record<Locale, PrivacyPageContent> = {
       },
       {
         id: 'adsense-cookies',
-        title: '4. Google AdSense 광고 및 쿠키 안내',
+        title: '4. 쿠키 및 제3자 서비스 안내',
         paragraphs: [
-          '무료 도구 운영과 도메인 유지 비용을 충당하기 위해 데스크톱 하단이나 안내 페이지 등 작업 화면을 방해하지 않는 영역에 Google AdSense 광고가 표시될 수 있습니다.',
-          'Google을 포함한 제3자 광고 공급업체는 사용자의 본 사이트 및 다른 웹사이트 방문 기록을 바탕으로 맞춤형 광고를 제공하기 위해 쿠키(DoubleClick 쿠키 등)를 사용할 수 있습니다.',
-          '사용자는 언제든지 Google 광고 설정에서 맞춤형 광고를 해제하거나 아래 페이지를 통해 제3자 광고 쿠키 사용을 관리할 수 있습니다.',
+          '본 사이트는 Google AdSense를 포함한 제3자 서비스를 이용할 수 있습니다. Google 등 제3자 공급업체는 사용자의 본 사이트 및 다른 웹사이트 방문 기록을 바탕으로 관련 정보를 표시하기 위해 쿠키(DoubleClick 쿠키 등)를 사용할 수 있습니다.',
+          '사용자는 언제든지 아래 공식 페이지를 통해 맞춤형 광고를 해제하거나 제3자 쿠키 설정을 관리할 수 있습니다.',
         ],
         links: [
           {
@@ -663,16 +648,10 @@ export const PRIVACY_PAGE_CONTENT: Record<Locale, PrivacyPageContent> = {
         ],
       },
       {
-        id: 'affiliate',
-        title: '5. 외부 재료 쇼핑몰 및 제휴 링크 고지',
-        paragraphs: [
-          '향후 업데이트를 통해 추천 재료 및 공예 도구 안내 영역에 쿠팡 파트너스, Amazon 등 외부 제휴 링크가 포함될 수 있습니다. 해당 링크를 통해 구매 시 사용자에게 추가 비용은 발생하지 않으며, 소정의 수수료는 무료 도구 유지에 사용됩니다. 외부 사이트에서의 거래 및 개인정보 처리는 각 플랫폼의 정책을 따릅니다.',
-        ],
-      },
-      {
         id: 'contact',
-        title: '6. 저작권 안내, 방침 변경 및 문의',
+        title: '5. 외부 링크, 저작권 및 문의',
         paragraphs: [
+          '본 사이트에 포함된 외부 링크를 통해 다른 웹사이트로 이동하는 경우, 해당 사이트의 개인정보 처리 및 이용 약관은 각 사이트의 정책을 따릅니다.',
           '사용자가 로컬 미리보기에 사용하는 포토카드 및 캐릭터 이미지의 저작권은 각 원저작권자에게 있으며, 개인 취미 및 수공예 참고 목적 범위 내에서 이용해 주세요.',
           '본 방침은 서비스 변경에 따라 업데이트될 수 있으며, 문의 사항이나 오류 제보는 아래 GitHub 저장소를 통해 전달해 주실 수 있습니다.',
         ],
@@ -688,8 +667,8 @@ export const PRIVACY_PAGE_CONTENT: Record<Locale, PrivacyPageContent> = {
 
   en: {
     pageTitle: 'Privacy Policy｜MiruDeck',
-    eyebrow: 'PRIVACY & COOKIE POLICY',
-    title: 'Privacy Policy & Advertising Disclosure',
+    eyebrow: 'PRIVACY POLICY',
+    title: 'Privacy Policy',
     updatedLabel: 'Last Updated: December 30, 2026',
     summaryCallout:
       'Core Guarantee: MiruDeck is a 100% client-side static web tool. Any photocard, custom charm, or clear overlay you load is processed solely inside your own browser and is never uploaded to or stored on any external server.',
@@ -723,11 +702,10 @@ export const PRIVACY_PAGE_CONTENT: Record<Locale, PrivacyPageContent> = {
       },
       {
         id: 'adsense-cookies',
-        title: '4. Google AdSense & Third-Party Advertising Cookies',
+        title: '4. Cookies & Third-Party Services',
         paragraphs: [
-          'To keep MiruDeck free to use and cover domain hosting costs, non-intrusive ads served by Google AdSense may appear in safe areas outside the active editing canvas (such as the desktop footer area and informational guide pages).',
-          'Third-party vendors, including Google, use cookies (such as the DoubleClick cookie) to serve ads based on a user’s prior visits to this website or other websites. Google’s use of advertising cookies enables it and its partners to serve ads to users based on their visit to MiruDeck and/or other sites on the Internet.',
-          'You may opt out of personalized advertising at any time through Google Ads Settings or manage third-party advertising cookies via industry opt-out tools:',
+          'MiruDeck may use third-party services, including Google AdSense. Third-party vendors, including Google, use cookies (such as the DoubleClick cookie) to serve content and ads based on a user’s prior visits to this website or other websites.',
+          'Google’s use of advertising cookies enables it and its partners to serve ads based on visits to MiruDeck and/or other sites on the Internet. You may opt out of personalized advertising or manage third-party cookies anytime via these official links:',
         ],
         links: [
           {
@@ -745,16 +723,10 @@ export const PRIVACY_PAGE_CONTENT: Record<Locale, PrivacyPageContent> = {
         ],
       },
       {
-        id: 'affiliate',
-        title: '5. Affiliate Links Disclosure',
-        paragraphs: [
-          'Future versions of MiruDeck may include affiliate links to craft supply marketplaces (such as Amazon, Shopee, Rakuten, or Coupang) in material recommendation panels. Qualifying purchases made through these links may earn a small commission at no extra cost to you, helping support free tool maintenance. External retailers are governed by their own privacy policies.',
-        ],
-      },
-      {
         id: 'contact',
-        title: '6. Intellectual Property, Updates & Contact',
+        title: '5. External Links, Copyright & Contact',
         paragraphs: [
+          'Pages on MiruDeck may link to external websites. Once you leave MiruDeck, external sites are governed by their own privacy policies and terms.',
           'All copyrights to photocards, artwork, or characters previewed locally remain with their respective owners. Please use MiruDeck strictly for personal DIY craft planning.',
           'This policy may be updated periodically as features evolve. For privacy inquiries, feedback, or bug reports, please reach out via our GitHub repository:',
         ],

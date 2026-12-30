@@ -423,8 +423,11 @@ export const JA_MESSAGES: Messages = {
     stencilFailed: '1:1 配置ガイド台紙の生成に失敗しました。もう一度お試しください。',
   },
   footer: {
+    infoBtnAria: '使い方・サイト案内を開く',
     aboutGuide: '使い方・サイト案内',
+    aboutGuideSub: 'B8 寸法・使い方・よくある質問',
     privacyPolicy: 'プライバシーポリシー',
+    privacyPolicySub: '画像アップロードなし・データ取り扱い',
     adLabel: '広告',
     backToStudio: 'デコスタジオに戻る',
     siteInfoHeading: 'サイト案内',

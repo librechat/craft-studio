@@ -420,8 +420,11 @@ export interface Messages {
     stencilFailed: string;
   };
   footer: {
+    infoBtnAria: string;
     aboutGuide: string;
+    aboutGuideSub: string;
     privacyPolicy: string;
+    privacyPolicySub: string;
     adLabel: string;
     backToStudio: string;
     siteInfoHeading: string;
