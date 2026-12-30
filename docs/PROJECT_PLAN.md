@@ -2,7 +2,7 @@
 
 > **建立日期：** 2026-12-22  
 > **專案目錄：** `e:\CraftStudio`  
-> **狀態：** Milestone 9（繁中／日／韓／英多語言支援＋三語盲審優化）與 Cloudflare Pages 上線（`https://mirudeck.pages.dev/`，動態網域浮水印與分享連結）已完成，下一步為 Milestone 10（正式獨立網域＋Google AdSense＋隱私／關於頁）或 Milestone 11（台灣蝦皮分潤＋動手做清單起跑）
+> **狀態：** Milestone 10（Cloudflare Pages 上線、Google AdSense 環境變數化安全版位、4 語關於指南 `/about/` 與隱私權政策 `/privacy/`、SEO／OG 社群預覽卡／`robots.txt`／`sitemap.xml`）程式與測試已全數完成，下一步可於購買正式網域（如 `mirudeck.com`）後依 `docs/ADSENSE_SETUP.md` 啟用 AdSense，或直接進入 Milestone 11（台灣蝦皮分潤＋動手做清單起跑）
 
 ---
 
@@ -339,9 +339,10 @@ export type SocialPlatform = 'x' | 'threads' | 'instagram' | 'line';
 
 ### Milestone 10：獨立網域上線 ＋ Google 廣告版位（AdSense）
 - [x] **Cloudflare Pages 免費上線與動態網域支援：** 選定通用品牌名稱 **`mirudeck`** 並成功部署至 Cloudflare Pages（`https://mirudeck.pages.dev/`，零主機費、根路徑 `/`、推上 `main` 自動重新部署）；實作 `src/lib/siteOrigin.ts`（含單元測試），讓 PNG 施工圖浮水印、1:1 A4 描圖底紙頁尾浮水印與社群分享首頁網址自動跟隨當前公開部署網域
-- [ ] **正式獨立頂級網域（Custom Domain）：** 待初步流量驗證順利後，購買同名正式網域（如 `mirudeck.com`）綁定至同一個 Cloudflare Pages 專案（保留未來以子網域如 `deco.mirudeck.com`／其他工具擴充之彈性，並符合 Google AdSense 根網域審核資格）
-- [ ] 規劃不干擾畫布操作與手機體驗的 Google AdSense 廣告版位配置（桌機／手機響應式安全區域）
-- [ ] 補上隱私權政策（Privacy Policy）、關於本站／使用說明（About / Guide）等 AdSense 審核必備頁面與靜態廣告腳本載入設定
+- [x] **Google AdSense 安全廣告架構（環境變數控管、零干擾）：** 建立 `src/lib/adsense.ts`（含 5 項單元測試）、`<AdSenseSlot />` 與 `layout.tsx` 條件式 `<Script>` ＋ `<meta name="google-adsense-account">`，僅於設定合法 `NEXT_PUBLIC_ADSENSE_CLIENT`（`ca-pub-...`）與 Slot ID 時啟用（未設定時自動收合為 `null`、零留白且 100% 維持零外部請求隱私契約）；版位嚴格限定於「桌機工作室頁尾下方（`hidden lg:flex`）」與「`/about/`、`/privacy/` 頁尾」，絕不侵入行動端 `h-dvh` 固定畫布或匯出彈窗
+- [x] **AdSense 審核必備 4 語合規與指南頁：** 新增全 4 語（`zh-TW` / `ja` / `ko` / `en`）靜態頁面 `/about/`（MiruDeck 關於與 B8 手作指南：四大特色、B8 76×101mm / 69×98mm / 65% 安全區規格、四步驟與 5 大 FAQ，預防工具站被判低價值內容）與 `/privacy/`（隱私權政策、本機零上傳保證、`localStorage`/`IndexedDB` 清除說明、Google AdSense 與 DoubleClick Cookie 退出連結、未來聯盟行銷揭露），並於桌機頁尾與手機「匯出」下拉選單底部提供零空間損耗入口
+- [x] **SEO、社群 OG 預覽卡與啟用文件：** 補齊向量 favicon（`src/app/icon.svg`）、1200×630 社群分享預覽圖（`public/og-cover.png`）、完整 OpenGraph / Twitter Card Metadata、靜態 `robots.txt` 與 `sitemap.xml`（`export const dynamic = 'force-static'`）、`.env.example` 與 `docs/ADSENSE_SETUP.md` 啟用指南；全站 4 語防洩漏測試（`i18n.test.ts`）與跨裝置 E2E（`e2e/info-and-seo.spec.ts`）皆已補齊驗證
+- [ ] **正式獨立頂級網域與 AdSense 送審（營運期手動設定）：** 待流量驗證準備就緒時，購買正式網域（如 `mirudeck.com`）綁定至 Cloudflare Pages 專案，並依 `docs/ADSENSE_SETUP.md` 補上 `public/ads.txt` 與 Cloudflare Production 環境變數送審啟用
 
 ### Milestone 11：台灣蝦皮分潤與「動手做指南＆推薦材料道具」（台灣平台擴散起跑點）
 - [ ] **Checkpoint 1（「照草稿動手做」體驗包裝＋精準材料與道具清單＋免費教學導流）：**
@@ -401,3 +402,4 @@ export type SocialPlatform = 'x' | 'threads' | 'instagram' | 'line';
 * **2026-12-28：** 完成 **日／韓／英三語獨立母語盲審並全量套用 P0＋P1 升級與複驗**：修正 `src/lib/materialResolver.ts` 韓文花色拼接殘留日文全形 `・` 之程式 bug；全面升級 `src/i18n/messages/{ja,ko,en}.ts`、`catalog.ts` 與 `curatedNames.ts`（120 組色票全掃：清零日文殘留中文詞 `香檳金`／`内蔵`／`試着`／`自由色`／`閃膜`／`落書心` 等、去除 HARIBO／Blackpink／Barbie 等商標、統一韓文 `~어요` 語氣與圈內搭詞、將英文術語升級為歐美 K-pop 手作圈常用之 `Ruffle Ribbon Deco`／`Decoden Cream`／`Clear Overlay`／`Design Card`／`Placement Guide`／`#polco` 與修正 `nonShareableWarning` 單複數文法）；擴充 `src/i18n/i18n.test.ts` 封鎖新規詞彙，並補強 `OverlayPanel`／`SwatchPanel`／`LayerInspector` `shrink-0 whitespace-nowrap` 排版防折行；重跑審校表、Vitest（15 檔／80 項）、TypeScript、Next.js 靜態建置、8 張四語截圖視覺複驗與 13 項 Playwright E2E 全數通過。
 * **2026-12-30：** 新增動態網域解析模組 `src/lib/siteOrigin.ts`（含 4 項單元測試，全站共 16 檔／84 項 Vitest 通過），讓 PNG 施工圖、A4 1:1 描圖底紙浮水印與社群分享首頁網址自動跟隨目前公開網域；並以通用品牌名 **`mirudeck`** 正式部署上線至 Cloudflare Pages（`https://mirudeck.pages.dev/`，根路徑 `/`、推 `main` 自動重新部署），保留未來升級 `mirudeck.com` 與子網域擴充其他工具之彈性。
 * **2026-12-30：** 全面校正全站邊框、52 款內建配件與內建透明片 SVG 顯色與投影圖層順序：(1) 將 `B8Stage`、`exportCard`（PNG）與 `stencilExport`（A4 PDF）之 `multiply` 投影下移至各自主體層下方（邊框投影→邊框主體→配件投影→配件主體），徹底消除先前投影壓在物件正面造成純白變灰與選色失準的問題；(2) 移除實心邊框與配件上殘留之 `fill-opacity < 1`（原 `0.72`～`0.97`）與無上色灰底（`mangaVectorStyle.ts` `#ECE9F1`、`cream_crown` `#F4F2F7`、`ribbon_lace_up` 交叉灰圓等），確保未上色 `#FFFFFF` 100% 呈現純白實色黑線稿、上色與色票對準；(3) 透明類配件（泡泡／冰塊／水滴）保留專屬晶透半透明度並移除中心暗灰底影防透灰；(4) 修正微透雪紡（`sheer_organdy`）於蝴蝶結、領結、緞帶邊框與花色縮圖之內鎖邊位置，確保外輪廓始終維持俐落黑邊；補齊 `svgRenderer.test.ts` 全量純白／透明件／雪紡黑邊防呆驗證，通過 16 檔／85 項 Vitest ＋ TypeScript ＋ 靜態建置 ＋ 13 項 Playwright E2E。
+* **2026-12-30：** 完成 **Milestone 10（Google AdSense 安全版位架構、4 語關於指南與隱私權政策、SEO 與社群 OG 預覽卡）**：(1) 建立 `src/lib/adsense.ts`（含 5 項單元測試）、`<AdSenseSlot />` 與 `layout.tsx` 條件式 AdSense 腳本與 `google-adsense-account` meta（未設環境變數時完全收合零外部請求，版位嚴格限定於桌機頁尾與資訊頁尾，不侵入行動端畫布與彈窗）；(2) 新增全 4 語靜態頁面 `/about/`（MiruDeck 關於、B8 實體尺寸規格、四步驟與 5 大 FAQ）與 `/privacy/`（本機零上傳保證、IndexedDB 清除方式、Google AdSense 與 DoubleClick Cookie 退出連結、分潤揭露），並提供桌機頁尾與手機「匯出」選單底部入口（採 `resolveStaticRoute()` 原生靜態導頁，避開 Next.js 16 Windows 靜態匯出 RSC `.txt` 預抓 404）；(3) 補齊 `src/app/icon.svg`、`public/og-cover.png`（1200×630）、`robots.txt`、`sitemap.xml`、`.env.example` 與 `docs/ADSENSE_SETUP.md`；通過 17 檔／90 項 Vitest（含 4 語指南與隱私頁零語系洩漏驗證）＋ TypeScript ＋ 靜態建置 ＋ 17 項跨裝置 Playwright E2E（桌機 Chromium ＋ iPhone 13 Mobile WebKit）。

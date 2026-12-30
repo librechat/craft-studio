@@ -422,4 +422,12 @@ export const ZH_TW_MESSAGES: Messages = {
     exportFailed: '施工圖合成失敗，請重新嘗試。',
     stencilFailed: '1:1 描圖底紙產生失敗，請重新嘗試。',
   },
+  footer: {
+    aboutGuide: '關於與使用指南',
+    privacyPolicy: '隱私權政策',
+    adLabel: '廣告',
+    backToStudio: '返回試妝工作室',
+    siteInfoHeading: '網站資訊',
+    copyright: '© {year} MiruDeck · 全程本機運算，絕不上傳小卡',
+  },
 };

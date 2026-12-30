@@ -30,6 +30,10 @@ import {
   SUPPORTED_LOCALES,
 } from '@/i18n';
 import {
+  ABOUT_PAGE_CONTENT,
+  PRIVACY_PAGE_CONTENT,
+} from '@/i18n/infoPages';
+import {
   classifyMaterialColor,
   generateSupportPaletteList,
   PALETTE_STYLE_ORDER,
@@ -471,6 +475,46 @@ describe('i18n 語系洩漏防呆與 {placeholder} 一致性驗證（M9 細修�
           [`curated.${id}.tagline`, entry[loc].tagline]
         );
       }
+
+      // 7. About & Privacy pages (M10)
+      const about = ABOUT_PAGE_CONTENT[loc];
+      items.push(
+        ['about.pageTitle', about.pageTitle],
+        ['about.title', about.title],
+        ['about.lead', about.lead],
+        ['about.ctaLabel', about.ctaLabel],
+        ['about.highlightsHeading', about.highlightsHeading],
+        ['about.specsHeading', about.specsHeading],
+        ['about.specsIntro', about.specsIntro],
+        ['about.stepsHeading', about.stepsHeading],
+        ['about.faqHeading', about.faqHeading]
+      );
+      about.highlights.forEach((h, i) => {
+        items.push([`about.highlights[${i}].title`, h.title], [`about.highlights[${i}].body`, h.body]);
+      });
+      about.specs.forEach((s, i) => {
+        items.push([`about.specs[${i}].label`, s.label], [`about.specs[${i}].note`, s.note]);
+      });
+      about.steps.forEach((s, i) => {
+        items.push([`about.steps[${i}].title`, s.title], [`about.steps[${i}].body`, s.body]);
+      });
+      about.faqs.forEach((f, i) => {
+        items.push([`about.faqs[${i}].q`, f.q], [`about.faqs[${i}].a`, f.a]);
+      });
+
+      const privacy = PRIVACY_PAGE_CONTENT[loc];
+      items.push(
+        ['privacy.pageTitle', privacy.pageTitle],
+        ['privacy.title', privacy.title],
+        ['privacy.updatedLabel', privacy.updatedLabel],
+        ['privacy.summaryCallout', privacy.summaryCallout]
+      );
+      privacy.sections.forEach((sec) => {
+        items.push([`privacy.${sec.id}.title`, sec.title]);
+        sec.paragraphs.forEach((p, i) => items.push([`privacy.${sec.id}.p[${i}]`, p]));
+        sec.bullets?.forEach((b, i) => items.push([`privacy.${sec.id}.b[${i}]`, b]));
+        sec.links?.forEach((l, i) => items.push([`privacy.${sec.id}.l[${i}]`, l.label]));
+      });
 
       return items;
     };

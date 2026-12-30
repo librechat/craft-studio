@@ -67,6 +67,7 @@ const SECTION_TITLES = {
   share: '社群分享預填文案與 Hashtags（share）',
   materials: '材料清單與在地化採購單位（materials）',
   errors: '錯誤防呆提示（errors）',
+  footer: '頁尾、關於與隱私導覽（footer）',
 };
 
 const lines = [];

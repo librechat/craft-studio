@@ -52,9 +52,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const meta = LOCALE_META[locale];
-    const msg = getMessages(locale);
     document.documentElement.lang = meta.htmlLang;
-    document.title = msg.meta.pageTitle;
   }, [locale]);
 
   const setLocale = useCallback((next: Locale) => {

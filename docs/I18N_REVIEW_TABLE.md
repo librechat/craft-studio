@@ -476,6 +476,17 @@
 | `errors.exportFailed` | 施工圖合成失敗，請重新嘗試。 | レシピ画像の生成に失敗しました。もう一度お試しください。 | 도안 이미지 합성에 실패했습니다. 다시 시도해 주세요. | Failed to generate design card PNG. Please try again. |
 | `errors.stencilFailed` | 1:1 描圖底紙產生失敗，請重新嘗試。 | 1:1 配置ガイド台紙の生成に失敗しました。もう一度お試しください。 | 1:1 A4 가이드 생성에 실패했습니다. 다시 시도해 주세요. | Failed to generate the 1:1 A4 placement guide. Please try again. |
 
+### 2.14 頁尾、關於與隱私導覽（footer）
+
+| Key | 繁中 (zh-TW) | 日本語 (ja) | 한국어 (ko) | English (en) |
+| :--- | :--- | :--- | :--- | :--- |
+| `footer.aboutGuide` | 關於與使用指南 | 使い方・サイト案内 | 소개 및 사용 가이드 | About & Guide |
+| `footer.privacyPolicy` | 隱私權政策 | プライバシーポリシー | 개인정보 처리방침 | Privacy Policy |
+| `footer.adLabel` | 廣告 | 広告 | 광고 | Advertisement |
+| `footer.backToStudio` | 返回試妝工作室 | デコスタジオに戻る | 스튜디오로 돌아가기 | Back to Studio |
+| `footer.siteInfoHeading` | 網站資訊 | サイト案内 | 사이트 안내 | Site Info |
+| `footer.copyright` | © {year} MiruDeck · 全程本機運算，絕不上傳小卡 | © {year} MiruDeck · ブラウザ内完結・画像アップロードなし | © {year} MiruDeck · 브라우저 로컬 처리 · 사진 업로드 없음 | © {year} MiruDeck · 100% Local Processing · Zero Uploads |
+
 ## 3. 風格、花色、透明片、配件與色系目錄（`src/i18n/catalog.ts`）
 
 ### 3.1 卡套風格套版（3 套）

@@ -422,4 +422,12 @@ export const EN_MESSAGES: Messages = {
     exportFailed: 'Failed to generate design card PNG. Please try again.',
     stencilFailed: 'Failed to generate the 1:1 A4 placement guide. Please try again.',
   },
+  footer: {
+    aboutGuide: 'About & Guide',
+    privacyPolicy: 'Privacy Policy',
+    adLabel: 'Advertisement',
+    backToStudio: 'Back to Studio',
+    siteInfoHeading: 'Site Info',
+    copyright: '© {year} MiruDeck · 100% Local Processing · Zero Uploads',
+  },
 };

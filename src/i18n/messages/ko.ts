@@ -422,4 +422,12 @@ export const KO_MESSAGES: Messages = {
     exportFailed: '도안 이미지 합성에 실패했습니다. 다시 시도해 주세요.',
     stencilFailed: '1:1 A4 가이드 생성에 실패했습니다. 다시 시도해 주세요.',
   },
+  footer: {
+    aboutGuide: '소개 및 사용 가이드',
+    privacyPolicy: '개인정보 처리방침',
+    adLabel: '광고',
+    backToStudio: '스튜디오로 돌아가기',
+    siteInfoHeading: '사이트 안내',
+    copyright: '© {year} MiruDeck · 브라우저 로컬 처리 · 사진 업로드 없음',
+  },
 };

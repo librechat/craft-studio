@@ -419,4 +419,12 @@ export interface Messages {
     exportFailed: string;
     stencilFailed: string;
   };
+  footer: {
+    aboutGuide: string;
+    privacyPolicy: string;
+    adLabel: string;
+    backToStudio: string;
+    siteInfoHeading: string;
+    copyright: string;
+  };
 }

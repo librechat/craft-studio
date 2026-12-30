@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import {
   AlertTriangle,
+  BookOpen,
   Check,
   ChevronDown,
   ChevronUp,
@@ -20,6 +21,7 @@ import {
   Ruler,
   Shapes,
   Share2,
+  Shield,
   ShieldCheck,
   Sparkles,
   Undo2,
@@ -40,6 +42,7 @@ import {
   recolorDesignWithPalette,
   updateRibbonBorderConfig,
 } from '@/data/templates';
+import { resolveStaticRoute } from '@/lib/adsense';
 import { trackEvent } from '@/lib/analytics';
 import {
   computeOverlayLayout,
@@ -126,6 +129,7 @@ import {
 import { LanguageSwitcher, useI18n } from '@/i18n/I18nProvider';
 import { useUndoHistory } from '@/hooks/useUndoHistory';
 import { DEFAULT_HISTORY_LIMIT } from '@/lib/historyStack';
+import { AdSenseSlot } from './AdSenseSlot';
 import { B8Stage } from './B8Stage';
 import { ExportShareModal } from './ExportShareModal';
 import { LayerInspector } from './LayerInspector';
@@ -191,6 +195,11 @@ export function StudioWorkspace({
   colorExtractor = defaultColorExtractor,
 }: StudioWorkspaceProps) {
   const { locale, messages, format } = useI18n();
+
+  useEffect(() => {
+    document.title = messages.meta.pageTitle;
+  }, [messages.meta.pageTitle]);
+
   const [cardSource, setCardSource] = useState<CardSourceState>({
     url: DEMO_CARD_URL,
     source: 'demo',
@@ -2395,6 +2404,29 @@ export function StudioWorkspace({
                     </p>
                   </div>
                 </button>
+
+                <div className="mt-1.5 border-t border-[#f0e4e0] pt-1.5">
+                  <div className="grid grid-cols-2 gap-1 px-1">
+                    <a
+                      href={resolveStaticRoute('/about/')}
+                      role="menuitem"
+                      onClick={() => setExportMenuOpen(false)}
+                      className="inline-flex items-center justify-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-medium text-zinc-600 transition hover:bg-zinc-100 hover:text-rose-600"
+                    >
+                      <BookOpen className="h-3 w-3 shrink-0" />
+                      <span className="truncate">{messages.footer.aboutGuide}</span>
+                    </a>
+                    <a
+                      href={resolveStaticRoute('/privacy/')}
+                      role="menuitem"
+                      onClick={() => setExportMenuOpen(false)}
+                      className="inline-flex items-center justify-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-medium text-zinc-600 transition hover:bg-zinc-100 hover:text-rose-600"
+                    >
+                      <Shield className="h-3 w-3 shrink-0" />
+                      <span className="truncate">{messages.footer.privacyPolicy}</span>
+                    </a>
+                  </div>
+                </div>
               </div>
             )}
           </div>
@@ -2744,6 +2776,36 @@ export function StudioWorkspace({
           })}
         </nav>
       </main>
+
+      {/* Milestone 10：桌機專屬安全廣告版位（未設定環境變數時自動收合）與關於／隱私頁尾 */}
+      <div className="hidden lg:mt-6 lg:flex lg:flex-col lg:gap-4">
+        <AdSenseSlot placement="studioFooter" />
+        <footer className="flex items-center justify-between gap-4 border-t border-[#efe2de] pt-3.5 pb-1 text-xs text-zinc-500">
+          <p className="inline-flex items-center gap-1.5">
+            <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+            <span>{format(messages.footer.copyright, { year: 2026 })}</span>
+          </p>
+          <nav
+            aria-label={messages.footer.siteInfoHeading}
+            className="flex items-center gap-4"
+          >
+            <a
+              href={resolveStaticRoute('/about/')}
+              className="inline-flex items-center gap-1 font-medium text-zinc-600 transition hover:text-rose-600"
+            >
+              <BookOpen className="h-3.5 w-3.5" />
+              <span>{messages.footer.aboutGuide}</span>
+            </a>
+            <a
+              href={resolveStaticRoute('/privacy/')}
+              className="inline-flex items-center gap-1 font-medium text-zinc-600 transition hover:text-rose-600"
+            >
+              <Shield className="h-3.5 w-3.5" />
+              <span>{messages.footer.privacyPolicy}</span>
+            </a>
+          </nav>
+        </footer>
+      </div>
 
       {/* Milestone 4 & 7：PNG 施工圖匯出、社群分享與配方網址帶入切換彈窗 */}
       <ExportShareModal

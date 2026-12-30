@@ -422,4 +422,12 @@ export const JA_MESSAGES: Messages = {
     exportFailed: 'レシピ画像の生成に失敗しました。もう一度お試しください。',
     stencilFailed: '1:1 配置ガイド台紙の生成に失敗しました。もう一度お試しください。',
   },
+  footer: {
+    aboutGuide: '使い方・サイト案内',
+    privacyPolicy: 'プライバシーポリシー',
+    adLabel: '広告',
+    backToStudio: 'デコスタジオに戻る',
+    siteInfoHeading: 'サイト案内',
+    copyright: '© {year} MiruDeck · ブラウザ内完結・画像アップロードなし',
+  },
 };
