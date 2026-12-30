@@ -133,7 +133,7 @@ export const RIBBON_CRAFT_ACCESSORIES: Record<
           <path d="M -8 -4.5 L -42 -19.8 M -8 4.8 L -42 19.8 M 8 -4.5 L 42 -19.8 M 8 4.8 L 42 19.8" fill="none" stroke="${s.goldHighlight}" stroke-width="0.8" stroke-dasharray="3 2.5" stroke-linecap="round"/>
         `
         : s.isSheer
-          ? `<path d="M -6 -6 L -44 -22 C -49 -15 -50 15 -44 22 L -6 6 Z M 6 -6 L 44 -22 C 49 -15 50 15 44 22 L 6 6 Z" fill="none" stroke="${t.fill}" stroke-opacity="0.82" stroke-width="2.1" stroke-linejoin="round"/>`
+          ? `<path d="M -8 -4.5 L -40 -18.5 M -8 4.8 L -40 18.5 M 8 -4.5 L 40 -18.5 M 8 4.8 L 40 18.5" fill="none" stroke="${t.fill}" stroke-opacity="0.72" stroke-width="1.25" stroke-linecap="round"/>`
           : '';
       return `
         ${s.defs}
@@ -218,9 +218,12 @@ export const RIBBON_CRAFT_ACCESSORIES: Record<
           <line x1="${(halfW - 2.5).toFixed(1)}" y1="${(y0 - 1.8).toFixed(1)}" x2="${(-halfW + 2.5).toFixed(1)}" y2="${(y1 - 1.2).toFixed(1)}" stroke="${s.hasGoldEdge ? s.goldStroke : t.detailInk}" stroke-opacity="${s.hasGoldEdge ? '0.95' : (t.detailInkOpacity * 0.35).toFixed(2)}" stroke-width="${s.hasGoldEdge ? '1.35' : '0.75'}" stroke-dasharray="${s.hasGoldEdge ? 'none' : '3 2.5'}"/>
         `;
 
-        // 交叉壓痕陰影（讓上層細帶跨過下層細帶時立體感極強）
+        // 交叉壓痕陰影（未上色純白時不疊灰斑，保留俐落交錯墨線；上色時輕柔壓暗下層細帶）
         const midY = (y0 + y1) * 0.5 - 1.5;
-        const crossShade = `<circle cx="0" cy="${midY.toFixed(1)}" r="4.2" fill="${MANGA_SHADOW_FILL}" fill-opacity="${(0.14 * s.shadowFactor).toFixed(2)}"/>`;
+        const crossShade =
+          !t.isUncoloredWhite && !s.isSheer
+            ? `<circle cx="0" cy="${midY.toFixed(1)}" r="4.2" fill="${t.shade}" fill-opacity="${(t.shadeOpacity * 0.85).toFixed(2)}"/>`
+            : '';
 
         if (leftToRightOver) {
           underStraps.push(strapB, crossShade);
@@ -285,8 +288,8 @@ export const RIBBON_CRAFT_ACCESSORIES: Record<
         const cy = -span * 0.5 + (span * (i + 0.5)) / count;
         petals.push(`
           <g transform="translate(-4 ${cy.toFixed(1)})">
-            <path d="M 0 -7.2 C 9.5 -7.2 13.5 -3.6 13.5 0 C 13.5 3.6 9.5 7.2 0 7.2 Z" fill="${t.fill}" fill-opacity="0.95" stroke="${t.ink}" stroke-width="1.3" stroke-linejoin="round"/>
-            <ellipse cx="6.2" cy="0" rx="2.6" ry="2" fill="#FFFFFF" fill-opacity="0.88" stroke="${t.detailInk}" stroke-opacity="${(t.detailInkOpacity * 0.62).toFixed(2)}" stroke-width="0.8"/>
+            <path d="M 0 -7.2 C 9.5 -7.2 13.5 -3.6 13.5 0 C 13.5 3.6 9.5 7.2 0 7.2 Z" fill="${t.fill}" stroke="${t.ink}" stroke-width="1.3" stroke-linejoin="round"/>
+            <ellipse cx="6.2" cy="0" rx="2.6" ry="2" fill="#FFFFFF" stroke="${t.detailInk}" stroke-opacity="${(t.detailInkOpacity * 0.62).toFixed(2)}" stroke-width="0.8"/>
             <circle cx="15.2" cy="0" r="1.4" fill="${t.fill}" stroke="${t.ink}" stroke-width="0.85"/>
           </g>
         `);
@@ -333,8 +336,8 @@ export const RIBBON_CRAFT_ACCESSORIES: Record<
         const sy = -26 + 50 * u;
         scallops.push(`
           <g transform="translate(${sx.toFixed(1)} ${sy.toFixed(1)}) rotate(-45)">
-            <path d="M -7.4 0 C -7.4 7.5 -3.6 10.6 0 10.6 C 3.6 10.6 7.4 7.5 7.4 0 Z" fill="${t.fill}" fill-opacity="0.96" stroke="${t.ink}" stroke-width="1.25" stroke-linejoin="round"/>
-            <ellipse cx="0" cy="5.4" rx="2.1" ry="1.6" fill="#FFFFFF" fill-opacity="0.88" stroke="${t.detailInk}" stroke-opacity="${(t.detailInkOpacity * 0.6).toFixed(2)}" stroke-width="0.75"/>
+            <path d="M -7.4 0 C -7.4 7.5 -3.6 10.6 0 10.6 C 3.6 10.6 7.4 7.5 7.4 0 Z" fill="${t.fill}" stroke="${t.ink}" stroke-width="1.25" stroke-linejoin="round"/>
+            <ellipse cx="0" cy="5.4" rx="2.1" ry="1.6" fill="#FFFFFF" stroke="${t.detailInk}" stroke-opacity="${(t.detailInkOpacity * 0.6).toFixed(2)}" stroke-width="0.75"/>
             <circle cx="0" cy="12.2" r="1.25" fill="${t.fill}" stroke="${t.ink}" stroke-width="0.8"/>
           </g>
         `);
@@ -344,13 +347,13 @@ export const RIBBON_CRAFT_ACCESSORIES: Record<
         <!-- 斜邊花瓣蕾絲 -->
         ${scallops.join('')}
         <!-- 直角三角形蕾絲主底片（直角位於左上 (-26, -26)） -->
-        <path d="M -26 -26 L 26 -26 L -26 26 Z" fill="${t.fill}" fill-opacity="0.94" stroke="${t.ink}" stroke-width="1.55" stroke-linejoin="round"/>
+        <path d="M -26 -26 L 26 -26 L -26 26 Z" fill="${t.fill}" stroke="${t.ink}" stroke-width="1.55" stroke-linejoin="round"/>
         <!-- 內層鏤空雕花蕾絲紋（花瓣圓孔＋角落車縫線） -->
         <path d="M -21 -21 L 14 -21 M -21 -21 L -21 14" fill="none" stroke="${t.detailInk}" stroke-opacity="${(t.detailInkOpacity * 0.52).toFixed(2)}" stroke-width="0.95" stroke-dasharray="3.5 2.5" stroke-linecap="round"/>
-        <circle cx="-11" cy="-11" r="6.2" fill="#FFFFFF" fill-opacity="0.82" stroke="${t.detailInk}" stroke-opacity="${(t.detailInkOpacity * 0.72).toFixed(2)}" stroke-width="1.05"/>
+        <circle cx="-11" cy="-11" r="6.2" fill="#FFFFFF" stroke="${t.detailInk}" stroke-opacity="${(t.detailInkOpacity * 0.72).toFixed(2)}" stroke-width="1.05"/>
         <circle cx="-11" cy="-11" r="2.2" fill="${t.fill}" stroke="${t.ink}" stroke-width="0.95"/>
-        <circle cx="3" cy="-17" r="2.8" fill="#FFFFFF" fill-opacity="0.85" stroke="${t.detailInk}" stroke-opacity="0.65" stroke-width="0.9"/>
-        <circle cx="-17" cy="3" r="2.8" fill="#FFFFFF" fill-opacity="0.85" stroke="${t.detailInk}" stroke-opacity="0.65" stroke-width="0.9"/>
+        <circle cx="3" cy="-17" r="2.8" fill="#FFFFFF" stroke="${t.detailInk}" stroke-opacity="0.65" stroke-width="0.9"/>
+        <circle cx="-17" cy="3" r="2.8" fill="#FFFFFF" stroke="${t.detailInk}" stroke-opacity="0.65" stroke-width="0.9"/>
       `;
     },
     renderShadow: () => `
@@ -463,7 +466,7 @@ export const RIBBON_CRAFT_ACCESSORIES: Record<
       // 底端精緻金屬菱鑽吊墜
       const tipCharm = `
         <polygon points="0,48 5.2,55.5 0,63 -5.2,55.5" fill="${t.fill}" stroke="${t.ink}" stroke-width="1.45" stroke-linejoin="round"/>
-        <circle cx="0" cy="55.5" r="1.6" fill="#FFFFFF" fill-opacity="0.92"/>
+        <circle cx="0" cy="55.5" r="1.6" fill="#FFFFFF"/>
       `;
       return `${topClasp}${links}${tipCharm}`;
     },
@@ -509,7 +512,7 @@ export const RIBBON_CRAFT_ACCESSORIES: Record<
       const bottomCharm = `
         <circle cx="0" cy="48.5" r="2.2" fill="none" stroke="${t.ink}" stroke-width="1.35"/>
         <polygon points="0,50 4.8,57 0,63.5 -4.8,57" fill="${t.fill}" stroke="${t.ink}" stroke-width="1.4" stroke-linejoin="round"/>
-        <circle cx="-0.8" cy="55.8" r="1.2" fill="#FFFFFF" fill-opacity="0.92"/>
+        <circle cx="-0.8" cy="55.8" r="1.2" fill="#FFFFFF"/>
       `;
       return `${clasps}${links}${bottomCharm}`;
     },
@@ -578,7 +581,7 @@ export const RIBBON_CRAFT_ACCESSORIES: Record<
     dualColor: {
       primaryLabel: '寶石主色',
       accentLabel: '花框輔色',
-      defaultAccentColor: '#D4AF37',
+      defaultAccentColor: '#FFFFFF',
     },
     spawnSlots: [
       { x: 190, y: 34, rotation: 0 },
@@ -600,7 +603,7 @@ export const RIBBON_CRAFT_ACCESSORIES: Record<
         const r = i % 3 === 0 ? 3.5 : 2.7;
         return `
           <circle cx="${bx}" cy="${by}" r="${r}" fill="${frame.fill}" stroke="${frame.ink}" stroke-width="1.25"/>
-          <circle cx="${(Number(bx) - 0.8).toFixed(1)}" cy="${(Number(by) - 0.8).toFixed(1)}" r="0.95" fill="#FFFFFF" fill-opacity="0.9"/>
+          <circle cx="${(Number(bx) - 0.8).toFixed(1)}" cy="${(Number(by) - 0.8).toFixed(1)}" r="0.95" fill="#FFFFFF"/>
         `;
       }).join('');
 
@@ -617,7 +620,7 @@ export const RIBBON_CRAFT_ACCESSORIES: Record<
         <path d="M 0 -15.5 L 0 -10.2 M 11.2 0 L 7.2 0 M 0 15.5 L 0 10.2 M -11.2 0 L -7.2 0 M 8 -10.5 L 6.5 -6.2 M -8 -10.5 L -6.5 -6.2 M 8 10.5 L 6.5 6.2 M -8 10.5 L -6.5 6.2" stroke="${gem.detailInk}" stroke-opacity="${(gem.detailInkOpacity * 0.52).toFixed(2)}" stroke-width="0.8"/>
         <!-- 少女漫晶亮十字閃點高光 -->
         <path d="M -4.2 -11.5 C -3.6 -8.4 -2.3 -7.1 0.8 -6.5 C -2.3 -5.9 -3.6 -4.6 -4.2 -1.5 C -4.8 -4.6 -6.1 -5.9 -9.2 -6.5 C -6.1 -7.1 -4.8 -8.4 -4.2 -11.5 Z" fill="#FFFFFF" stroke="${gem.ink}" stroke-width="0.7" stroke-linejoin="round"/>
-        <circle cx="4.5" cy="8.5" r="1.5" fill="#FFFFFF" fill-opacity="0.9"/>
+        <circle cx="4.5" cy="8.5" r="1.5" fill="#FFFFFF"/>
       `;
     },
     renderShadow: () => `

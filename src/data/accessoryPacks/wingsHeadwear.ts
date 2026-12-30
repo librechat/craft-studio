@@ -214,7 +214,7 @@ export const WINGS_HEADWEAR_ACCESSORIES: Record<
         <!-- 狐耳尖端漫畫漸層感分界線 -->
         <path d="M 35 -21 C 40 -17 44 -14 48 -14" fill="none" stroke="${t.detailInk}" stroke-opacity="${(t.detailInkOpacity * 0.72).toFixed(2)}" stroke-width="1.25" stroke-linecap="round"/>
         <!-- 內耳蓬鬆三簇絨毛 -->
-        <path d="M 17 13 C 19 2 28 -11 41 -17 C 41 -4 37 7 31 14 L 26 9 L 23 14 L 19 10 Z" fill="#FFFFFF" fill-opacity="${t.isUncoloredWhite ? '1' : '0.88'}" stroke="${t.ink}" stroke-width="1.2" stroke-linejoin="round"/>
+        <path d="M 17 13 C 19 2 28 -11 41 -17 C 41 -4 37 7 31 14 L 26 9 L 23 14 L 19 10 Z" fill="#FFFFFF" stroke="${t.ink}" stroke-width="1.2" stroke-linejoin="round"/>
       `;
       return `<g>${oneEar}</g><g transform="scale(-1 1)">${oneEar}</g>`;
     },

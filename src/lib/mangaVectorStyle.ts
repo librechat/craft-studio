@@ -83,7 +83,7 @@ export interface MangaFillTokens {
 export function buildMangaTokens(rawHex: string, fallback = '#FFFFFF'): MangaFillTokens {
   const fill = sanitizeHex(rawHex, fallback);
   const lum = getHexLuminance(fill);
-  const isUncoloredWhite = lum >= 0.965;
+  const isUncoloredWhite = fill === '#FFFFFF';
   const isVeryDark = lum < 0.22;
 
   return {
@@ -92,17 +92,17 @@ export function buildMangaTokens(rawHex: string, fallback = '#FFFFFF'): MangaFil
     detailInk: isVeryDark ? '#FFFFFF' : MANGA_INK,
     detailInkOpacity: isVeryDark ? 0.56 : isUncoloredWhite ? 0.88 : 0.72,
     shade: isUncoloredWhite
-      ? '#ECE9F1'
+      ? '#FFFFFF'
       : isVeryDark
         ? '#0A080D'
-        : mixHex(fill, '#26172C', 0.24),
-    shadeOpacity: isUncoloredWhite ? 0.42 : isVeryDark ? 0.45 : 0.36,
+        : mixHex(fill, '#1F1A22', 0.16),
+    shadeOpacity: isUncoloredWhite ? 0 : isVeryDark ? 0.38 : 0.24,
     tint: isUncoloredWhite
       ? '#FFFFFF'
       : isVeryDark
         ? '#FFFFFF'
         : mixHex(fill, '#FFFFFF', 0.55),
-    tintOpacity: isUncoloredWhite ? 0 : isVeryDark ? 0.18 : 0.55,
+    tintOpacity: isUncoloredWhite ? 0 : isVeryDark ? 0.18 : 0.5,
     glintOpacity: isUncoloredWhite ? 0 : isVeryDark ? 0.78 : 0.88,
     isUncoloredWhite,
     isVeryDark,

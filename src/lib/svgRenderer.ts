@@ -29,10 +29,18 @@ export interface TwoLayerRenderModel {
 }
 
 export interface TwoLayerSvgStrings {
-  /** 主體裝飾層 SVG（具體 Hex 色碼，無 foreignObject，含出血邊避免突出配件被裁切） */
+  /** 主體裝飾層完整 SVG（邊框＋配件，具體 Hex 色碼，無 foreignObject，含出血邊） */
   decorSvg: string;
-  /** 光影立體層 SVG（搭配 mix-blend-mode: multiply / Canvas multiply 合成） */
+  /** 光影立體層完整 SVG（邊框投影＋配件投影，相容既有呼叫端） */
   shadowSvg: string;
+  /** 獨立底層邊框主體 SVG（繪於 borderShadowSvg 之上，確保 100% 精準顯色零灰霧） */
+  borderDecorSvg: string;
+  /** 獨立底層邊框投影 SVG（以 multiply 繪於 borderDecorSvg 下方） */
+  borderShadowSvg: string;
+  /** 獨立表層配件主體 SVG（繪於 itemShadowSvg 之上，確保 100% 精準顯色零灰霧） */
+  itemDecorSvg: string;
+  /** 獨立表層配件投影 SVG（以 multiply 繪於 borderDecorSvg 之上、itemDecorSvg 之下） */
+  itemShadowSvg: string;
   /** 四周外擴出血量（B8 座標單位，供 M4 Canvas 精準對齊貼合用） */
   bleed: number;
   width: number;
@@ -94,36 +102,49 @@ export function buildTwoLayerSvgStrings(
       ? getCarrierViewBox(carrier)
       : `${-safeBleed} ${-safeBleed} ${width} ${height}`;
 
-  const rawDecorBody = [
-    ...borders.map(
-      (seg) => `<g data-border-segment="${seg.id}">${seg.decorMarkup}</g>`
-    ),
-    ...items.map(
+  const rawBorderDecorBody = borders
+    .map((seg) => `<g data-border-segment="${seg.id}">${seg.decorMarkup}</g>`)
+    .join('\n');
+  const rawItemDecorBody = items
+    .map(
       (entry) =>
         `<g data-decor-item="${entry.item.instanceId}" transform="${entry.transform}">${entry.decorMarkup}</g>`
-    ),
-  ].join('\n');
+    )
+    .join('\n');
+
+  const rawDecorBody = [rawBorderDecorBody, rawItemDecorBody]
+    .filter(Boolean)
+    .join('\n');
 
   // 將所有緞帶花色 <defs> 提升合併至單一根層 <defs>，確保 iOS Safari / LINE WebView Canvas 100% 正常渲染
-  const { defsBlock, body: decorBody } = hoistSvgDefs(rawDecorBody);
+  const hoistedAll = hoistSvgDefs(rawDecorBody);
+  const hoistedBorders = hoistSvgDefs(rawBorderDecorBody);
+  const hoistedItems = hoistSvgDefs(rawItemDecorBody);
 
-  const shadowBody = [
-    ...borders.map(
-      (seg) => `<g data-border-shadow="${seg.id}">${seg.shadowMarkup}</g>`
-    ),
-    ...items.map(
+  const borderShadowBody = borders
+    .map((seg) => `<g data-border-shadow="${seg.id}">${seg.shadowMarkup}</g>`)
+    .join('\n');
+  const itemShadowBody = items
+    .map(
       (entry) =>
         `<g data-decor-shadow="${entry.item.instanceId}" transform="${entry.transform}">${entry.shadowMarkup}</g>`
-    ),
-  ].join('\n');
+    )
+    .join('\n');
+  const shadowBody = [borderShadowBody, itemShadowBody].filter(Boolean).join('\n');
 
   const svgOpen = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}" width="${width}" height="${height}">`;
+  const wrapSvg = (defsBlock: string, body: string) =>
+    defsBlock
+      ? `${svgOpen}\n${defsBlock}\n${body}\n</svg>`
+      : `${svgOpen}\n${body}\n</svg>`;
 
   return {
-    decorSvg: defsBlock
-      ? `${svgOpen}\n${defsBlock}\n${decorBody}\n</svg>`
-      : `${svgOpen}\n${decorBody}\n</svg>`,
+    decorSvg: wrapSvg(hoistedAll.defsBlock, hoistedAll.body),
     shadowSvg: `${svgOpen}\n${shadowBody}\n</svg>`,
+    borderDecorSvg: wrapSvg(hoistedBorders.defsBlock, hoistedBorders.body),
+    borderShadowSvg: `${svgOpen}\n${borderShadowBody}\n</svg>`,
+    itemDecorSvg: wrapSvg(hoistedItems.defsBlock, hoistedItems.body),
+    itemShadowSvg: `${svgOpen}\n${itemShadowBody}\n</svg>`,
     bleed: safeBleed,
     width,
     height,

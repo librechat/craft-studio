@@ -55,7 +55,7 @@ export const NATURE_CHARM_ACCESSORIES: Record<
       return `
         ${petals}
         <circle cx="0" cy="0" r="7.2" fill="${centerFill}" stroke="${t.ink}" stroke-width="1.65"/>
-        <circle cx="-2" cy="-2" r="1.4" fill="#FFFFFF" fill-opacity="0.9"/>
+        <circle cx="-2" cy="-2" r="1.4" fill="#FFFFFF"/>
         <circle cx="2" cy="1.8" r="0.9" fill="${t.ink}" fill-opacity="0.5"/>
         <circle cx="-1.8" cy="2.2" r="0.9" fill="${t.ink}" fill-opacity="0.5"/>
       `;
@@ -171,7 +171,7 @@ export const NATURE_CHARM_ACCESSORIES: Record<
     `,
   },
 
-  /** 泡泡（透亮肥皂／氣泡群貼紙） */
+  /** 泡泡（透亮肥皂／氣泡群貼紙，保持晶透半透明感且不疊灰影） */
   clear_bubble: {
     typeId: 'clear_bubble',
     name: '透明泡泡',
@@ -186,29 +186,26 @@ export const NATURE_CHARM_ACCESSORIES: Record<
     spawnSlots: NATURE_CHARM_SLOTS,
     renderDecor: (item) => {
       const t = buildMangaTokens(item.color, '#FFFFFF');
-      const fillOpacity = t.isUncoloredWhite ? '0.68' : '0.32';
+      const fillOpacity = t.isUncoloredWhite ? '0.32' : '0.42';
       return `
-        <!-- 主透亮大泡泡 -->
+        <!-- 主透亮大泡泡（保持晶透透明度＋純白高光＋俐落黑邊） -->
         <circle cx="-4" cy="2" r="17.5" fill="${t.fill}" fill-opacity="${fillOpacity}" stroke="${t.ink}" stroke-width="1.65"/>
-        <path d="M -14 -4 C -13 -10 -7 -13 -2 -12.5" fill="none" stroke="#FFFFFF" stroke-opacity="0.95" stroke-width="3" stroke-linecap="round"/>
-        <path d="M -14 -4 C -13 -10 -7 -13 -2 -12.5" fill="none" stroke="${t.ink}" stroke-opacity="0.28" stroke-width="0.7" stroke-linecap="round"/>
-        <circle cx="-13.5" cy="3.5" r="2" fill="#FFFFFF" fill-opacity="0.95"/>
+        <path d="M -14 -4 C -13 -10 -7 -13 -2 -12.5" fill="none" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round"/>
+        <path d="M -14 -4 C -13 -10 -7 -13 -2 -12.5" fill="none" stroke="${t.ink}" stroke-opacity="0.32" stroke-width="0.7" stroke-linecap="round"/>
+        <circle cx="-13.5" cy="3.5" r="2" fill="#FFFFFF"/>
         <path d="M 4 12 C 7.5 10.5 9.5 7.5 10 4" fill="none" stroke="${t.detailInk}" stroke-opacity="${(t.detailInkOpacity * 0.45).toFixed(2)}" stroke-width="1.15" stroke-linecap="round"/>
         <!-- 右上伴生中泡泡 -->
         <circle cx="17.5" cy="-14" r="8.2" fill="${t.fill}" fill-opacity="${fillOpacity}" stroke="${t.ink}" stroke-width="1.5"/>
-        <path d="M 13.5 -17.5 C 14.5 -19.5 16.5 -20 18.5 -19.5" fill="none" stroke="#FFFFFF" stroke-opacity="0.95" stroke-width="1.9" stroke-linecap="round"/>
+        <path d="M 13.5 -17.5 C 14.5 -19.5 16.5 -20 18.5 -19.5" fill="none" stroke="#FFFFFF" stroke-width="1.9" stroke-linecap="round"/>
         <!-- 右下迷你氣泡 -->
         <circle cx="20" cy="12" r="4.8" fill="${t.fill}" fill-opacity="${fillOpacity}" stroke="${t.ink}" stroke-width="1.35"/>
-        <circle cx="18.6" cy="10.6" r="1.2" fill="#FFFFFF" fill-opacity="0.95"/>
+        <circle cx="18.6" cy="10.6" r="1.2" fill="#FFFFFF"/>
       `;
     },
-    renderShadow: () => `
-      <circle cx="-2" cy="5" r="17" fill="${MANGA_SHADOW_FILL}" fill-opacity="0.1"/>
-      <circle cx="19" cy="-12" r="7.8" fill="${MANGA_SHADOW_FILL}" fill-opacity="0.09"/>
-    `,
+    renderShadow: () => '',
   },
 
-  /** 冰塊（日韓熱門「氷パーツ」晶透切角冰塊） */
+  /** 冰塊（日韓熱門「氷パーツ」晶透切角冰塊，保持透明晶透質感且無底灰影） */
   clear_ice_cube: {
     typeId: 'clear_ice_cube',
     name: '透明冰塊',
@@ -223,24 +220,22 @@ export const NATURE_CHARM_ACCESSORIES: Record<
     spawnSlots: NATURE_CHARM_SLOTS,
     renderDecor: (item) => {
       const t = buildMangaTokens(item.color, '#FFFFFF');
-      const fillOpacity = t.isUncoloredWhite ? '0.78' : '0.42';
+      const fillOpacity = t.isUncoloredWhite ? '0.42' : '0.5';
       return `
-        <!-- 融化感圓潤立體冰塊外廓 -->
+        <!-- 融化感圓潤立體冰塊外廓（晶透半透明＋俐落黑邊） -->
         <path d="M -16 -20 C -6 -22 8 -22 17 -19 C 22 -12 22 6 19 16 C 12 22 -8 22 -17 18 C -22 10 -22 -10 -16 -20 Z" fill="${t.fill}" fill-opacity="${fillOpacity}" stroke="${t.ink}" stroke-width="1.75" stroke-linejoin="round"/>
         <!-- 內折射立體稜面線 -->
         <path d="M -11 -12 C -3 -13 6 -13 11 -10 C 13 -3 13 6 10 11 C 3 13 -6 13 -11 10 C -13 3 -13 -5 -11 -12 Z" fill="#FFFFFF" fill-opacity="0.34" stroke="${t.detailInk}" stroke-opacity="${(t.detailInkOpacity * 0.58).toFixed(2)}" stroke-width="1.15" stroke-linejoin="round"/>
         <path d="M -16 -17 L -11 -11 M 16 -17 L 11 -10 M 16 15 L 10 11 M -16 16 L -11 10" stroke="${t.detailInk}" stroke-opacity="${(t.detailInkOpacity * 0.5).toFixed(2)}" stroke-width="1" stroke-linecap="round"/>
         <!-- 晶透高光斜條與小星點 -->
-        <path d="M -8 -7 L 2 -7 L -8 3 Z" fill="#FFFFFF" fill-opacity="0.88"/>
-        <circle cx="6" cy="5" r="2.2" fill="#FFFFFF" fill-opacity="0.9"/>
+        <path d="M -8 -7 L 2 -7 L -8 3 Z" fill="#FFFFFF"/>
+        <circle cx="6" cy="5" r="2.2" fill="#FFFFFF"/>
       `;
     },
-    renderShadow: () => `
-      <rect x="-18" y="-17" width="40" height="40" rx="11" fill="${MANGA_SHADOW_FILL}" fill-opacity="0.12"/>
-    `,
+    renderShadow: () => '',
   },
 
-  /** 水滴（晶透露珠水滴組） */
+  /** 水滴（晶透露珠水滴組，保持晶透半透明且無底灰影） */
   clear_water_drop: {
     typeId: 'clear_water_drop',
     name: '透明水滴',
@@ -255,21 +250,19 @@ export const NATURE_CHARM_ACCESSORIES: Record<
     spawnSlots: NATURE_CHARM_SLOTS,
     renderDecor: (item) => {
       const t = buildMangaTokens(item.color, '#FFFFFF');
-      const fillOpacity = t.isUncoloredWhite ? '0.76' : '0.45';
+      const fillOpacity = t.isUncoloredWhite ? '0.38' : '0.48';
       return `
-        <!-- 主水滴 -->
+        <!-- 主水滴（保持晶透半透明＋純白反光＋俐落黑邊） -->
         <path d="M -3 -24 C 5 -11 14 -1 14 9 C 14 18.5 6.5 25 -3 25 C -12.5 25 -20 18.5 -20 9 C -20 -1 -11 -11 -3 -24 Z" fill="${t.fill}" fill-opacity="${fillOpacity}" stroke="${t.ink}" stroke-width="1.75" stroke-linejoin="round"/>
-        <path d="M -12 5 C -13 11 -10 16 -5 18" fill="none" stroke="#FFFFFF" stroke-opacity="0.95" stroke-width="2.8" stroke-linecap="round"/>
-        <circle cx="-11.5" cy="-1.5" r="1.9" fill="#FFFFFF" fill-opacity="0.95"/>
+        <path d="M -12 5 C -13 11 -10 16 -5 18" fill="none" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round"/>
+        <circle cx="-11.5" cy="-1.5" r="1.9" fill="#FFFFFF"/>
         <path d="M 5 16 C 8.5 14 10 10.5 10 6.5" fill="none" stroke="${t.detailInk}" stroke-opacity="${(t.detailInkOpacity * 0.45).toFixed(2)}" stroke-width="1.1" stroke-linecap="round"/>
         <!-- 右上小水珠 -->
         <path d="M 18 -14 C 21 -8 24.5 -4 24.5 0 C 24.5 4 21.5 6.8 18 6.8 C 14.5 6.8 11.5 4 11.5 0 C 11.5 -4 15 -8 18 -14 Z" fill="${t.fill}" fill-opacity="${fillOpacity}" stroke="${t.ink}" stroke-width="1.45" stroke-linejoin="round"/>
-        <circle cx="15.4" cy="0.6" r="1.4" fill="#FFFFFF" fill-opacity="0.95"/>
+        <circle cx="15.4" cy="0.6" r="1.4" fill="#FFFFFF"/>
       `;
     },
-    renderShadow: () => `
-      <ellipse cx="-1" cy="11" rx="16.5" ry="15" fill="${MANGA_SHADOW_FILL}" fill-opacity="0.12"/>
-    `,
+    renderShadow: () => '',
   },
 
   /** 十字架（暗黑學院／哥德華麗三葉尖十字架） */
@@ -294,7 +287,7 @@ export const NATURE_CHARM_ACCESSORIES: Record<
         <path d="M 0 -27 C 4.5 -27 6 -23 4 -19 L 4 -9 L 15 -9 C 19 -11 23 -9.5 23 -5 C 23 -0.5 19 1 15 -1 L 4 -1 L 4 21 C 6 25 4.5 30 0 30 C -4.5 30 -6 25 -4 21 L -4 -1 L -15 -1 C -19 1 -23 -0.5 -23 -5 C -23 -9.5 -19 -11 -15 -9 L -4 -9 L -4 -19 C -6 -23 -4.5 -27 0 -27 Z" fill="${t.fill}" stroke="${t.ink}" stroke-width="1.75" stroke-linejoin="round"/>
         <!-- 十字脊線與中央小菱鑽 -->
         <path d="M 0 -22 L 0 24 M -17 -5 L 17 -5" stroke="${t.detailInk}" stroke-opacity="${(t.detailInkOpacity * 0.58).toFixed(2)}" stroke-width="1.05" stroke-linecap="round"/>
-        <polygon points="0,-10.5 5.2,-5 0,0.5 -5.2,-5" fill="#FFFFFF" fill-opacity="0.92" stroke="${t.ink}" stroke-width="1.35" stroke-linejoin="round"/>
+        <polygon points="0,-10.5 5.2,-5 0,0.5 -5.2,-5" fill="#FFFFFF" stroke="${t.ink}" stroke-width="1.35" stroke-linejoin="round"/>
       `;
     },
     renderShadow: () => `

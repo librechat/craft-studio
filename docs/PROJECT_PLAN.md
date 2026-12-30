@@ -2,7 +2,7 @@
 
 > **建立日期：** 2026-12-22  
 > **專案目錄：** `e:\CraftStudio`  
-> **狀態：** Milestone 9（繁中／日／韓／英多語言支援＋在地化採購單位＋三語獨立母語盲審全量優化與 8 張視覺截圖複驗）已完成，下一步為 Milestone 10（獨立網域上線＋Google AdSense）或 Milestone 11（台灣蝦皮分潤起跑）
+> **狀態：** Milestone 9（繁中／日／韓／英多語言支援＋三語盲審優化）與 Cloudflare Pages 上線（`https://mirudeck.pages.dev/`，動態網域浮水印與分享連結）已完成，下一步為 Milestone 10（正式獨立網域＋Google AdSense＋隱私／關於頁）或 Milestone 11（台灣蝦皮分潤＋動手做清單起跑）
 
 ---
 
@@ -338,9 +338,10 @@ export type SocialPlatform = 'x' | 'threads' | 'instagram' | 'line';
   * **三語文案品質防呆與視覺快檢工具：** (1) 於 `src/i18n/i18n.test.ts` 補齊全量字典／目錄／120 組靈感庫之「語系洩漏＋`{placeholder}` 一致性」自動單元測試（含防堵簡／繁中文詞彙滲入日文與日文全形 `・` 滲入韓文材料清單）；(2) 建立 `npm run i18n:review`（`scripts/export-i18n-review.mjs`）自動產出 `docs/I18N_REVIEW_TABLE.md` 四語對照審校表＋推活圈詞彙表＋異模型盲審 Prompt；(3) 建立 `npm run i18n:screenshots`（`scripts/capture-i18n-screenshots.mjs`）自動產出 4 語 × 桌機 1280px／手機 390px 共 8 張視覺快檢圖；(4) 完成日／韓／英三語獨立盲審（P0＋P1 全量套用：修正韓文材料清單日文 `・` 拼接 bug、消除日文翻譯腔與殘留中文詞 `香檳金` 等、去除 HARIBO／Blackpink／Barbie 等品牌商標、改用圈內道地用語 `フリルリボン風`／`保存・共有`／`바깥 와이드 레이스`／`Ruffle Ribbon Deco`／`Decoden Cream`／`Clear Overlay`／`Placement Guide`／`#polco`，並同步修正桌機與 390px 手機折行截斷）
 
 ### Milestone 10：獨立網域上線 ＋ Google 廣告版位（AdSense）
-- [ ] **獨立頂層網域（Custom Domain）與託管升級：** 挑選並購買跨四語通用、不綁死 B8 尺寸（保留 M13 擴充彈性）之短網域（如 Cloudflare Registrar / Porkbun `.com`），取代 `librechat.github.io/craft-studio/` 以提升社群推廣信任度並符合 Google AdSense 審核資格（AdSense 幾乎不核准 `*.github.io` 子網域）；同步評估將靜態部署由 GitHub Pages 轉移至 **Cloudflare Pages**（零主機費、根網域免子路徑、全球 CDN，並原生支援後續 `/go/*` 分潤轉址與動態 OG Functions）
+- [x] **Cloudflare Pages 免費上線與動態網域支援：** 選定通用品牌名稱 **`mirudeck`** 並成功部署至 Cloudflare Pages（`https://mirudeck.pages.dev/`，零主機費、根路徑 `/`、推上 `main` 自動重新部署）；實作 `src/lib/siteOrigin.ts`（含單元測試），讓 PNG 施工圖浮水印、1:1 A4 描圖底紙頁尾浮水印與社群分享首頁網址自動跟隨當前公開部署網域
+- [ ] **正式獨立頂級網域（Custom Domain）：** 待初步流量驗證順利後，購買同名正式網域（如 `mirudeck.com`）綁定至同一個 Cloudflare Pages 專案（保留未來以子網域如 `deco.mirudeck.com`／其他工具擴充之彈性，並符合 Google AdSense 根網域審核資格）
 - [ ] 規劃不干擾畫布操作與手機體驗的 Google AdSense 廣告版位配置（桌機／手機響應式安全區域）
-- [ ] 補上隱私權政策／Cookie 聲明與靜態站點廣告腳本載入設定
+- [ ] 補上隱私權政策（Privacy Policy）、關於本站／使用說明（About / Guide）等 AdSense 審核必備頁面與靜態廣告腳本載入設定
 
 ### Milestone 11：台灣蝦皮分潤與「動手做指南＆推薦材料道具」（台灣平台擴散起跑點）
 - [ ] **Checkpoint 1（「照草稿動手做」體驗包裝＋精準材料與道具清單＋免費教學導流）：**
@@ -398,3 +399,5 @@ export type SocialPlatform = 'x' | 'threads' | 'instagram' | 'line';
 * **2026-12-28：** 依競品調研（`akariamami.booth.pm` 等）與上線前評估補充路線圖待辦：(1) 於 **M9 後續細修**加入「緞帶／蕾絲四語採購單位雙標（台灣碼 / 日本 10cm・1m / 韓國 1마・1m / 歐美 yd・cm）」與「三語自動化洩漏檢查＋4 語對照審校表＋截圖快檢」；(2) 於 **M10** 併入「獨立頂層網域（Custom Domain）與 Cloudflare Pages 託管評估（滿足 AdSense 審核與根網域推廣需求）」；(3) 於 **M11 / M12** 納入「暫不繪製未驗證縫製紙型，改沿用 M5 1:1 底紙並動態導引免費 YouTube 教學搜尋捷徑」。
 * **2026-12-28：** 完成 **Milestone 9 後續細修**：(1) 更新四語緞帶／蕾絲與細鑽邊框之在地化採購單位雙標（台灣碼 / 日本 1m・50cm / 韓國 1마・1m / 歐美 yd・cm）；(2) 擴充 `src/i18n/i18n.test.ts` 驗證全站 UI＋54 配件＋31 色名＋120 靈感庫零語系洩漏且 `{placeholder}` 100% 一致（80/80 通過）；(3) 新增 `npm run i18n:review` 產出 `docs/I18N_REVIEW_TABLE.md`（附推活圈詞彙表與異模型盲審 Prompt）；(4) 新增 `npm run i18n:screenshots` 實拍 8 張四語截圖，實測並修復手機 390px 日／韓／英頂欄標題截斷與桌機日／韓／英數處短標折行省略號（13/13 Playwright E2E 全過）。
 * **2026-12-28：** 完成 **日／韓／英三語獨立母語盲審並全量套用 P0＋P1 升級與複驗**：修正 `src/lib/materialResolver.ts` 韓文花色拼接殘留日文全形 `・` 之程式 bug；全面升級 `src/i18n/messages/{ja,ko,en}.ts`、`catalog.ts` 與 `curatedNames.ts`（120 組色票全掃：清零日文殘留中文詞 `香檳金`／`内蔵`／`試着`／`自由色`／`閃膜`／`落書心` 等、去除 HARIBO／Blackpink／Barbie 等商標、統一韓文 `~어요` 語氣與圈內搭詞、將英文術語升級為歐美 K-pop 手作圈常用之 `Ruffle Ribbon Deco`／`Decoden Cream`／`Clear Overlay`／`Design Card`／`Placement Guide`／`#polco` 與修正 `nonShareableWarning` 單複數文法）；擴充 `src/i18n/i18n.test.ts` 封鎖新規詞彙，並補強 `OverlayPanel`／`SwatchPanel`／`LayerInspector` `shrink-0 whitespace-nowrap` 排版防折行；重跑審校表、Vitest（15 檔／80 項）、TypeScript、Next.js 靜態建置、8 張四語截圖視覺複驗與 13 項 Playwright E2E 全數通過。
+* **2026-12-30：** 新增動態網域解析模組 `src/lib/siteOrigin.ts`（含 4 項單元測試，全站共 16 檔／84 項 Vitest 通過），讓 PNG 施工圖、A4 1:1 描圖底紙浮水印與社群分享首頁網址自動跟隨目前公開網域；並以通用品牌名 **`mirudeck`** 正式部署上線至 Cloudflare Pages（`https://mirudeck.pages.dev/`，根路徑 `/`、推 `main` 自動重新部署），保留未來升級 `mirudeck.com` 與子網域擴充其他工具之彈性。
+* **2026-12-30：** 全面校正全站邊框、52 款內建配件與內建透明片 SVG 顯色與投影圖層順序：(1) 將 `B8Stage`、`exportCard`（PNG）與 `stencilExport`（A4 PDF）之 `multiply` 投影下移至各自主體層下方（邊框投影→邊框主體→配件投影→配件主體），徹底消除先前投影壓在物件正面造成純白變灰與選色失準的問題；(2) 移除實心邊框與配件上殘留之 `fill-opacity < 1`（原 `0.72`～`0.97`）與無上色灰底（`mangaVectorStyle.ts` `#ECE9F1`、`cream_crown` `#F4F2F7`、`ribbon_lace_up` 交叉灰圓等），確保未上色 `#FFFFFF` 100% 呈現純白實色黑線稿、上色與色票對準；(3) 透明類配件（泡泡／冰塊／水滴）保留專屬晶透半透明度並移除中心暗灰底影防透灰；(4) 修正微透雪紡（`sheer_organdy`）於蝴蝶結、領結、緞帶邊框與花色縮圖之內鎖邊位置，確保外輪廓始終維持俐落黑邊；補齊 `svgRenderer.test.ts` 全量純白／透明件／雪紡黑邊防呆驗證，通過 16 檔／85 項 Vitest ＋ TypeScript ＋ 靜態建置 ＋ 13 項 Playwright E2E。

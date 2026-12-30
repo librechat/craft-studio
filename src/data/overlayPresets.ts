@@ -53,12 +53,12 @@ function buildLaceWindowSvg(): string {
     const cx = 36 + ((W - 72) * i) / (topSteps - 1);
     petals.push(
       `<g transform="translate(${cx.toFixed(1)} 18)">
-        <path d="M -11 0 C -11 11 -5.5 15 0 15 C 5.5 15 11 11 11 0 Z" fill="#FFFFFF" fill-opacity="0.94" stroke="${MANGA_INK}" stroke-width="1.35" stroke-linejoin="round"/>
+        <path d="M -11 0 C -11 11 -5.5 15 0 15 C 5.5 15 11 11 11 0 Z" fill="#FFFFFF" stroke="${MANGA_INK}" stroke-width="1.35" stroke-linejoin="round"/>
         <ellipse cx="0" cy="7.5" rx="3" ry="2.2" fill="none" stroke="${MANGA_INK}" stroke-opacity="0.65" stroke-width="0.9"/>
         <circle cx="0" cy="17.5" r="1.6" fill="#FFFFFF" stroke="${MANGA_INK}" stroke-width="0.95"/>
       </g>`,
       `<g transform="translate(${cx.toFixed(1)} ${H - 18}) rotate(180)">
-        <path d="M -11 0 C -11 11 -5.5 15 0 15 C 5.5 15 11 11 11 0 Z" fill="#FFFFFF" fill-opacity="0.94" stroke="${MANGA_INK}" stroke-width="1.35" stroke-linejoin="round"/>
+        <path d="M -11 0 C -11 11 -5.5 15 0 15 C 5.5 15 11 11 11 0 Z" fill="#FFFFFF" stroke="${MANGA_INK}" stroke-width="1.35" stroke-linejoin="round"/>
         <ellipse cx="0" cy="7.5" rx="3" ry="2.2" fill="none" stroke="${MANGA_INK}" stroke-opacity="0.65" stroke-width="0.9"/>
         <circle cx="0" cy="17.5" r="1.6" fill="#FFFFFF" stroke="${MANGA_INK}" stroke-width="0.95"/>
       </g>`
@@ -71,12 +71,12 @@ function buildLaceWindowSvg(): string {
     const cy = 44 + ((H - 88) * i) / (sideSteps - 1);
     petals.push(
       `<g transform="translate(18 ${cy.toFixed(1)}) rotate(-90)">
-        <path d="M -11 0 C -11 11 -5.5 15 0 15 C 5.5 15 11 11 11 0 Z" fill="#FFFFFF" fill-opacity="0.94" stroke="${MANGA_INK}" stroke-width="1.35" stroke-linejoin="round"/>
+        <path d="M -11 0 C -11 11 -5.5 15 0 15 C 5.5 15 11 11 11 0 Z" fill="#FFFFFF" stroke="${MANGA_INK}" stroke-width="1.35" stroke-linejoin="round"/>
         <ellipse cx="0" cy="7.5" rx="3" ry="2.2" fill="none" stroke="${MANGA_INK}" stroke-opacity="0.65" stroke-width="0.9"/>
         <circle cx="0" cy="17.5" r="1.6" fill="#FFFFFF" stroke="${MANGA_INK}" stroke-width="0.95"/>
       </g>`,
       `<g transform="translate(${W - 18} ${cy.toFixed(1)}) rotate(90)">
-        <path d="M -11 0 C -11 11 -5.5 15 0 15 C 5.5 15 11 11 11 0 Z" fill="#FFFFFF" fill-opacity="0.94" stroke="${MANGA_INK}" stroke-width="1.35" stroke-linejoin="round"/>
+        <path d="M -11 0 C -11 11 -5.5 15 0 15 C 5.5 15 11 11 11 0 Z" fill="#FFFFFF" stroke="${MANGA_INK}" stroke-width="1.35" stroke-linejoin="round"/>
         <ellipse cx="0" cy="7.5" rx="3" ry="2.2" fill="none" stroke="${MANGA_INK}" stroke-opacity="0.65" stroke-width="0.9"/>
         <circle cx="0" cy="17.5" r="1.6" fill="#FFFFFF" stroke="${MANGA_INK}" stroke-width="0.95"/>
       </g>`
@@ -92,7 +92,7 @@ function buildLaceWindowSvg(): string {
   ]
     .map(
       (c) => `<g transform="translate(${c.x} ${c.y}) scale(${c.sx} ${c.sy})">
-        <path d="M 0 0 L 58 0 C 36 4 14 22 0 58 Z" fill="#FFFFFF" fill-opacity="0.92" stroke="${MANGA_INK}" stroke-width="1.45" stroke-linejoin="round"/>
+        <path d="M 0 0 L 58 0 C 36 4 14 22 0 58 Z" fill="#FFFFFF" stroke="${MANGA_INK}" stroke-width="1.45" stroke-linejoin="round"/>
         <path d="M 6 6 C 20 8 30 16 36 6 M 6 6 C 8 20 16 30 6 36" fill="none" stroke="${MANGA_INK}" stroke-opacity="0.58" stroke-width="1" stroke-linecap="round"/>
         <circle cx="15" cy="15" r="5" fill="#FFFFFF" stroke="${MANGA_INK}" stroke-width="1.2"/>
         <circle cx="15" cy="15" r="1.8" fill="${MANGA_INK}" fill-opacity="0.65"/>
@@ -106,7 +106,7 @@ function buildLaceWindowSvg(): string {
 
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W * 2}" height="${H * 2}">
   <!-- 外層蕾絲白邊框條 -->
-  <path d="${outerRim}" fill="#FFFFFF" fill-opacity="0.94" fill-rule="evenodd"/>
+  <path d="${outerRim}" fill="#FFFFFF" fill-rule="evenodd"/>
   ${petals.join('')}
   ${corners}
   <!-- 窗框雙重精細車縫線 -->
@@ -251,7 +251,7 @@ export const BUILTIN_OVERLAY_PRESETS: Record<
     name: '蕾絲窗框',
     shortName: '蕾絲窗框',
     description: '浪漫日系花瓣雕花蕾絲透明片，保留中央 72%+ 清晰不遮臉',
-    defaultOpacity: 0.96,
+    defaultOpacity: 1,
     naturalWidth: W * 2,
     naturalHeight: H * 2,
     svgString: laceSvg,

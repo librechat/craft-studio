@@ -18,7 +18,7 @@ import {
 } from '@/data/templates';
 import { B8_GEOMETRY } from '@/lib/b8Geometry';
 import { generateSupportPalettes } from '@/lib/colorEngine';
-import { MANGA_INK } from '@/lib/mangaVectorStyle';
+import { buildMangaTokens, MANGA_INK, MANGA_SHADOW_FILL } from '@/lib/mangaVectorStyle';
 import type { CustomAccessoryAsset } from '@/types/canvas';
 import { buildTwoLayerSvgStrings, DEFAULT_EXPORT_BLEED } from './svgRenderer';
 
@@ -486,5 +486,131 @@ describe('M2 two-layer SVG templates and modular accessories', () => {
       '內側細蕾絲滾邊'
     );
     expect(buildTwoLayerSvgStrings(laceInner).decorSvg).toContain('ribbon_inner');
+  });
+
+  it('uncolored SVG calibration: #FFFFFF borders, accessories, and lace overlay stay 100% opaque pure white with zero gray cast and separated cast-shadow layers', () => {
+    const whiteTokens = buildMangaTokens('#FFFFFF');
+    expect(whiteTokens.isUncoloredWhite).toBe(true);
+    expect(whiteTokens.fill).toBe('#FFFFFF');
+    expect(whiteTokens.shade).toBe('#FFFFFF');
+    expect(whiteTokens.shadeOpacity).toBe(0);
+
+    // 淡粉／米白等非純白色不應被誤判為未上色純白
+    expect(buildMangaTokens('#FFF5F8').isUncoloredWhite).toBe(false);
+    expect(buildMangaTokens('#F8F3E9').isUncoloredWhite).toBe(false);
+
+    // 1. 檢查全部 3 套邊框（包含絲帶三層開啟＋細緞帶／細蕾絲）於無上色 #FFFFFF 狀態下：零灰底、零半透白底
+    const whiteBorderConfigs: Array<{
+      templateId: 'ribbon_ita' | 'cream_glue' | 'korean_guka';
+      patch?: { outerLace?: boolean; ribbonLayers?: 1 | 2; innerTrim?: 'none' | 'satin' | 'lace' };
+    }> = [
+      { templateId: 'ribbon_ita', patch: { outerLace: true, ribbonLayers: 2, innerTrim: 'satin' } },
+      { templateId: 'ribbon_ita', patch: { outerLace: true, ribbonLayers: 2, innerTrim: 'lace' } },
+      { templateId: 'cream_glue' },
+      { templateId: 'korean_guka' },
+    ];
+
+    for (const cfg of whiteBorderConfigs) {
+      let design = createTemplateDesign(cfg.templateId, ['#FFFFFF', '#FFFFFF', '#FFFFFF']);
+      if (cfg.patch) {
+        design = updateRibbonBorderConfig(design, cfg.patch);
+      }
+      design = {
+        ...design,
+        borderSegments: design.borderSegments.map((s) => ({
+          ...s,
+          color: '#FFFFFF',
+          pattern: 'solid',
+        })),
+        decorItems: design.decorItems.map((i) => ({
+          ...i,
+          color: '#FFFFFF',
+          accentColor: '#FFFFFF',
+          pattern: 'solid',
+          accentPattern: 'solid',
+        })),
+      };
+
+      const svgs = buildTwoLayerSvgStrings(design);
+      expect(svgs.borderDecorSvg).toContain('#FFFFFF');
+      expect(svgs.borderDecorSvg).not.toContain(MANGA_SHADOW_FILL);
+      expect(svgs.borderDecorSvg).not.toContain('#ECE9F1');
+      expect(svgs.borderDecorSvg).not.toMatch(/fill="#FFFFFF"\s+fill-opacity="0\.[1-9]/);
+      expect(svgs.itemDecorSvg).not.toContain(MANGA_SHADOW_FILL);
+      expect(svgs.itemDecorSvg).not.toContain('#F4F2F7');
+      expect(svgs.itemDecorSvg).not.toMatch(/fill="#FFFFFF"\s+fill-opacity="0\.[1-9]/);
+      // 邊框與配件投影層分別獨立產出（確保繪製於各自主體之下、不蓋灰主體顏色）
+      expect(svgs.borderShadowSvg).toContain('data-border-shadow=');
+      expect(svgs.itemShadowSvg).toContain('data-decor-shadow=');
+    }
+
+    // 2. 檢查全部內建配件於無上色 #FFFFFF 狀態下：
+    //    - 透明類配件（泡泡／冰塊／水滴）應保留晶透半透明度且無暗灰投影塊；
+    //    - 其餘全部實心配件須為 100% 不透明純白，零灰底殘留
+    const TRANSLUCENT_CLEAR_IDS = new Set([
+      'clear_bubble',
+      'clear_ice_cube',
+      'clear_water_drop',
+    ]);
+    for (const def of ACCESSORY_LIST) {
+      const sampleItem = {
+        instanceId: `white-cal-${def.typeId}`,
+        typeId: def.typeId,
+        label: def.name,
+        x: 0,
+        y: 0,
+        scale: 1,
+        rotation: 0,
+        color: '#FFFFFF',
+        accentColor: '#FFFFFF',
+      };
+      const markup = def.renderDecor(sampleItem);
+      expect(markup, `${def.typeId} should not contain shadow fill`).not.toContain(
+        MANGA_SHADOW_FILL
+      );
+      expect(markup, `${def.typeId} should not contain gray #ECE9F1`).not.toContain('#ECE9F1');
+      expect(markup, `${def.typeId} should not contain gray #F4F2F7`).not.toContain('#F4F2F7');
+
+      if (TRANSLUCENT_CLEAR_IDS.has(def.typeId)) {
+        expect(
+          markup,
+          `${def.typeId} should preserve translucent fill-opacity`
+        ).toMatch(/fill="#FFFFFF"\s+fill-opacity="0\.[34]/);
+        expect(
+          def.renderShadow(sampleItem),
+          `${def.typeId} should have no dark shadow behind translucent body`
+        ).toBe('');
+      } else {
+        expect(
+          markup,
+          `${def.typeId} uncolored white fill must be 100% opaque`
+        ).not.toMatch(/fill="#FFFFFF"\s+fill-opacity="0\.[1-9]/);
+      }
+    }
+
+    // 3. 驗證微透雪紡（sheer_organdy）於蝴蝶結與領結上維持外框黑邊（不再以寬色邊覆蓋 MANGA_INK 外輪廓）
+    for (const sheerType of ['bow', 'bow_tie'] as const) {
+      const sheerMarkup = ACCESSORY_REGISTRY[sheerType].renderDecor({
+        instanceId: `sheer-edge-${sheerType}`,
+        typeId: sheerType,
+        label: sheerType,
+        x: 0,
+        y: 0,
+        scale: 1,
+        rotation: 0,
+        color: '#E87996',
+        accentColor: '#FFFFFF',
+        pattern: 'sheer_organdy',
+        accentPattern: 'sheer_organdy',
+      });
+      expect(sheerMarkup).toContain(`stroke="${MANGA_INK}"`);
+      expect(sheerMarkup).not.toContain('stroke="#E87996" stroke-opacity="0.82" stroke-width="2.');
+      expect(sheerMarkup).not.toContain('stroke="#FFFFFF" stroke-opacity="0.82" stroke-width="2');
+    }
+
+    // 4. 檢查內建拍立得與蕾絲窗框透明片預設 100% 不透明純白（中央鏤空區域依舊全透）
+    const laceOverlay = BUILTIN_OVERLAY_LIST.find((p) => p.id === 'lace_window')!;
+    expect(laceOverlay.defaultOpacity).toBe(1);
+    expect(laceOverlay.svgString).not.toMatch(/fill="#FFFFFF"\s+fill-opacity="0\.[1-9]/);
   });
 });

@@ -110,7 +110,7 @@ export function buildRibbonBorderSegments(
     segments.push({
       id: 'ribbon_lace_skirt',
       label: '底層大蕾絲裙邊',
-      color: prev?.color ?? '#FFFDF7',
+      color: prev?.color ?? '#FFFFFF',
     });
   }
 
@@ -119,7 +119,7 @@ export function buildRibbonBorderSegments(
     id: 'ribbon_outer',
     label: cfg.ribbonLayers === 2 ? '外層緞帶裙邊' : '外側粗緞帶裙邊',
     color: prevOuter?.color ?? primary,
-    opacity: prevOuter?.opacity ?? 0.96,
+    opacity: prevOuter?.opacity ?? 1,
     ...(prevOuter?.pattern ? { pattern: prevOuter.pattern } : {}),
   });
 
@@ -133,7 +133,7 @@ export function buildRibbonBorderSegments(
       id: 'ribbon_mid',
       label: '內層緞帶裙邊',
       color: prevMid?.color ?? fallbackMid,
-      opacity: prevMid?.opacity ?? 0.96,
+      opacity: prevMid?.opacity ?? 1,
       ...(prevMid?.pattern ? { pattern: prevMid.pattern } : {}),
     });
   }
@@ -373,13 +373,13 @@ export function recolorDesignPreservingLayout(
   const nextBorderSegments = design.borderSegments.map((seg, idx) => {
     switch (seg.id) {
       case 'ribbon_lace_skirt':
-        return { ...seg, color: '#FFFDF7' };
+        return { ...seg, color: '#FFFFFF' };
       case 'ribbon_outer':
         return { ...seg, color: primary };
       case 'ribbon_mid':
         return { ...seg, color: secondary };
       case 'ribbon_inner':
-        return { ...seg, color: '#FFF8FA' };
+        return { ...seg, color: '#FFFFFF' };
       case 'cream_odd':
         return { ...seg, color: primary };
       case 'cream_even':
@@ -486,7 +486,7 @@ export function recolorDesignWithPalette(
   const nextBorderSegments = design.borderSegments.map((seg, idx) => {
     switch (seg.id) {
       case 'ribbon_lace_skirt':
-        return { ...seg, color: isDark ? '#F5F2F7' : '#FFFDF7' };
+        return { ...seg, color: '#FFFFFF' };
       case 'ribbon_outer':
         return { ...seg, color: primary };
       case 'ribbon_mid':

@@ -159,9 +159,13 @@ export function resolveRibbonSurface(
       pattern,
       defs: '',
       fill: tokens.fill,
-      recessedFill: tokens.isUncoloredWhite ? '#FFFFFF' : tokens.shade,
-      fillOpacity: '0.97',
-      recessedOpacity: tokens.isUncoloredWhite ? '0.97' : '0.88',
+      recessedFill: tokens.isUncoloredWhite
+        ? '#FFFFFF'
+        : tokens.isVeryDark
+          ? '#0A080D'
+          : mixHex(hex, '#1A1420', 0.1),
+      fillOpacity: '1',
+      recessedOpacity: '1',
       hasGoldEdge: pattern === 'gold_edge',
       goldStroke,
       goldHighlight,
@@ -272,8 +276,8 @@ export function resolveRibbonSurface(
     defs: `<defs>${patternBody.trim()}</defs>`,
     fill: fillUrl,
     recessedFill: fillUrl,
-    fillOpacity: isSheer ? '0.88' : '0.98',
-    recessedOpacity: isSheer ? '0.72' : '0.9',
+    fillOpacity: isSheer ? '0.88' : '1',
+    recessedOpacity: isSheer ? '0.72' : '1',
     hasGoldEdge: false,
     goldStroke,
     goldHighlight,
@@ -310,11 +314,11 @@ export function buildRibbonPatternPreviewSvg(
     : '';
 
   const sheerSelvedge = surface.isSheer
-    ? `<rect x="3.2" y="3.2" width="41.6" height="21.6" rx="4" fill="none" stroke="${tokens.fill}" stroke-opacity="0.85" stroke-width="1.6"/>
+    ? `<rect x="3.8" y="3.8" width="40.4" height="20.4" rx="3.4" fill="none" stroke="${tokens.fill}" stroke-opacity="0.78" stroke-width="1.1"/>
        <line x1="6" y1="9" x2="42" y2="9" stroke="#FFFFFF" stroke-opacity="0.65" stroke-width="1.5" stroke-linecap="round"/>`
     : '';
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 28" class="h-full w-full">${surface.defs}${sheerBackdrop}<rect x="2" y="2" width="44" height="24" rx="5" fill="${surface.fill}" fill-opacity="${surface.fillOpacity}" stroke="${tokens.ink}" stroke-width="1.5"/>${goldRails}${sheerSelvedge}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 28" class="h-full w-full">${surface.defs}${sheerBackdrop}<rect x="2" y="2" width="44" height="24" rx="5" fill="${surface.fill}" fill-opacity="${surface.fillOpacity}" stroke="none"/>${goldRails}${sheerSelvedge}<rect x="2" y="2" width="44" height="24" rx="5" fill="none" stroke="${tokens.ink}" stroke-width="1.5"/></svg>`;
 }
 
 /**

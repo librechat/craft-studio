@@ -809,7 +809,22 @@ export function B8Stage({
           )}
         </div>
 
-        {/* 【兩層式 SVG - Layer 1：decorSvg 裝飾主體與互動層】 */}
+        {/* 【底層邊框投影層（z-[18]，位於邊框本體下方，僅投影於卡面與桌面、絕不覆蓋邊框顯色）】 */}
+        <svg
+          viewBox={carrierViewBox}
+          className="pointer-events-none absolute inset-0 z-[18] h-full w-full overflow-visible"
+          style={{ mixBlendMode: 'multiply' }}
+          aria-hidden="true"
+        >
+          {renderModel.borders.map((seg) => (
+            <g
+              key={`shadow-${seg.id}`}
+              dangerouslySetInnerHTML={{ __html: seg.shadowMarkup }}
+            />
+          ))}
+        </svg>
+
+        {/* 【兩層式 SVG - 裝飾主體與互動層（邊框主體 → 配件投影 → 配件主體，確保所有部件 100% 顯色零灰霧）】 */}
         <svg
           ref={svgRef}
           viewBox={carrierViewBox}
@@ -847,7 +862,25 @@ export function B8Stage({
             />
           ))}
 
-          {/* 模組化可互動向量裝飾配件（自定義上傳配件獨立置於 shadowSvg 之上以避免邊框 Multiply 陰影透色） */}
+          {/* 表層配件投影層（位於邊框之上、配件本體之下，投影落在邊框與卡面而不蓋灰配件本身） */}
+          <g
+            data-item-shadows="true"
+            className="pointer-events-none"
+            style={{ mixBlendMode: 'multiply' }}
+            aria-hidden="true"
+          >
+            {renderModel.items
+              .filter((entry) => entry.item.typeId !== 'custom_image')
+              .map((entry) => (
+                <g
+                  key={`shadow-${entry.item.instanceId}`}
+                  transform={entry.transform}
+                  dangerouslySetInnerHTML={{ __html: entry.shadowMarkup }}
+                />
+              ))}
+          </g>
+
+          {/* 模組化可互動向量裝飾配件（自定義上傳配件獨立置於 z-[32]） */}
           {renderModel.items
             .filter((entry) => entry.item.typeId !== 'custom_image')
             .map((entry) => {
@@ -904,30 +937,6 @@ export function B8Stage({
                 </g>
               );
             })}
-        </svg>
-
-        {/* 【兩層式 SVG - Layer 2：shadowSvg 光影立體層（mix-blend-mode: multiply + overflow-visible）】 */}
-        <svg
-          viewBox={carrierViewBox}
-          className="pointer-events-none absolute inset-0 z-30 h-full w-full overflow-visible"
-          style={{ mixBlendMode: 'multiply' }}
-          aria-hidden="true"
-        >
-          {renderModel.borders.map((seg) => (
-            <g
-              key={`shadow-${seg.id}`}
-              dangerouslySetInnerHTML={{ __html: seg.shadowMarkup }}
-            />
-          ))}
-          {renderModel.items
-            .filter((entry) => entry.item.typeId !== 'custom_image')
-            .map((entry) => (
-              <g
-                key={`shadow-${entry.item.instanceId}`}
-                transform={entry.transform}
-                dangerouslySetInnerHTML={{ __html: entry.shadowMarkup }}
-              />
-            ))}
         </svg>
 
         {/* 【表層自定義上傳配件圖層（z-[32] 位於 Multiply 陰影層之上，100% 保留圖片原始透明度不受底層陰影穿透影響）】 */}

@@ -143,11 +143,11 @@ function buildOuterLaceSkirtLayer(
 
     decorParts.push(
       `<g transform="translate(${cx.toFixed(1)} ${cy.toFixed(1)}) rotate(${angle})">
-        <path d="${petalPath}" fill="${lt.fill}" fill-opacity="0.95" stroke="${lt.ink}" stroke-width="1.35" stroke-linejoin="round"/>
+        <path d="${petalPath}" fill="${lt.fill}" stroke="${lt.ink}" stroke-width="1.35" stroke-linejoin="round"/>
         <!-- 透空雕花蕾絲孔洞（淚滴主孔＋兩側細圓孔） -->
-        <ellipse cx="0" cy="${(-outReach * 0.62).toFixed(1)}" rx="${(halfW * 0.28).toFixed(1)}" ry="${(outReach * 0.14).toFixed(1)}" fill="#FFFFFF" fill-opacity="0.88" stroke="${lt.detailInk}" stroke-opacity="${(lt.detailInkOpacity * 0.65).toFixed(2)}" stroke-width="0.85"/>
-        <circle cx="${(-halfW * 0.42).toFixed(1)}" cy="${(-outReach * 0.4).toFixed(1)}" r="1.5" fill="#FFFFFF" fill-opacity="0.86" stroke="${lt.detailInk}" stroke-opacity="${(lt.detailInkOpacity * 0.52).toFixed(2)}" stroke-width="0.7"/>
-        <circle cx="${(halfW * 0.42).toFixed(1)}" cy="${(-outReach * 0.4).toFixed(1)}" r="1.5" fill="#FFFFFF" fill-opacity="0.86" stroke="${lt.detailInk}" stroke-opacity="${(lt.detailInkOpacity * 0.52).toFixed(2)}" stroke-width="0.7"/>
+        <ellipse cx="0" cy="${(-outReach * 0.62).toFixed(1)}" rx="${(halfW * 0.28).toFixed(1)}" ry="${(outReach * 0.14).toFixed(1)}" fill="#FFFFFF" stroke="${lt.detailInk}" stroke-opacity="${(lt.detailInkOpacity * 0.65).toFixed(2)}" stroke-width="0.85"/>
+        <circle cx="${(-halfW * 0.42).toFixed(1)}" cy="${(-outReach * 0.4).toFixed(1)}" r="1.5" fill="#FFFFFF" stroke="${lt.detailInk}" stroke-opacity="${(lt.detailInkOpacity * 0.52).toFixed(2)}" stroke-width="0.7"/>
+        <circle cx="${(halfW * 0.42).toFixed(1)}" cy="${(-outReach * 0.4).toFixed(1)}" r="1.5" fill="#FFFFFF" stroke="${lt.detailInk}" stroke-opacity="${(lt.detailInkOpacity * 0.52).toFixed(2)}" stroke-width="0.7"/>
         <!-- 花瓣頂端珠點花邊（ピコット） -->
         <circle cx="0" cy="${(-outReach - 2.3).toFixed(1)}" r="1.75" fill="${lt.fill}" stroke="${lt.ink}" stroke-width="0.95"/>
         <circle cx="${(-halfW * 0.44).toFixed(1)}" cy="${(-outReach + 1.2).toFixed(1)}" r="1.25" fill="${lt.fill}" stroke="${lt.ink}" stroke-width="0.85"/>
@@ -195,7 +195,7 @@ function buildOuterLaceSkirtLayer(
     label: seg.label,
     color: laceColor,
     decorMarkup: `
-      <path d="${backingPath}" fill="${lt.fill}" fill-opacity="0.72" fill-rule="evenodd" stroke="none"/>
+      <path d="${backingPath}" fill="${lt.fill}" fill-rule="evenodd" stroke="none"/>
       ${decorParts.join('')}
     `,
     shadowMarkup: shadowParts.join(''),
@@ -272,17 +272,17 @@ function buildPleatedRibbonSkirtLayer(
     const goldEdgeMarkup = surface.hasGoldEdge
       ? `<path d="M ${(-halfOuter + 1.6).toFixed(1)} ${(-outReach + 2.8).toFixed(1)} Q 0 ${(-outReach + 0.3).toFixed(1)} ${(halfOuter - 1.6).toFixed(1)} ${(-outReach + 2.8).toFixed(1)}" fill="none" stroke="${surface.goldStroke}" stroke-width="2.6" stroke-linecap="round"/>
          <path d="M ${(-halfOuter + 2).toFixed(1)} ${(-outReach + 2.8).toFixed(1)} Q 0 ${(-outReach + 0.3).toFixed(1)} ${(halfOuter - 2).toFixed(1)} ${(-outReach + 2.8).toFixed(1)}" fill="none" stroke="${surface.goldHighlight}" stroke-width="0.95" stroke-dasharray="3 2.5" stroke-linecap="round"/>`
-      : `<path d="M ${(-halfOuter + 1.5).toFixed(1)} ${(-outReach + 2.6).toFixed(1)} Q 0 ${(-outReach + 0.4).toFixed(1)} ${(halfOuter - 1.5).toFixed(1)} ${(-outReach + 2.6).toFixed(1)}" fill="none" stroke="${surface.isSheer ? ot.fill : ot.detailInk}" stroke-opacity="${surface.isSheer ? '0.86' : (ot.detailInkOpacity * 0.45).toFixed(2)}" stroke-width="${surface.isSheer ? '1.65' : '0.85'}" stroke-linecap="round"/>`;
+      : `<path d="M ${(-halfOuter + 2.2).toFixed(1)} ${(-outReach + 3.4).toFixed(1)} Q 0 ${(-outReach + 1.2).toFixed(1)} ${(halfOuter - 2.2).toFixed(1)} ${(-outReach + 3.4).toFixed(1)}" fill="none" stroke="${surface.isSheer ? ot.fill : ot.detailInk}" stroke-opacity="${surface.isSheer ? '0.78' : (ot.detailInkOpacity * 0.45).toFixed(2)}" stroke-width="${surface.isSheer ? '1.25' : '0.85'}" stroke-linecap="round"/>`;
 
     const innerRuffleEdgeMarkup = hasInnerRuffle
       ? surface.hasGoldEdge
         ? `<path d="M ${(-inHalf + 1.8).toFixed(1)} ${(inReach - 1.2).toFixed(1)} Q 0 ${(inReach + 1.2).toFixed(1)} ${(inHalf - 1.8).toFixed(1)} ${(inReach - 1.2).toFixed(1)}" fill="none" stroke="${surface.goldStroke}" stroke-width="2.2" stroke-linecap="round"/>
            <path d="M ${(-inHalf + 2.2).toFixed(1)} ${(inReach - 1.2).toFixed(1)} Q 0 ${(inReach + 1.2).toFixed(1)} ${(inHalf - 2.2).toFixed(1)} ${(inReach - 1.2).toFixed(1)}" fill="none" stroke="${surface.goldHighlight}" stroke-width="0.85" stroke-dasharray="2.8 2.2" stroke-linecap="round"/>`
-        : `<path d="M ${(-inHalf + 1.6).toFixed(1)} ${(inReach - 1.1).toFixed(1)} Q 0 ${(inReach + 1.1).toFixed(1)} ${(inHalf - 1.6).toFixed(1)} ${(inReach - 1.1).toFixed(1)}" fill="none" stroke="${surface.isSheer ? ot.fill : ot.detailInk}" stroke-opacity="${surface.isSheer ? '0.84' : (ot.detailInkOpacity * 0.45).toFixed(2)}" stroke-width="${surface.isSheer ? '1.5' : '0.85'}" stroke-linecap="round"/>`
+        : `<path d="M ${(-inHalf + 2.2).toFixed(1)} ${(inReach - 2).toFixed(1)} Q 0 ${(inReach + 0.2).toFixed(1)} ${(inHalf - 2.2).toFixed(1)} ${(inReach - 2).toFixed(1)}" fill="none" stroke="${surface.isSheer ? ot.fill : ot.detailInk}" stroke-opacity="${surface.isSheer ? '0.78' : (ot.detailInkOpacity * 0.45).toFixed(2)}" stroke-width="${surface.isSheer ? '1.2' : '0.85'}" stroke-linecap="round"/>`
       : '';
 
     const sheerEdgeHighlight = surface.isSheer
-      ? `<path d="M ${(-halfOuter + 2).toFixed(1)} ${(-outReach + 1.2).toFixed(1)} Q 0 ${(-outReach - 1).toFixed(1)} ${(halfOuter - 2).toFixed(1)} ${(-outReach + 1.2).toFixed(1)}" fill="none" stroke="#FFFFFF" stroke-opacity="0.72" stroke-width="1.05" stroke-linecap="round"/>`
+      ? `<path d="M ${(-halfOuter + 2.8).toFixed(1)} ${(-outReach + 5.2).toFixed(1)} Q 0 ${(-outReach + 3.2).toFixed(1)} ${(halfOuter - 2.8).toFixed(1)} ${(-outReach + 5.2).toFixed(1)}" fill="none" stroke="#FFFFFF" stroke-opacity="0.68" stroke-width="1" stroke-linecap="round"/>`
       : '';
 
     const creaseStartY = hasInnerRuffle ? inReach - 2.2 : 0.5;
@@ -292,7 +292,7 @@ function buildPleatedRibbonSkirtLayer(
         <path d="${d}" fill="${fillVal}" fill-opacity="${fillOp}" stroke="${ot.ink}" stroke-width="1.45" stroke-linejoin="round"/>
         ${
           !ot.isUncoloredWhite && isRaised && !surface.isSheer
-            ? `<path d="M ${(-halfOuter + 2).toFixed(1)} ${(-outReach + 2).toFixed(1)} L ${(-inHalf + 1.5).toFixed(1)} ${(inReach - 1).toFixed(1)} L ${(-inHalf + 5).toFixed(1)} ${(inReach - 1).toFixed(1)} L ${(-halfOuter + 5.5).toFixed(1)} ${(-outReach + 1.5).toFixed(1)} Z" fill="${ot.shade}" fill-opacity="${(ot.shadeOpacity * 0.56).toFixed(2)}"/>`
+            ? `<path d="M ${(-halfOuter + 2).toFixed(1)} ${(-outReach + 2).toFixed(1)} L ${(-inHalf + 1.5).toFixed(1)} ${(inReach - 1).toFixed(1)} L ${(-inHalf + 5).toFixed(1)} ${(inReach - 1).toFixed(1)} L ${(-halfOuter + 5.5).toFixed(1)} ${(-outReach + 1.5).toFixed(1)} Z" fill="${ot.shade}" fill-opacity="${(ot.shadeOpacity * 0.5).toFixed(2)}"/>`
             : ''
         }
         <path d="M ${(-inHalf * 0.45).toFixed(1)} ${creaseStartY.toFixed(1)} L ${(-halfOuter * 0.52).toFixed(1)} ${(-outReach + 3.2).toFixed(1)} M ${(inHalf * 0.45).toFixed(1)} ${creaseStartY.toFixed(1)} L ${(halfOuter * 0.52).toFixed(1)} ${(-outReach + 3.2).toFixed(1)}" fill="none" stroke="${ot.detailInk}" stroke-opacity="${(ot.detailInkOpacity * (surface.isSheer ? 0.38 : 0.6)).toFixed(2)}" stroke-width="0.95" stroke-linecap="round"/>
@@ -414,7 +414,7 @@ function buildPleatedRibbonSkirtLayer(
     color,
     decorMarkup: `
       ${surface.defs}
-      <path d="${skirtBackBand}" fill="${surface.isSheer ? surface.fill : ot.isUncoloredWhite ? '#FFFFFF' : ot.shade}" fill-opacity="${surface.isSheer ? '0.45' : '0.82'}" fill-rule="evenodd" stroke="${hasInnerRuffle ? 'none' : ot.ink}" stroke-width="1.15"/>
+      <path d="${skirtBackBand}" fill="${surface.isSheer ? surface.fill : ot.isUncoloredWhite ? '#FFFFFF' : surface.recessedFill}" fill-opacity="${surface.isSheer ? '0.45' : '1'}" fill-rule="evenodd" stroke="${hasInnerRuffle ? 'none' : ot.ink}" stroke-width="1.15"/>
       ${outerPleatsDecor.join('')}
     `,
     shadowMarkup: `
@@ -455,8 +455,8 @@ function buildInnerSatinTrimLayer(
     `
     : surface.isSheer
       ? `
-        <rect x="${trimOut + 1.8}" y="${trimOut + 1.8}" width="${W - (trimOut + 1.8) * 2}" height="${H - (trimOut + 1.8) * 2}" rx="6.8" fill="none" stroke="${it.fill}" stroke-opacity="0.85" stroke-width="1.5"/>
-        <rect x="${trimIn - 1.8}" y="${trimIn - 1.8}" width="${W - (trimIn - 1.8) * 2}" height="${H - (trimIn - 1.8) * 2}" rx="4.5" fill="none" stroke="${it.fill}" stroke-opacity="0.85" stroke-width="1.5"/>
+        <rect x="${trimOut + 2.6}" y="${trimOut + 2.6}" width="${W - (trimOut + 2.6) * 2}" height="${H - (trimOut + 2.6) * 2}" rx="6.5" fill="none" stroke="${it.fill}" stroke-opacity="0.75" stroke-width="1.1"/>
+        <rect x="${trimIn - 2.6}" y="${trimIn - 2.6}" width="${W - (trimIn - 2.6) * 2}" height="${H - (trimIn - 2.6) * 2}" rx="4.5" fill="none" stroke="${it.fill}" stroke-opacity="0.75" stroke-width="1.1"/>
       `
       : `
         <rect x="${trimOut + 2.6}" y="${trimOut + 2.6}" width="${W - (trimOut + 2.6) * 2}" height="${H - (trimOut + 2.6) * 2}" rx="6.5" fill="none" stroke="${it.detailInk}" stroke-opacity="${(it.detailInkOpacity * 0.45).toFixed(2)}" stroke-width="0.85" stroke-dasharray="4 2.5"/>
@@ -525,8 +525,8 @@ function buildInnerLaceTrimLayer(
       const depth = pt.isCorner ? 8.2 : 9.4;
       return `
         <g transform="translate(${pt.x.toFixed(1)} ${pt.y.toFixed(1)}) rotate(${pt.angle})">
-          <path d="M ${(-halfW).toFixed(1)} -0.8 C ${(-halfW).toFixed(1)} ${(depth * 0.72).toFixed(1)} ${(-halfW * 0.45).toFixed(1)} ${depth.toFixed(1)} 0 ${depth.toFixed(1)} C ${(halfW * 0.45).toFixed(1)} ${depth.toFixed(1)} ${halfW.toFixed(1)} ${(depth * 0.72).toFixed(1)} ${halfW.toFixed(1)} -0.8 Z" fill="${lt.fill}" fill-opacity="0.96" stroke="${lt.ink}" stroke-width="1.2" stroke-linejoin="round"/>
-          <ellipse cx="0" cy="${(depth * 0.48).toFixed(1)}" rx="2.1" ry="1.5" fill="#FFFFFF" fill-opacity="0.9" stroke="${lt.detailInk}" stroke-opacity="${(lt.detailInkOpacity * 0.62).toFixed(2)}" stroke-width="0.7"/>
+          <path d="M ${(-halfW).toFixed(1)} -0.8 C ${(-halfW).toFixed(1)} ${(depth * 0.72).toFixed(1)} ${(-halfW * 0.45).toFixed(1)} ${depth.toFixed(1)} 0 ${depth.toFixed(1)} C ${(halfW * 0.45).toFixed(1)} ${depth.toFixed(1)} ${halfW.toFixed(1)} ${(depth * 0.72).toFixed(1)} ${halfW.toFixed(1)} -0.8 Z" fill="${lt.fill}" stroke="${lt.ink}" stroke-width="1.2" stroke-linejoin="round"/>
+          <ellipse cx="0" cy="${(depth * 0.48).toFixed(1)}" rx="2.1" ry="1.5" fill="#FFFFFF" stroke="${lt.detailInk}" stroke-opacity="${(lt.detailInkOpacity * 0.62).toFixed(2)}" stroke-width="0.7"/>
           <circle cx="0" cy="${(depth + 1.5).toFixed(1)}" r="1.15" fill="${lt.fill}" stroke="${lt.ink}" stroke-width="0.75"/>
         </g>
       `;
@@ -536,7 +536,7 @@ function buildInnerLaceTrimLayer(
   const decorMarkup = `
     <rect x="${(trimOut + trimMid) * 0.5}" y="${(trimOut + trimMid) * 0.5}" width="${W - (trimOut + trimMid)}" height="${H - (trimOut + trimMid)}" rx="7" fill="none" stroke="transparent" stroke-width="20"/>
     ${scallops}
-    <path d="${headerBand}" fill="${lt.fill}" fill-opacity="0.97" fill-rule="evenodd" stroke="${lt.ink}" stroke-width="1.35" stroke-linejoin="round"/>
+    <path d="${headerBand}" fill="${lt.fill}" fill-rule="evenodd" stroke="${lt.ink}" stroke-width="1.35" stroke-linejoin="round"/>
     <rect x="${(trimOut + trimMid) * 0.5}" y="${(trimOut + trimMid) * 0.5}" width="${W - (trimOut + trimMid)}" height="${H - (trimOut + trimMid)}" rx="6" fill="none" stroke="${lt.detailInk}" stroke-opacity="${(lt.detailInkOpacity * 0.52).toFixed(2)}" stroke-width="0.85" stroke-dasharray="3.5 2.5"/>
   `;
 
@@ -580,7 +580,7 @@ function renderRibbonItaBorders(
     const laceSeg = segments.find((s) => s.id === 'ribbon_lace_skirt') ?? {
       id: 'ribbon_lace_skirt',
       label: '底層大蕾絲裙邊',
-      color: '#FFFDF7',
+      color: '#FFFFFF',
     };
     rendered.push(buildOuterLaceSkirtLayer(laceSeg, W, H));
   }
@@ -614,7 +614,7 @@ function renderRibbonItaBorders(
     const midSeg = segments.find((s) => s.id === 'ribbon_mid') ?? {
       id: 'ribbon_mid',
       label: '內層緞帶裙邊',
-      color: '#FFF5F8',
+      color: '#FFFFFF',
     };
     rendered.push(
       buildPleatedRibbonSkirtLayer(midSeg, W, H, {

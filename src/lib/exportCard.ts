@@ -189,13 +189,15 @@ export async function renderBlueprintPng(
   const templateInfo = getLocalizedTemplate(design.templateId, locale);
   const paletteInfo = getLocalizedPaletteInfo(activePalette, locale);
 
-  // 1. 平行載入：使用者本機小卡圖 + 兩層純淨 SVG +（選用）自定義配件圖與全版透明片
+  // 1. 平行載入：使用者本機小卡圖 + 分層純淨 SVG（邊框投影→邊框→配件投影→配件）+（選用）自定義配件圖與全版透明片
   const carrier = resolveCarrierGeometry(design.carrierId);
-  const { decorSvg, shadowSvg, bleed } = buildTwoLayerSvgStrings(
-    design,
-    carrier.exportBleed,
-    carrier
-  );
+  const {
+    borderDecorSvg,
+    borderShadowSvg,
+    itemDecorSvg,
+    itemShadowSvg,
+    bleed,
+  } = buildTwoLayerSvgStrings(design, carrier.exportBleed, carrier);
 
   const usedCustomAssetIds = Array.from(
     new Set(
@@ -206,22 +208,31 @@ export async function renderBlueprintPng(
     )
   );
 
-  const [photoImg, decorImg, shadowImg, customAssetEntries, overlayImg] =
-    await Promise.all([
-      loadImageElement(imageUrl),
-      loadSvgStringAsImage(decorSvg),
-      loadSvgStringAsImage(shadowSvg),
-      Promise.all(
-        usedCustomAssetIds.map(async (assetId) => {
-          const asset = customAssets[assetId];
-          const img = await loadImageElement(asset.objectUrl).catch(() => null);
-          return [assetId, img] as const;
-        })
-      ),
-      customOverlay
-        ? loadImageElement(customOverlay.objectUrl).catch(() => null)
-        : Promise.resolve(null),
-    ]);
+  const [
+    photoImg,
+    borderShadowImg,
+    borderDecorImg,
+    itemShadowImg,
+    itemDecorImg,
+    customAssetEntries,
+    overlayImg,
+  ] = await Promise.all([
+    loadImageElement(imageUrl),
+    loadSvgStringAsImage(borderShadowSvg),
+    loadSvgStringAsImage(borderDecorSvg),
+    loadSvgStringAsImage(itemShadowSvg),
+    loadSvgStringAsImage(itemDecorSvg),
+    Promise.all(
+      usedCustomAssetIds.map(async (assetId) => {
+        const asset = customAssets[assetId];
+        const img = await loadImageElement(asset.objectUrl).catch(() => null);
+        return [assetId, img] as const;
+      })
+    ),
+    customOverlay
+      ? loadImageElement(customOverlay.objectUrl).catch(() => null)
+      : Promise.resolve(null),
+  ]);
 
   const loadedCustomImages = new Map<string, HTMLImageElement>();
   for (const [assetId, img] of customAssetEntries) {
@@ -475,14 +486,23 @@ export async function renderBlueprintPng(
   const svgDstW = cardW + bleedPx * 2;
   const svgDstH = cardH + bleedPx * 2;
 
-  // Layer 1：主體裝飾層（normal）
-  ctx.drawImage(decorImg, svgDstX, svgDstY, svgDstW, svgDstH);
-
-  // Layer 2：光影立體層（multiply，100% 重現瀏覽器立體陰影質感）
+  // Layer 1A：底層邊框投影（multiply，位於邊框下方、絕不覆蓋邊框顏色）
   ctx.save();
   ctx.globalCompositeOperation = 'multiply';
-  ctx.drawImage(shadowImg, svgDstX, svgDstY, svgDstW, svgDstH);
+  ctx.drawImage(borderShadowImg, svgDstX, svgDstY, svgDstW, svgDstH);
   ctx.restore();
+
+  // Layer 1B：底層邊框主體（normal，100% 顯色）
+  ctx.drawImage(borderDecorImg, svgDstX, svgDstY, svgDstW, svgDstH);
+
+  // Layer 2A：表層配件投影（multiply，落在邊框與卡面上、位於配件本體下方）
+  ctx.save();
+  ctx.globalCompositeOperation = 'multiply';
+  ctx.drawImage(itemShadowImg, svgDstX, svgDstY, svgDstW, svgDstH);
+  ctx.restore();
+
+  // Layer 2B：表層配件主體（normal，100% 顯色）
+  ctx.drawImage(itemDecorImg, svgDstX, svgDstY, svgDstW, svgDstH);
 
   // Layer 2B：自定義上傳配件（置於 Multiply 陰影層之上，100% 維持圖片原始透明度不受底層陰影穿透）
   for (const item of design.decorItems) {

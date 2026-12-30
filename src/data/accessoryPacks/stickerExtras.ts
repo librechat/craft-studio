@@ -47,8 +47,8 @@ export const STICKER_EXTRA_ACCESSORIES: Record<
             ? `<path d="M -8.5 6.8 A 12 12 0 0 0 9.8 3.2" fill="none" stroke="${t.shade}" stroke-opacity="${(t.shadeOpacity * 0.95).toFixed(2)}" stroke-width="2.6" stroke-linecap="round"/>`
             : `<path d="M -7 7.5 A 10.5 10.5 0 0 0 8.5 3.5" fill="none" stroke="${t.ink}" stroke-opacity="0.28" stroke-width="1.2" stroke-linecap="round"/>`
         }
-        <ellipse cx="-4.6" cy="-4.6" rx="3.8" ry="2.6" transform="rotate(-32 -4.6 -4.6)" fill="#FFFFFF" fill-opacity="0.95"/>
-        <circle cx="-8.2" cy="-0.4" r="1.3" fill="#FFFFFF" fill-opacity="0.92"/>
+        <ellipse cx="-4.6" cy="-4.6" rx="3.8" ry="2.6" transform="rotate(-32 -4.6 -4.6)" fill="#FFFFFF"/>
+        <circle cx="-8.2" cy="-0.4" r="1.3" fill="#FFFFFF"/>
       `;
     },
     renderShadow: () => `
@@ -134,8 +134,8 @@ export const STICKER_EXTRA_ACCESSORIES: Record<
         <ellipse cx="-14.5" cy="13.5" rx="7.8" ry="5.6" transform="rotate(-18 -14.5 13.5)" fill="${t.fill}" stroke="${t.ink}" stroke-width="1.75"/>
         <ellipse cx="10.2" cy="8.2" rx="7.8" ry="5.6" transform="rotate(-18 10.2 8.2)" fill="${t.fill}" stroke="${t.ink}" stroke-width="1.75"/>
         <!-- 音符符頭高光點 -->
-        <ellipse cx="-16.5" cy="11.5" rx="2.2" ry="1.2" transform="rotate(-24 -16.5 11.5)" fill="#FFFFFF" fill-opacity="0.92"/>
-        <ellipse cx="8.2" cy="6.2" rx="2.2" ry="1.2" transform="rotate(-24 8.2 6.2)" fill="#FFFFFF" fill-opacity="0.92"/>
+        <ellipse cx="-16.5" cy="11.5" rx="2.2" ry="1.2" transform="rotate(-24 -16.5 11.5)" fill="#FFFFFF"/>
+        <ellipse cx="8.2" cy="6.2" rx="2.2" ry="1.2" transform="rotate(-24 8.2 6.2)" fill="#FFFFFF"/>
         <!-- 音符上橫槓線條 -->
         <path d="M -7 -12 L 13.5 -16.4" stroke="${t.detailInk}" stroke-opacity="${(t.detailInkOpacity * 0.65).toFixed(2)}" stroke-width="1.2" stroke-linecap="round"/>
         <!-- 右下迷你八分小音符點綴 -->
@@ -173,16 +173,16 @@ export const STICKER_EXTRA_ACCESSORIES: Record<
     renderDecor: (item) => {
       const t = buildMangaTokens(item.color, '#FFFFFF');
       return `
-        <!-- 手撕鋸齒兩端之半透明和紙膠帶 -->
-        <path d="M -52 -13 L 52 -13 L 48.5 -8 L 53 -2.5 L 49 3.5 L 52.5 9 L 49 13 L -52 13 L -48.5 8 L -53 2.5 L -49 -3.5 L -52.5 -8.5 Z" fill="${t.fill}" fill-opacity="0.88" stroke="${t.ink}" stroke-width="1.55" stroke-linejoin="round"/>
-        <!-- 格紋細條與圓點印花（保持手繪輕透感） -->
+        <!-- 手撕鋸齒兩端之和紙膠帶（實色純白／顯色精準無背景透灰） -->
+        <path d="M -52 -13 L 52 -13 L 48.5 -8 L 53 -2.5 L 49 3.5 L 52.5 9 L 49 13 L -52 13 L -48.5 8 L -53 2.5 L -49 -3.5 L -52.5 -8.5 Z" fill="${t.fill}" stroke="${t.ink}" stroke-width="1.55" stroke-linejoin="round"/>
+        <!-- 格紋細條與圓點印花 -->
         <line x1="-45" y1="-6.5" x2="45" y2="-6.5" stroke="${t.detailInk}" stroke-opacity="${(t.detailInkOpacity * 0.35).toFixed(2)}" stroke-width="0.95"/>
         <line x1="-45" y1="6.5" x2="45" y2="6.5" stroke="${t.detailInk}" stroke-opacity="${(t.detailInkOpacity * 0.35).toFixed(2)}" stroke-width="0.95"/>
-        <circle cx="-34" cy="0" r="2.2" fill="#FFFFFF" fill-opacity="0.85" stroke="${t.detailInk}" stroke-opacity="0.45" stroke-width="0.8"/>
-        <circle cx="-17" cy="0" r="2.2" fill="#FFFFFF" fill-opacity="0.85" stroke="${t.detailInk}" stroke-opacity="0.45" stroke-width="0.8"/>
-        <circle cx="0" cy="0" r="2.2" fill="#FFFFFF" fill-opacity="0.85" stroke="${t.detailInk}" stroke-opacity="0.45" stroke-width="0.8"/>
-        <circle cx="17" cy="0" r="2.2" fill="#FFFFFF" fill-opacity="0.85" stroke="${t.detailInk}" stroke-opacity="0.45" stroke-width="0.8"/>
-        <circle cx="34" cy="0" r="2.2" fill="#FFFFFF" fill-opacity="0.85" stroke="${t.detailInk}" stroke-opacity="0.45" stroke-width="0.8"/>
+        <circle cx="-34" cy="0" r="2.2" fill="#FFFFFF" stroke="${t.detailInk}" stroke-opacity="0.45" stroke-width="0.8"/>
+        <circle cx="-17" cy="0" r="2.2" fill="#FFFFFF" stroke="${t.detailInk}" stroke-opacity="0.45" stroke-width="0.8"/>
+        <circle cx="0" cy="0" r="2.2" fill="#FFFFFF" stroke="${t.detailInk}" stroke-opacity="0.45" stroke-width="0.8"/>
+        <circle cx="17" cy="0" r="2.2" fill="#FFFFFF" stroke="${t.detailInk}" stroke-opacity="0.45" stroke-width="0.8"/>
+        <circle cx="34" cy="0" r="2.2" fill="#FFFFFF" stroke="${t.detailInk}" stroke-opacity="0.45" stroke-width="0.8"/>
       `;
     },
     renderShadow: () => `
@@ -213,7 +213,7 @@ export const STICKER_EXTRA_ACCESSORIES: Record<
       const letterInk = t.isVeryDark ? '#FFFFFF' : t.ink;
       return `
         <!-- 雲朵圓角貼紙底框 -->
-        <path d="M -48 -14 C -42 -18 -26 -17 -16 -15 C -6 -19 8 -19 18 -15 C 28 -18 42 -17 48 -14 C 57 -9 57 9 48 14 C 40 18 26 17 16 15 C 6 19 -8 19 -18 15 C -28 18 -42 17 -48 14 C -57 9 -57 -9 -48 -14 Z" fill="${t.fill}" fill-opacity="0.96" stroke="${t.ink}" stroke-width="1.8" stroke-linejoin="round"/>
+        <path d="M -48 -14 C -42 -18 -26 -17 -16 -15 C -6 -19 8 -19 18 -15 C 28 -18 42 -17 48 -14 C 57 -9 57 9 48 14 C 40 18 26 17 16 15 C 6 19 -8 19 -18 15 C -28 18 -42 17 -48 14 C -57 9 -57 -9 -48 -14 Z" fill="${t.fill}" stroke="${t.ink}" stroke-width="1.8" stroke-linejoin="round"/>
         <!-- 四芒小閃星點綴 -->
         <path d="M -41 -6 L -39.8 -2.2 L -36 -1 L -39.8 0.2 L -41 4 L -42.2 0.2 L -46 -1 L -42.2 -2.2 Z" fill="#FFFFFF" stroke="${t.ink}" stroke-width="1" stroke-linejoin="round"/>
         <path d="M 41 -4 L 42.2 -0.2 L 46 1 L 42.2 2.2 L 41 6 L 39.8 2.2 L 36 1 L 39.8 -0.2 Z" fill="#FFFFFF" stroke="${t.ink}" stroke-width="1" stroke-linejoin="round"/>
@@ -258,7 +258,7 @@ export const STICKER_EXTRA_ACCESSORIES: Record<
       const letterInk = t.isVeryDark ? '#FFFFFF' : t.ink;
       return `
         <!-- 貼紙緞帶尾翼外框 -->
-        <path d="M -56 -11 C -62 -14 -64 -4 -58 0 C -64 4 -60 12 -52 11 L -44 13 L 44 13 L 52 11 C 60 12 64 4 58 0 C 64 -4 62 -14 56 -11 L 44 -13 L -44 -13 Z" fill="${t.fill}" fill-opacity="0.96" stroke="${t.ink}" stroke-width="1.75" stroke-linejoin="round"/>
+        <path d="M -56 -11 C -62 -14 -64 -4 -58 0 C -64 4 -60 12 -52 11 L -44 13 L 44 13 L 52 11 C 60 12 64 4 58 0 C 64 -4 62 -14 56 -11 L 44 -13 L -44 -13 Z" fill="${t.fill}" stroke="${t.ink}" stroke-width="1.75" stroke-linejoin="round"/>
         <!-- 頂端迷你天使光圈 -->
         <ellipse cx="0" cy="-19" rx="13" ry="3.4" fill="none" stroke="${t.ink}" stroke-width="2.6"/>
         <ellipse cx="0" cy="-19" rx="13" ry="3.4" fill="none" stroke="${t.fill}" stroke-width="1.15"/>

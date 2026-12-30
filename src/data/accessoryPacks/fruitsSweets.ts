@@ -104,9 +104,9 @@ export const FRUITS_SWEETS_ACCESSORIES: Record<
         <path d="M -13 1 C -21 1 -25 8 -23 16 C -21 23 -14 25 -10 23 C -6 25 -1 22 0 15 C 1 8 -4 1 -10 2 C -11 3 -12 3 -13 1 Z" fill="${t.fill}" stroke="${t.ink}" stroke-width="1.75" stroke-linejoin="round"/>
         <!-- 右櫻桃果實 -->
         <path d="M 14 4 C 7 4 2 10 3 18 C 5 25 11 27 15 25 C 20 27 25 23 26 16 C 27 9 22 3 16 4 C 15 5 14.5 5 14 4 Z" fill="${t.fill}" stroke="${t.ink}" stroke-width="1.75" stroke-linejoin="round"/>
-        <!-- 漫畫晶亮雙反光點 -->
-        <ellipse cx="-17" cy="10" rx="2.6" ry="3.8" transform="rotate(-18 -17 10)" fill="${t.isUncoloredWhite ? t.ink : '#FFFFFF'}" fill-opacity="${t.isUncoloredWhite ? '0.45' : '0.92'}"/>
-        <ellipse cx="9.5" cy="13" rx="2.5" ry="3.6" transform="rotate(-16 9.5 13)" fill="${t.isUncoloredWhite ? t.ink : '#FFFFFF'}" fill-opacity="${t.isUncoloredWhite ? '0.45' : '0.92'}"/>
+        <!-- 漫畫晶亮雙反光點（未上色為白底黑框線，上色為純白反光） -->
+        <ellipse cx="-17" cy="10" rx="2.6" ry="3.8" transform="rotate(-18 -17 10)" fill="#FFFFFF" ${t.isUncoloredWhite ? `stroke="${t.ink}" stroke-width="1"` : ''}/>
+        <ellipse cx="9.5" cy="13" rx="2.5" ry="3.6" transform="rotate(-16 9.5 13)" fill="#FFFFFF" ${t.isUncoloredWhite ? `stroke="${t.ink}" stroke-width="1"` : ''}/>
       `;
     },
     renderShadow: () => `
@@ -131,7 +131,7 @@ export const FRUITS_SWEETS_ACCESSORIES: Record<
     renderDecor: (item) => {
       const t = buildMangaTokens(item.color, '#FFFFFF');
       const pithFill = '#FFFFFF';
-      const pulpOpacity = t.isUncoloredWhite ? '0' : '0.78';
+      const pulpFill = t.isUncoloredWhite ? '#FFFFFF' : t.fill;
       const wedges = Array.from({ length: 8 }, (_, i) => {
         const a1 = ((i * 45 + 6) * Math.PI) / 180;
         const a2 = (((i + 1) * 45 - 6) * Math.PI) / 180;
@@ -145,7 +145,7 @@ export const FRUITS_SWEETS_ACCESSORIES: Record<
         const y3 = (Math.sin(a2) * rOut).toFixed(1);
         const x4 = (Math.cos(a2) * rIn).toFixed(1);
         const y4 = (Math.sin(a2) * rIn).toFixed(1);
-        return `<path d="M ${x1} ${y1} L ${x2} ${y2} A ${rOut} ${rOut} 0 0 1 ${x3} ${y3} L ${x4} ${y4} Z" fill="${t.fill}" fill-opacity="${pulpOpacity}" stroke="${t.ink}" stroke-width="1.1" stroke-linejoin="round"/>`;
+        return `<path d="M ${x1} ${y1} L ${x2} ${y2} A ${rOut} ${rOut} 0 0 1 ${x3} ${y3} L ${x4} ${y4} Z" fill="${pulpFill}" stroke="${t.ink}" stroke-width="1.1" stroke-linejoin="round"/>`;
       }).join('');
 
       return `
@@ -236,7 +236,7 @@ export const FRUITS_SWEETS_ACCESSORIES: Record<
         <!-- 圓形糖果本體＋條紋 -->
         <ellipse cx="0" cy="0" rx="16.5" ry="14.5" fill="${t.fill}" stroke="${t.ink}" stroke-width="1.8"/>
         <path d="M -8 -12.8 C -3 -4 -3 4 -8 12.8 M 2 -14 C 7 -4 7 4 2 14" fill="none" stroke="${t.isUncoloredWhite ? t.ink : '#FFFFFF'}" stroke-opacity="${t.isUncoloredWhite ? '0.68' : '0.88'}" stroke-width="${t.isUncoloredWhite ? '1.35' : '3.2'}" stroke-linecap="round"/>
-        <circle cx="-8.5" cy="-6" r="2.2" fill="#FFFFFF" fill-opacity="0.92"/>
+        <circle cx="-8.5" cy="-6" r="2.2" fill="#FFFFFF"/>
       `;
     },
     renderShadow: () => `

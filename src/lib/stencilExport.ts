@@ -327,12 +327,15 @@ export async function renderB8StencilSheet(
   const paletteInfo = getLocalizedPaletteInfo(activePalette, locale);
   const placements = buildStencilPlacementRows(design, customAssets, carrier, locale);
 
-  // 平行載入：兩層純淨 SVG（含出血邊）、（選用）本機小卡圖、自定義配件圖與全版透明片
-  const { decorSvg, shadowSvg, bleed } = buildTwoLayerSvgStrings(
-    design,
-    carrier.exportBleed,
-    carrier
-  );
+  // 平行載入：分層純淨 SVG（含出血邊）、（選用）本機小卡圖、自定義配件圖與全版透明片
+  const {
+    decorSvg,
+    borderDecorSvg,
+    borderShadowSvg,
+    itemDecorSvg,
+    itemShadowSvg,
+    bleed,
+  } = buildTwoLayerSvgStrings(design, carrier.exportBleed, carrier);
 
   const usedCustomAssetIds = Array.from(
     new Set(
@@ -343,24 +346,35 @@ export async function renderB8StencilSheet(
     )
   );
 
-  const [decorImg, shadowImg, photoImg, customAssetEntries, overlayImg] =
-    await Promise.all([
-      loadSvgStringAsImage(decorSvg),
-      loadSvgStringAsImage(shadowSvg),
-      includePhotoInReference && imageUrl
-        ? loadImageElement(imageUrl).catch(() => null)
-        : Promise.resolve(null),
-      Promise.all(
-        usedCustomAssetIds.map(async (assetId) => {
-          const asset = customAssets[assetId];
-          const img = await loadImageElement(asset.objectUrl).catch(() => null);
-          return [assetId, img] as const;
-        })
-      ),
-      customOverlay
-        ? loadImageElement(customOverlay.objectUrl).catch(() => null)
-        : Promise.resolve(null),
-    ]);
+  const [
+    decorImg,
+    borderShadowImg,
+    borderDecorImg,
+    itemShadowImg,
+    itemDecorImg,
+    photoImg,
+    customAssetEntries,
+    overlayImg,
+  ] = await Promise.all([
+    loadSvgStringAsImage(decorSvg),
+    loadSvgStringAsImage(borderShadowSvg),
+    loadSvgStringAsImage(borderDecorSvg),
+    loadSvgStringAsImage(itemShadowSvg),
+    loadSvgStringAsImage(itemDecorSvg),
+    includePhotoInReference && imageUrl
+      ? loadImageElement(imageUrl).catch(() => null)
+      : Promise.resolve(null),
+    Promise.all(
+      usedCustomAssetIds.map(async (assetId) => {
+        const asset = customAssets[assetId];
+        const img = await loadImageElement(asset.objectUrl).catch(() => null);
+        return [assetId, img] as const;
+      })
+    ),
+    customOverlay
+      ? loadImageElement(customOverlay.objectUrl).catch(() => null)
+      : Promise.resolve(null),
+  ]);
 
   const loadedCustomImages = new Map<string, HTMLImageElement>();
   for (const [assetId, img] of customAssetEntries) {
@@ -696,25 +710,39 @@ export async function renderB8StencilSheet(
   ctx.lineWidth = 2;
   ctx.stroke();
 
-  // 兩層 SVG 成品渲染（decorSvg ＋ multiply shadowSvg，含出血邊保留突出配件）
+  // 分層 SVG 成品渲染（邊框投影→邊框主體→配件投影→配件主體，確保顯色 100% 精準零灰霧）
   const leftSvgX = leftOuterX - bleedPxX;
   const leftSvgY = cardsY - bleedPxY;
   const svgW = outerW + bleedPxX * 2;
   const svgH = outerH + bleedPxY * 2;
 
+  ctx.save();
+  ctx.globalCompositeOperation = 'multiply';
+  ctx.drawImage(borderShadowImg, leftSvgX, leftSvgY, svgW, svgH);
+  ctx.restore();
+
   if (isGray) {
-    const grayFullDecor = rasterizeGrayscaleCanvas(decorImg, svgW, svgH, {
+    const grayBorderDecor = rasterizeGrayscaleCanvas(borderDecorImg, svgW, svgH, {
       softenForTrace: false,
     });
-    ctx.drawImage(grayFullDecor, leftSvgX, leftSvgY, svgW, svgH);
+    ctx.drawImage(grayBorderDecor, leftSvgX, leftSvgY, svgW, svgH);
   } else {
-    ctx.drawImage(decorImg, leftSvgX, leftSvgY, svgW, svgH);
+    ctx.drawImage(borderDecorImg, leftSvgX, leftSvgY, svgW, svgH);
   }
 
   ctx.save();
   ctx.globalCompositeOperation = 'multiply';
-  ctx.drawImage(shadowImg, leftSvgX, leftSvgY, svgW, svgH);
+  ctx.drawImage(itemShadowImg, leftSvgX, leftSvgY, svgW, svgH);
   ctx.restore();
+
+  if (isGray) {
+    const grayItemDecor = rasterizeGrayscaleCanvas(itemDecorImg, svgW, svgH, {
+      softenForTrace: false,
+    });
+    ctx.drawImage(grayItemDecor, leftSvgX, leftSvgY, svgW, svgH);
+  } else {
+    ctx.drawImage(itemDecorImg, leftSvgX, leftSvgY, svgW, svgH);
+  }
 
   // 左側：繪製自定義上傳配件（置於 Multiply 陰影層之上，維持原始圖片透明度與銳利度）
   for (const item of design.decorItems) {

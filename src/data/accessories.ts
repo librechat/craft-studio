@@ -88,7 +88,7 @@ export const ACCESSORY_REGISTRY: Record<AccessoryTypeId, AccessoryDefinition> = 
           <path d="M -10 10 L -42 44 M 10 10 L 42 44" fill="none" stroke="${ps.goldStroke}" stroke-width="2.1" stroke-linecap="round"/>
         `
         : ps.isSheer
-          ? `<path d="M -6 -7 L -54 -27 C -60 -17 -61 15 -52 24 L -6 8 Z M 6 -7 L 54 -27 C 60 -17 61 15 52 24 L 6 8 Z" fill="none" stroke="${p.fill}" stroke-opacity="0.82" stroke-width="2.4" stroke-linejoin="round"/>`
+          ? `<path d="M -10 -5.5 L -50 -22.8 M -10 6.2 L -48 20.2 M 10 -5.5 L 50 -22.8 M 10 6.2 L 48 20.2" fill="none" stroke="${p.fill}" stroke-opacity="0.72" stroke-width="1.35" stroke-linecap="round"/>`
           : '';
 
       const innerGoldTrim = as.hasGoldEdge
@@ -97,7 +97,7 @@ export const ACCESSORY_REGISTRY: Record<AccessoryTypeId, AccessoryDefinition> = 
           <path d="M -8 -3.8 L -36 -15.5 M -8 4.2 L -35 13.8 M 8 -3.8 L 36 -15.5 M 8 4.2 L 35 13.8" fill="none" stroke="${as.goldHighlight}" stroke-width="0.75" stroke-dasharray="2.5 2" stroke-linecap="round"/>
         `
         : as.isSheer
-          ? `<path d="M -5 -5 L -38 -18 C -42 -11 -42 11 -37 16 L -5 5 Z M 5 -5 L 38 -18 C 42 -11 42 11 37 16 L 5 5 Z" fill="none" stroke="${a.fill}" stroke-opacity="0.82" stroke-width="2" stroke-linejoin="round"/>`
+          ? `<path d="M -8 -3.8 L -34 -14.5 M -8 4.0 L -33 13.0 M 8 -3.8 L 34 -14.5 M 8 4.0 L 33 13.0" fill="none" stroke="${a.fill}" stroke-opacity="0.72" stroke-width="1.15" stroke-linecap="round"/>`
           : '';
 
       return `
@@ -208,14 +208,14 @@ export const ACCESSORY_REGISTRY: Record<AccessoryTypeId, AccessoryDefinition> = 
               ? `<path d="M ${(b.cx - b.r * 0.65).toFixed(1)} ${(b.cy + b.r * 0.35).toFixed(1)} A ${b.r} ${b.r} 0 0 0 ${(b.cx + b.r * 0.72).toFixed(1)} ${(b.cy + b.r * 0.15).toFixed(1)}" fill="none" stroke="${t.shade}" stroke-opacity="${(t.shadeOpacity * 0.9).toFixed(2)}" stroke-width="1.5" stroke-linecap="round"/>`
               : ''
           }
-          <circle cx="${(b.cx - b.r * 0.32).toFixed(1)}" cy="${(b.cy - b.r * 0.32).toFixed(1)}" r="${(b.r * 0.3).toFixed(1)}" fill="#FFFFFF" fill-opacity="0.95"/>
+          <circle cx="${(b.cx - b.r * 0.32).toFixed(1)}" cy="${(b.cy - b.r * 0.32).toFixed(1)}" r="${(b.r * 0.3).toFixed(1)}" fill="#FFFFFF"/>
         `
         )
         .join('');
       // 底部垂墜水滴珍珠尾飾
       const dropTip = `
         <path d="M 0 49 C -5 54 -5.8 60.5 0 62 C 5.8 60.5 5 54 0 49 Z" fill="${t.fill}" stroke="${t.ink}" stroke-width="1.45" stroke-linejoin="round"/>
-        <circle cx="-1.3" cy="56.2" r="1.3" fill="#FFFFFF" fill-opacity="0.95"/>
+        <circle cx="-1.3" cy="56.2" r="1.3" fill="#FFFFFF"/>
       `;
       return `${chainSpine}${topClasp}${beadMarkup}${dropTip}`;
     },
@@ -295,7 +295,7 @@ export const ACCESSORY_REGISTRY: Record<AccessoryTypeId, AccessoryDefinition> = 
               ? `<path d="M ${(b.cx - b.r * 0.62).toFixed(1)} ${(b.cy + b.r * 0.35).toFixed(1)} A ${b.r} ${b.r} 0 0 0 ${(b.cx + b.r * 0.68).toFixed(1)} ${(b.cy + b.r * 0.16).toFixed(1)}" fill="none" stroke="${t.shade}" stroke-opacity="${(t.shadeOpacity * 0.88).toFixed(2)}" stroke-width="1.4" stroke-linecap="round"/>`
               : ''
           }
-          <circle cx="${(b.cx - b.r * 0.32).toFixed(1)}" cy="${(b.cy - b.r * 0.32).toFixed(1)}" r="${(b.r * 0.3).toFixed(1)}" fill="#FFFFFF" fill-opacity="0.95"/>
+          <circle cx="${(b.cx - b.r * 0.32).toFixed(1)}" cy="${(b.cy - b.r * 0.32).toFixed(1)}" r="${(b.r * 0.3).toFixed(1)}" fill="#FFFFFF"/>
         `
         )
         .join('');
@@ -303,7 +303,7 @@ export const ACCESSORY_REGISTRY: Record<AccessoryTypeId, AccessoryDefinition> = 
       const bottomDrop = `
         <line x1="0" y1="50.5" x2="0" y2="54.2" stroke="${t.ink}" stroke-width="1.35"/>
         <path d="M 0 53.5 C -4 57.5 -4.4 62.6 0 64 C 4.4 62.6 4 57.5 0 53.5 Z" fill="${t.fill}" stroke="${t.ink}" stroke-width="1.35" stroke-linejoin="round"/>
-        <circle cx="-1" cy="59.3" r="1.05" fill="#FFFFFF" fill-opacity="0.95"/>
+        <circle cx="-1" cy="59.3" r="1.05" fill="#FFFFFF"/>
       `;
       return `${uChain}${beadMarkup}${bottomDrop}`;
     },
@@ -384,7 +384,7 @@ export const ACCESSORY_REGISTRY: Record<AccessoryTypeId, AccessoryDefinition> = 
               ? `<path d="M ${(b.cx - b.r * 0.62).toFixed(1)} ${(b.cy + b.r * 0.36).toFixed(1)} A ${b.r} ${b.r} 0 0 0 ${(b.cx + b.r * 0.68).toFixed(1)} ${(b.cy + b.r * 0.16).toFixed(1)}" fill="none" stroke="${t.shade}" stroke-opacity="${(t.shadeOpacity * 0.88).toFixed(2)}" stroke-width="1.45" stroke-linecap="round"/>`
               : ''
           }
-          <circle cx="${(b.cx - b.r * 0.32).toFixed(1)}" cy="${(b.cy - b.r * 0.32).toFixed(1)}" r="${(b.r * 0.3).toFixed(1)}" fill="#FFFFFF" fill-opacity="0.95"/>
+          <circle cx="${(b.cx - b.r * 0.32).toFixed(1)}" cy="${(b.cy - b.r * 0.32).toFixed(1)}" r="${(b.r * 0.3).toFixed(1)}" fill="#FFFFFF"/>
         `
         )
         .join('');
@@ -392,7 +392,7 @@ export const ACCESSORY_REGISTRY: Record<AccessoryTypeId, AccessoryDefinition> = 
       const centerDrop = `
         <line x1="0" y1="12.6" x2="0" y2="17" stroke="${t.ink}" stroke-width="1.35"/>
         <path d="M 0 16.5 C -4 20.5 -4.4 25.5 0 26.8 C 4.4 25.5 4 20.5 0 16.5 Z" fill="${t.fill}" stroke="${t.ink}" stroke-width="1.35" stroke-linejoin="round"/>
-        <circle cx="-1" cy="22.2" r="1" fill="#FFFFFF" fill-opacity="0.95"/>
+        <circle cx="-1" cy="22.2" r="1" fill="#FFFFFF"/>
       `;
       return `${arcChain}${beadMarkup}${centerDrop}`;
     },
@@ -451,7 +451,7 @@ export const ACCESSORY_REGISTRY: Record<AccessoryTypeId, AccessoryDefinition> = 
         .map(
           (b) => `
           <circle cx="${b.cx}" cy="${b.cy}" r="${b.r}" fill="${t.fill}" stroke="${t.ink}" stroke-width="1.4"/>
-          <circle cx="${(b.cx - b.r * 0.32).toFixed(1)}" cy="${(b.cy - b.r * 0.32).toFixed(1)}" r="${(b.r * 0.32).toFixed(1)}" fill="#FFFFFF" fill-opacity="0.92"/>
+          <circle cx="${(b.cx - b.r * 0.32).toFixed(1)}" cy="${(b.cy - b.r * 0.32).toFixed(1)}" r="${(b.r * 0.32).toFixed(1)}" fill="#FFFFFF"/>
         `
         )
         .join('');
@@ -587,8 +587,8 @@ export const ACCESSORY_REGISTRY: Record<AccessoryTypeId, AccessoryDefinition> = 
       const t = buildMangaTokens(item.color, '#FFFFFF');
       const g = buildMangaTokens(item.accentColor ?? '#FFFFFF', '#FFFFFF');
       return `
-        <!-- 皇冠後層拱弧（營造立體冠身） -->
-        <path d="M -21 10 L -15 -9 L -4 2 L 4 2 L 15 -9 L 21 10 Z" fill="${t.isUncoloredWhite ? '#F4F2F7' : t.shade}" stroke="${t.ink}" stroke-width="1.45" stroke-linejoin="round"/>
+        <!-- 皇冠後層拱弧（營造立體冠身；未上色為純白黑邊） -->
+        <path d="M -21 10 L -15 -9 L -4 2 L 4 2 L 15 -9 L 21 10 Z" fill="${t.isUncoloredWhite ? '#FFFFFF' : t.shade}" stroke="${t.ink}" stroke-width="1.45" stroke-linejoin="round"/>
         <!-- 皇冠前層三尖王冠主體 -->
         <path d="M -25 13 C -27 2 -30 -8 -31 -12 C -22 -4 -14 -1 -11 -1 C -7 -6 -3 -15 0 -22 C 3 -15 7 -6 11 -1 C 14 -1 22 -4 31 -12 C 30 -8 27 2 25 13 Z" fill="${t.fill}" stroke="${t.ink}" stroke-width="1.7" stroke-linejoin="round"/>
         <!-- 底座裝飾束帶 -->
@@ -598,7 +598,7 @@ export const ACCESSORY_REGISTRY: Record<AccessoryTypeId, AccessoryDefinition> = 
         <circle cx="-31" cy="-14.5" r="3.8" fill="${t.fill}" stroke="${t.ink}" stroke-width="1.45"/>
         <circle cx="0" cy="-24.8" r="4.6" fill="${t.fill}" stroke="${t.ink}" stroke-width="1.5"/>
         <circle cx="31" cy="-14.5" r="3.8" fill="${t.fill}" stroke="${t.ink}" stroke-width="1.45"/>
-        <circle cx="-1.2" cy="-26" r="1.4" fill="#FFFFFF" fill-opacity="0.95"/>
+        <circle cx="-1.2" cy="-26" r="1.4" fill="#FFFFFF"/>
         <!-- 中央切面稜形寶石（可獨立換色） -->
         <polygon points="0,-6 6.2,1.5 0,9 -6.2,1.5" fill="${g.fill}" stroke="${g.ink}" stroke-width="1.45" stroke-linejoin="round"/>
         <polygon points="0,-2.5 2.8,1.5 0,5.5 -2.8,1.5" fill="${g.tint}" fill-opacity="${g.isUncoloredWhite ? '0' : '0.5'}" stroke="${g.detailInk}" stroke-opacity="0.55" stroke-width="0.7"/>
@@ -686,18 +686,18 @@ export const ACCESSORY_REGISTRY: Record<AccessoryTypeId, AccessoryDefinition> = 
       const t = buildMangaTokens(item.color, '#FFFFFF');
       return `
         <!-- 上翅（左右對稱帶優雅波浪翼緣） -->
-        <path d="M -2 -3 C -10 -24 -32 -25 -32 -7 C -32 3 -22 7 -15 6 C -9 6 -4 4 -2 1 Z" fill="${t.fill}" fill-opacity="0.95" stroke="${t.ink}" stroke-width="1.65" stroke-linejoin="round"/>
-        <path d="M 2 -3 C 10 -24 32 -25 32 -7 C 32 3 22 7 15 6 C 9 6 4 4 2 1 Z" fill="${t.fill}" fill-opacity="0.95" stroke="${t.ink}" stroke-width="1.65" stroke-linejoin="round"/>
+        <path d="M -2 -3 C -10 -24 -32 -25 -32 -7 C -32 3 -22 7 -15 6 C -9 6 -4 4 -2 1 Z" fill="${t.fill}" stroke="${t.ink}" stroke-width="1.65" stroke-linejoin="round"/>
+        <path d="M 2 -3 C 10 -24 32 -25 32 -7 C 32 3 22 7 15 6 C 9 6 4 4 2 1 Z" fill="${t.fill}" stroke="${t.ink}" stroke-width="1.65" stroke-linejoin="round"/>
         <!-- 下翅（帶鳳蝶燕尾弧線） -->
-        <path d="M -2 2 C -14 4 -26 11 -22 20 C -19 26 -13 22 -12 27 C -9 22 -3 16 -1 7 Z" fill="${t.fill}" fill-opacity="0.92" stroke="${t.ink}" stroke-width="1.55" stroke-linejoin="round"/>
-        <path d="M 2 2 C 14 4 26 11 22 20 C 19 26 13 22 12 27 C 9 22 3 16 1 7 Z" fill="${t.fill}" fill-opacity="0.92" stroke="${t.ink}" stroke-width="1.55" stroke-linejoin="round"/>
+        <path d="M -2 2 C -14 4 -26 11 -22 20 C -19 26 -13 22 -12 27 C -9 22 -3 16 -1 7 Z" fill="${t.fill}" stroke="${t.ink}" stroke-width="1.55" stroke-linejoin="round"/>
+        <path d="M 2 2 C 14 4 26 11 22 20 C 19 26 13 22 12 27 C 9 22 3 16 1 7 Z" fill="${t.fill}" stroke="${t.ink}" stroke-width="1.55" stroke-linejoin="round"/>
         <!-- 精緻蝶翅翅脈與眼斑點綴（日系插畫細線） -->
         <path d="M -4 -3 C -13 -12 -22 -14 -27 -8 M -4 0 C -14 -4 -22 -3 -26 1 M -3 5 C -11 9 -16 14 -18 18" fill="none" stroke="${t.detailInk}" stroke-opacity="${(t.detailInkOpacity * 0.65).toFixed(2)}" stroke-width="0.95" stroke-linecap="round"/>
         <path d="M 4 -3 C 13 -12 22 -14 27 -8 M 4 0 C 14 -4 22 -3 26 1 M 3 5 C 11 9 16 14 18 18" fill="none" stroke="${t.detailInk}" stroke-opacity="${(t.detailInkOpacity * 0.65).toFixed(2)}" stroke-width="0.95" stroke-linecap="round"/>
-        <ellipse cx="-18" cy="-8" rx="4.2" ry="2.8" transform="rotate(-20 -18 -8)" fill="#FFFFFF" fill-opacity="0.82" stroke="${t.detailInk}" stroke-opacity="0.55" stroke-width="0.8"/>
-        <ellipse cx="18" cy="-8" rx="4.2" ry="2.8" transform="rotate(20 18 -8)" fill="#FFFFFF" fill-opacity="0.82" stroke="${t.detailInk}" stroke-opacity="0.55" stroke-width="0.8"/>
-        <circle cx="-13" cy="14" r="2.2" fill="#FFFFFF" fill-opacity="0.82" stroke="${t.detailInk}" stroke-opacity="0.5" stroke-width="0.75"/>
-        <circle cx="13" cy="14" r="2.2" fill="#FFFFFF" fill-opacity="0.82" stroke="${t.detailInk}" stroke-opacity="0.5" stroke-width="0.75"/>
+        <ellipse cx="-18" cy="-8" rx="4.2" ry="2.8" transform="rotate(-20 -18 -8)" fill="#FFFFFF" stroke="${t.detailInk}" stroke-opacity="0.55" stroke-width="0.8"/>
+        <ellipse cx="18" cy="-8" rx="4.2" ry="2.8" transform="rotate(20 18 -8)" fill="#FFFFFF" stroke="${t.detailInk}" stroke-opacity="0.55" stroke-width="0.8"/>
+        <circle cx="-13" cy="14" r="2.2" fill="#FFFFFF" stroke="${t.detailInk}" stroke-opacity="0.5" stroke-width="0.75"/>
+        <circle cx="13" cy="14" r="2.2" fill="#FFFFFF" stroke="${t.detailInk}" stroke-opacity="0.5" stroke-width="0.75"/>
         <!-- 蝶身與捲曲觸角 -->
         <ellipse cx="0" cy="3" rx="2.4" ry="12" fill="${t.ink}"/>
         <circle cx="0" cy="-9.5" r="2.3" fill="${t.ink}"/>
@@ -735,8 +735,8 @@ export const ACCESSORY_REGISTRY: Record<AccessoryTypeId, AccessoryDefinition> = 
       const heartFill = t.isUncoloredWhite ? '#FFFFFF' : t.fill;
       return `
         <!-- 漫畫貼紙膠囊外框（未上色時為純白底＋黑框；上色時套色並保留清爽閱讀對比） -->
-        <rect x="-60" y="-16.5" width="120" height="33" rx="16.5" fill="${t.fill}" fill-opacity="0.96" stroke="${t.ink}" stroke-width="1.8"/>
-        <rect x="-54" y="-11.5" width="108" height="23" rx="11.5" fill="#FFFFFF" fill-opacity="${t.isVeryDark ? '0.14' : '0.82'}" stroke="${t.detailInk}" stroke-opacity="${(t.detailInkOpacity * 0.55).toFixed(2)}" stroke-width="1" stroke-dasharray="3.5 2.5"/>
+        <rect x="-60" y="-16.5" width="120" height="33" rx="16.5" fill="${t.fill}" stroke="${t.ink}" stroke-width="1.8"/>
+        <rect x="-54" y="-11.5" width="108" height="23" rx="11.5" fill="#FFFFFF" fill-opacity="${t.isUncoloredWhite ? '1' : t.isVeryDark ? '0.16' : '0.82'}" stroke="${t.detailInk}" stroke-opacity="${(t.detailInkOpacity * 0.55).toFixed(2)}" stroke-width="1" stroke-dasharray="3.5 2.5"/>
         <!-- 左右小愛心裝飾 -->
         <path d="M -43 0.5 C -43 -3.2 -39.5 -5 -37.5 -2.2 C -35.5 -5 -32 -3.2 -32 0.5 C -32 4.2 -37.5 7.2 -37.5 7.2 C -37.5 7.2 -43 4.2 -43 0.5 Z" fill="${heartFill}" stroke="${t.ink}" stroke-width="1.25" stroke-linejoin="round"/>
         <path d="M 32 0.5 C 32 -3.2 35.5 -5 37.5 -2.2 C 39.5 -5 43 -3.2 43 0.5 C 43 4.2 37.5 7.2 37.5 7.2 C 37.5 7.2 32 4.2 32 0.5 Z" fill="${heartFill}" stroke="${t.ink}" stroke-width="1.25" stroke-linejoin="round"/>
