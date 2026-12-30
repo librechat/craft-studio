@@ -1,6 +1,7 @@
 'use client';
 
 import { ExternalLink, ShieldCheck } from 'lucide-react';
+import { EmphasizedText } from '@/components/EmphasizedText';
 import { InfoPageShell } from '@/components/InfoPageShell';
 import { useI18n } from '@/i18n/I18nProvider';
 import { getPrivacyPageContent } from '@/i18n/infoPages';
@@ -39,13 +40,17 @@ export function PrivacyPageView() {
               </h2>
               <div className="mt-2 space-y-2.5 text-xs leading-relaxed text-zinc-600 sm:text-sm">
                 {section.paragraphs.map((p) => (
-                  <p key={p}>{p}</p>
+                  <p key={p}>
+                    <EmphasizedText text={p} />
+                  </p>
                 ))}
               </div>
               {section.bullets && section.bullets.length > 0 && (
                 <ul className="mt-2.5 list-disc space-y-1.5 pl-5 text-xs leading-relaxed text-zinc-600 sm:text-sm">
                   {section.bullets.map((b) => (
-                    <li key={b}>{b}</li>
+                    <li key={b}>
+                      <EmphasizedText text={b} />
+                    </li>
                   ))}
                 </ul>
               )}

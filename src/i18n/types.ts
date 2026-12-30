@@ -86,6 +86,10 @@ export interface Messages {
     scrollLeftAria: string;
     scrollRightAria: string;
     customRecipeHint: string;
+    quickSwatchAria: string;
+    quickSwatchMoreBtn: string;
+    quickSwatchMoreAria: string;
+    quickSwatchRecentTitle: string;
   };
   stage: {
     demoBadge: string;
@@ -280,6 +284,7 @@ export interface Messages {
     includeRecipeSwitchAria: string;
     includeRecipeToggleOnSub: string;
     includeRecipeToggleOffSub: string;
+    recipePrivacyNote: string;
     nonShareableWarning: string;
     nonShareableDecor: string;
     nonShareableOverlay: string;
@@ -421,13 +426,16 @@ export interface Messages {
   };
   footer: {
     infoBtnAria: string;
+    quickGuideTitle: string;
+    quickGuideCloseAria: string;
+    privacyCloseAria: string;
+    openStandalonePage: string;
     aboutGuide: string;
-    aboutGuideSub: string;
     privacyPolicy: string;
-    privacyPolicySub: string;
     adLabel: string;
     backToStudio: string;
     siteInfoHeading: string;
     copyright: string;
+    mobileShortCopyright: string;
   };
 }

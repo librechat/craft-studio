@@ -1,16 +1,5 @@
 import type { Locale } from './types';
 
-export interface InfoHighlight {
-  title: string;
-  body: string;
-}
-
-export interface InfoSpecItem {
-  label: string;
-  value: string;
-  note: string;
-}
-
 export interface InfoStepItem {
   title: string;
   body: string;
@@ -19,6 +8,7 @@ export interface InfoStepItem {
 export interface InfoFaqItem {
   q: string;
   a: string;
+  bullets?: string[];
 }
 
 export interface AboutPageContent {
@@ -27,11 +17,6 @@ export interface AboutPageContent {
   title: string;
   lead: string;
   ctaLabel: string;
-  highlightsHeading: string;
-  highlights: InfoHighlight[];
-  specsHeading: string;
-  specsIntro: string;
-  specs: InfoSpecItem[];
   stepsHeading: string;
   steps: InfoStepItem[];
   faqHeading: string;
@@ -63,376 +48,244 @@ export interface PrivacyPageContent {
 export const ABOUT_PAGE_CONTENT: Record<Locale, AboutPageContent> = {
   'zh-TW': {
     pageTitle: '關於與使用指南｜MiruDeck',
-    eyebrow: 'ABOUT & CRAFT GUIDE',
-    title: '關於 MiruDeck｜推活 B8 硬卡套線上試妝與配色工作室',
-    lead: 'MiruDeck 是專為推活與手作玩家打造的免費純前端 B8 硬卡套設計工具。下單買緞帶、蕾絲與貼鑽前，先用自己的偶像小卡在瀏覽器本機端完成吸色、60:30:10 應援配色、三層緞帶邊框試妝，並一鍵產出施工圖與 1:1 實體描圖底紙，大幅減少買錯色與貼歪的試錯成本。',
+    eyebrow: 'ABOUT & GUIDE',
+    title: '關於 MiruDeck｜推活 B8 硬卡套線上試妝工作室',
+    lead: 'MiruDeck 是一款免費的 B8 硬卡套線上試妝與配色工具。買緞帶與貼鑽前，先用自己的小卡在瀏覽器本機完成試色、排版，並直接輸出施工圖與 1:1 描圖底紙，減少買錯顏色或貼歪的困擾。',
     ctaLabel: '立即開始試妝 B8 卡套',
-    highlightsHeading: '四大核心功能',
-    highlights: [
-      {
-        title: '100% 瀏覽器本機運算，絕不上傳小卡',
-        body: '你上傳的偶像小卡、自定義去背配件與透明片，全程透過瀏覽器記憶體與本機 IndexedDB 運算，不經過任何雲端伺服器，徹底守護你的珍藏小卡與版權隱私。',
-      },
-      {
-        title: '顯著性前景吸色 × OKLCH 60:30:10 應援配色',
-        body: '自動扣除照片外圍背景並精準鎖定主角服裝與跳色，運用感知均勻的 OKLCH 色彩空間計算 5 套應援風格配方與 120 組靈感配色，同時以 CIEDE2000 對應實際手作材料色名。',
-      },
-      {
-        title: '三層可組合緞帶邊框 × 6 款實物織紋花色',
-        body: '自由開關底層寬版大蕾絲裙邊、中層單／雙層立體盒褶緞帶與最內圈細帶滾邊，並支援素色緞面、兩側滾金線、學院格紋、棋盤格、條紋與微透雪紡 6 種布料質感與 52 款向量配件。',
-      },
-      {
-        title: '1080×1350 施工圖 ＋ A4 1:1 實體描圖輔助底紙',
-        body: '除可匯出含色票與估算材料用量的社群施工圖外，還能產出 300 DPI A4 一紙雙用 PDF（左：對照成品圖，右：1:1 69×98mm 裁剪描圖底紙與 5cm 校準尺規），支援超商 ibon 或家用印表機列印。',
-      },
-    ],
-    specsHeading: 'B8 硬卡套實體幾何與列印對位規格',
-    specsIntro:
-      '市面常見偶像小卡（如韓團專輯卡、拍立得、生寫真）多搭配 B8 規格硬卡套。MiruDeck 畫布與匯出皆嚴格鎖定以下實體比例：',
-    specs: [
-      {
-        label: 'B8 硬卡套外框尺寸',
-        value: '76 × 101 mm',
-        note: '緞帶裙邊與打褶外框的主要黏貼基準範圍。',
-      },
-      {
-        label: 'B8 內框可視與底紙裁剪線',
-        value: '69 × 98 mm',
-        note: 'A4 描圖底紙沿虛線剪下後，可直接塞入空卡套內部對位。',
-      },
-      {
-        label: '中央臉部安全可視區',
-        value: '約 65% 中央區',
-        note: '可在畫布開啟「安全區」輔助線，避免蝴蝶結與大配件擋住推的臉。',
-      },
-      {
-        label: 'A4 實體描圖底紙解析度',
-        value: '300 DPI · 100% 原寸',
-        note: '列印時務必選擇「實際大小 100%」，印出後可用紙上 5cm 尺規實測核對。',
-      },
-    ],
-    stepsHeading: '四步驟完成你的專屬卡套施工配方',
+    stepsHeading: '四步驟完成你的卡套配方',
     steps: [
       {
-        title: '1. 上傳本機小卡並微調裁切',
-        body: '點擊頂欄「上傳小卡」或將圖片拖進畫布（也可先用內建示範卡練習），在畫布內拖拉並縮放至最理想構圖。',
+        title: '1. 上傳小卡',
+        body: '點頂欄「上傳小卡」或將圖片拖進畫布（也可先用示範小卡練習），拖拉並縮放照片對準理想位置。',
       },
       {
-        title: '2. 挑選應援主色與 60:30:10 配色配方',
-        body: '系統會自動擷取 3 組小卡重點色；於「整卡應援配方」挑選喜歡的主色與風格，或展開靈感配色庫尋找最合拍色票，再按「一鍵套色」。',
+        title: '2. 挑選配色',
+        body: '上傳後會自動抓出 3 個小卡重點色並切換至調色盤；選好喜歡的主色與風格配方（或展開靈感配色庫），一鍵套用整張卡套。',
       },
       {
-        title: '3. 組合三層邊框、花色、配件與透明片',
-        body: '調整大蕾絲裙邊、單雙層緞帶與內圈細帶，從 52 款日系漫畫線稿配件中自由拖拉縮放旋轉，點畫布即可對單一零件換色或套用緞帶花色。',
+        title: '3. 選擇邊框與配件',
+        body: '自由搭配三層緞帶蕾絲邊框與 6 款布料花色，加入各式蝴蝶結、寶石扣、鍊條、貼紙或透明片；點畫布上的零件即可單獨改色。',
       },
       {
-        title: '4. 匯出施工圖、1:1 描圖底紙或分享配方連結',
-        body: '從頂欄「匯出」下載高畫質 PNG 施工圖、列印 A4 1:1 描圖底紙輔助黏貼，或複製「同款配方網址（?r=）」分享給同好一鍵套用。',
+        title: '4. 匯出與分享',
+        body: '從頂欄「匯出」下載高畫質施工圖、列印 A4 1:1 描圖底紙輔助黏貼，或複製同款配方連結分享給同好。',
       },
     ],
     faqHeading: '常見問題（FAQ）',
     faqs: [
       {
-        q: '上傳的小卡照片會被存到伺服器或被別人看到嗎？',
-        a: '完全不會。MiruDeck 沒有後端圖床或資料庫，小卡圖片只在你當下使用的瀏覽器本機端處理；即使你點選「複製配方連結」，網址也只記錄邊框、配件與色碼，絕不包含你的照片。',
+        q: 'MiruDeck 有哪些主要特色？',
+        a: '專為手作卡套設計的四大貼心功能：',
+        bullets: [
+          '100% 瀏覽器本機處理，小卡照片絕不上傳到伺服器。',
+          '自動從小卡抓出應援重點色，提供多款風格配方、靈感色票與對應手作材料色名。',
+          '支援三層可組合緞帶蕾絲邊框、6 種布料花色、52 款向量配件與卡套內透明片。',
+          '一鍵匯出含色碼與材料表的施工圖，以及可印出來剪下對位的 1:1 描圖底紙。',
+        ],
       },
       {
-        q: '為什麼印出來的 A4 描圖底紙尺寸稍微偏小？',
-        a: '多數印表機與超商系統預設會勾選「符合紙張邊界（Fit to page）」導致縮小約 3%～5%。請務必改選「實際大小／100% 縮放」，並列印後用尺量測底紙頂部的 5cm 校準尺規確認精準度。',
+        q: '支援什麼尺寸的卡套？A4 描圖底紙怎麼印才不會縮水？',
+        a: '本工具對應市面上最常見的標準 B8 硬卡套，列印底紙時請留意以下重點：',
+        bullets: [
+          '適用規格：B8 硬卡套（外框 76×101mm、內框裁剪線 69×98mm、中央 65% 臉部安全區）。',
+          '列印設定：無論家用印表機或 7-11 ibon，請務必選擇「**實際大小 100%**」（取消符合紙張邊界縮放）。',
+          '實測核對：印出後可用尺量測紙張上方的 5cm 校準尺規，剪下後塞進空硬卡套就能照著標記點黏貼。',
+        ],
       },
       {
-        q: '緞帶材料清單估算的「碼數」或「公分」怎麼參考？',
-        a: 'B8 外框周長約 35.4cm。若是購買平面素緞帶自己手工打盒褶，收縮倍率約 2.5 倍，建議準備 90～100cm（台灣緞帶店通常買 1 碼＝91.4cm 剛剛好）；若直接購買現成打褶緞帶，則約 55～65cm 即可。',
+        q: '上傳的小卡照片會存到伺服器，或跟著配方連結分享出去嗎？',
+        a: '完全不會。所有圖片都在你自己的瀏覽器裡處理；分享的配方連結也只會記錄配色、邊框與內建配件排版，**完全不包含**你的小卡照片與自訂上傳圖片。',
+      },
+      {
+        q: '材料清單估算的緞帶長度怎麼參考？',
+        a: 'B8 外框周長約 35.4cm：若買平面素緞帶自己手工折褶，建議準備 90～100cm（台灣緞帶店通常買 1 碼＝91.4cm 剛剛好）；若直接買現成打褶緞帶，約 55～65cm 即可。',
       },
       {
         q: '關閉分頁或重新整理後，排好的卡套會不見嗎？',
-        a: '不會。MiruDeck 會將你的排版、色票以及本機上傳圖片自動暫存在你瀏覽器內的 IndexedDB／localStorage；想從頭重做時，只要點通知條上的「恢復全新預設」即可一次清空。',
-      },
-      {
-        q: '發現 Bug 或想許願新的配件與版型，要怎麼回報？',
-        a: '歡迎前往我們的 GitHub 專案頁提交 Issue 或建議，也歡迎分享你用 MiruDeck 做出來的成品卡套！',
+        a: '不會。MiruDeck 會自動保存在你的瀏覽器暫存裡，下次打開可接著編輯；想從頭重做時，點上方通知條的「恢復全新預設」就能一次清空。',
       },
     ],
   },
 
   ja: {
     pageTitle: '使い方・サイト案内｜MiruDeck',
-    eyebrow: 'ABOUT & CRAFT GUIDE',
-    title: 'MiruDeck について｜B8 硬質ケースデコ配色＆配置シミュレーター',
-    lead: 'MiruDeck は、推し活・トレカデコを楽しむ方のための無料ブラウザ専用 B8 硬質ケース設計ツールです。リボンやレース、センターパーツを購入する前に、手持ちのトレカ画像を使ってブラウザ内で完結する推し色抽出・60:30:10 配色シミュレーション・3層フリル枠の着せ替え・1:1 実寸配置ガイド台紙の書き出しができます。',
+    eyebrow: 'ABOUT & GUIDE',
+    title: 'MiruDeck について｜B8 硬質ケースデコ試作スタジオ',
+    lead: 'MiruDeck は無料のブラウザ専用 B8 硬質ケースデコ設計ツールです。リボンやパーツを買う前に、手持ちのトレカで配色やレイアウトをブラウザ内で試し、レシピ画像や 1:1 実寸台紙を書き出せます。',
     ctaLabel: 'デコスタジオを開く',
-    highlightsHeading: '主な機能',
-    highlights: [
-      {
-        title: '100% ブラウザ内処理・画像アップロードなし',
-        body: '読み込んだトレカ画像やカスタムパーツ、クリアシートはすべてお使いの端末ブラウザ内だけで処理されます。外部サーバーへ一切送信されないため、大切なトレカも安心して試せます。',
-      },
-      {
-        title: '前景重視の推し色抽出 × OKLCH 60:30:10 配色',
-        body: '背景色を自動で抑えて衣装やアクセントカラーを的確にピックアップ。知覚均等な OKLCH 空間で 5 つのスタイル配色と 120 種のカラーパレットを提案し、手芸資材に近い色名も表示します。',
-      },
-      {
-        title: '3層カスタムリボン枠 × 6種の生地パターン',
-        body: '土台ワイドレース・単層／2層フリルリボン・内枠の細リボン／レースを自由に組み合わせ可能。サテン無地、金縁ライン、タータンチェック、ギンガム、ストライプ、透けオーガンジーと 52 種のパーツに対応しています。',
-      },
-      {
-        title: 'レシピ画像 PNG ＋ A4 1:1 実寸配置ガイド PDF',
-        body: 'SNS 共有向けの 1080×1350 レシピ画像に加え、300 DPI の A4 印刷用 PDF（左：完成見本、右：69×98mm 実寸カット用配置台紙＆5cm 検尺スケール）を生成。ケースの中に差し込んで貼る位置を確認できます。',
-      },
-    ],
-    specsHeading: 'B8 硬質ケースの実寸と印刷ガイド仕様',
-    specsIntro:
-      '一般的なトレカ・チェキに使われる B8 硬質ケースの寸法に合わせて、画面表示と印刷データを作成しています。',
-    specs: [
-      {
-        label: 'B8 硬質ケース外寸',
-        value: '76 × 101 mm',
-        note: 'フリルリボンや土台レースを貼り付ける外周基準サイズです。',
-      },
-      {
-        label: 'B8 内寸（台紙カット線）',
-        value: '69 × 98 mm',
-        note: 'A4 ガイドの点線に沿って切り抜き、空ケースへ差し込んで位置合わせに使えます。',
-      },
-      {
-        label: '中央セーフゾーン',
-        value: '中央 約 65%',
-        note: 'キャンバスのセーフゾーン表示をオンにすると、推しの顔にパーツが重なるのを防げます。',
-      },
-      {
-        label: 'A4 印刷ガイド解像度',
-        value: '300 DPI・100% 原寸',
-        note: '印刷時は必ず「実際のサイズ（100%）」を指定し、上部の 5cm 目盛りを定規で確認してください。',
-      },
-    ],
-    stepsHeading: 'かんたん 4 ステップでレシピ作成',
+    stepsHeading: 'かんたん 4 ステップ',
     steps: [
       {
-        title: '1. トレカ画像を読み込んで位置調整',
-        body: '上部バーの「画像を選ぶ」から端末内の写真を選択（またはデモ画像で体験）し、ドラッグと拡大縮小でベストな構図に合わせます。',
+        title: '1. トレカ画像を選ぶ',
+        body: '上部バーの「画像を選ぶ」またはドラッグ＆ドロップで写真を読み込み（デモ画像でも体験可）、位置と倍率を整えます。',
       },
       {
-        title: '2. 推し色と 60:30:10 配色を選ぶ',
-        body: '自動抽出された 3 色からベースカラーを選び、5 種の配色スタイルや 120 種のカラーパレットから好みの組み合わせを選んで一括適用できます。',
+        title: '2. 配色を選ぶ',
+        body: '読み込みと同時に推し色を 3 色自動抽出してパレットを表示。好みのスタイル配色やカラーパレットを選んで一括適用できます。',
       },
       {
-        title: '3. 3層リボン枠・生地柄・パーツを自由に配置',
-        body: '枠の構成や 6 種の生地柄を切り替え、52 種のパーツを直感的に配置。キャンバス上のパーツをタップすると、その場ですぐ色や柄を変更できます。',
+        title: '3. 枠とパーツをカスタマイズ',
+        body: '3 層リボン＆レース枠や 6 種の生地柄を組み合わせ、リボン・センターパーツ・チェーン・クリアシートを自由に配置。タップで個別変更できます。',
       },
       {
-        title: '4. レシピ画像・1:1 台紙 PDF・レシピ URL を書き出し',
-        body: '「保存・共有」メニューから施工レシピ PNG、A4 1:1 実寸台紙 PDF をダウンロード、またはレシピ共有リンクで同じ配置を友達にシェアできます。',
+        title: '4. 保存・印刷・シェア',
+        body: '「保存・共有」からレシピ PNG 画像や A4 1:1 実寸台紙 PDF を書き出したり、レシピ URL で同じ配置を友達に共有できます。',
       },
     ],
     faqHeading: 'よくある質問（FAQ）',
     faqs: [
       {
-        q: '読み込んだトレカ写真はサーバーに保存されますか？',
-        a: 'いいえ、一切アップロードされません。すべての画像処理はお使いのブラウザ内で完結します。レシピ共有リンク（?r=）にもパーツ配置と色コードのみが含まれ、写真は含まれません。',
+        q: 'MiruDeck でできることは？',
+        a: '硬質ケースデコ作りに役立つ主な機能は以下のとおりです：',
+        bullets: [
+          '100% ブラウザ内完結。トレカ写真は外部サーバーへ一切送信されません。',
+          'トレカから自動で推し色を抽出し、複数の配色スタイル・120 種のカラーパレット・手芸資材色名を提案します。',
+          '3 層カスタムリボン枠・6 種の生地柄・52 種の収録パーツ・ケース内クリアシートに対応しています。',
+          'SNS 向けレシピ画像 PNG と、切り抜いてケースに挟める 1:1 実寸配置台紙 PDF を書き出せます。',
+        ],
       },
       {
-        q: 'A4 配置ガイドを印刷したら少し小さく出てしまいました。',
-        a: 'プリンターやコンビニプリントの「用紙に合わせる（縮小）」がオンになっていると 3〜5% ほど縮小されます。「実際のサイズ（倍率 100%・拡大縮小なし）」を選び、印刷後に紙面の 5cm スケールを定規で測ってご確認ください。',
+        q: '対応ケースサイズと、A4 配置台紙を原寸で印刷するコツは？',
+        a: '市販の標準 B8 硬質ケースに合わせて設計しています。印刷時は下記をご確認ください：',
+        bullets: [
+          '対応サイズ：B8 硬質ケース（外寸 76×101mm・内寸カット線 69×98mm・中央 65% セーフゾーン）。',
+          '印刷設定：家庭用プリンター・コンビニプリントともに「**実際のサイズ（100%・拡大縮小なし）**」を選択してください。',
+          '確認方法：印刷後に上部の 5cm 目盛りを定規で確認し、点線で切って空ケースに差し込むと正確に貼れます。',
+        ],
       },
       {
-        q: '材料リストにあるリボンの長さ（cm・1m 目安）はどう計算していますか？',
-        a: 'B8 外周は約 35.4cm です。平リボンから自分でボックスプリーツを折る場合は約 2.5 倍の長さが必要なため 90〜100cm（1m 購入目安）、既製品のフリルリボンを使う場合は 55〜65cm が目安になります。',
+        q: '写真データはサーバーに保存されたり、共有リンクに含まれたりしますか？',
+        a: '一切ありません。画像はお使いのブラウザ内でのみ処理され、レシピ共有リンクにも配色・枠・収録パーツ配置だけが記録され、トレカ写真やカスタム画像は**一切含まれません**。',
+      },
+      {
+        q: '材料リストのリボン長さはどう計算していますか？',
+        a: 'B8 外周は約 35.4cm です。平リボンから手折りでフリルを作る場合は 90〜100cm（1m 購入目安）、既製品のフリルリボンを使う場合は 55〜65cm が目安です。',
       },
       {
         q: 'ページを閉じたり再読み込みするとデザインは消えますか？',
-        a: '作業中の配置や配色、読み込んだ画像はブラウザ内のローカル領域（IndexedDB / localStorage）に自動保存されます。初期化したい場合はバナーの「初期状態に戻す」で一括削除できます。',
-      },
-      {
-        q: '不具合報告やパーツ追加のリクエストはどこから送れますか？',
-        a: 'GitHub リポジトリの Issues からお気軽にお知らせください。',
+        a: '作業中の配置や画像はブラウザ内に自動一時保存されます。最初からやり直したい場合は、上部バナーの「初期状態に戻す」で一括削除できます。',
       },
     ],
   },
 
   ko: {
     pageTitle: '소개 및 사용 가이드｜MiruDeck',
-    eyebrow: 'ABOUT & CRAFT GUIDE',
-    title: 'MiruDeck 소개｜B8 탑로더 꾸미기 배색 & 도안 시뮬레이터',
-    lead: 'MiruDeck은 덕질과 탑꾸(탑로더 꾸미기)를 즐기는 분들을 위한 무료 브라우저 전용 B8 탑로더 디자인 스튜디오입니다. 리본과 레이스, 센터파츠를 구매하기 전에 포토카드 이미지를 불러와 최애색 자동 추출, 60:30:10 배색 추천, 3단 리본 프레임 시뮬레이션, 1:1 A4 실물 배치 가이드 PDF 출력까지 한 번에 준비할 수 있습니다.',
+    eyebrow: 'ABOUT & GUIDE',
+    title: 'MiruDeck 소개｜B8 탑로더 꾸미기 배색 & 도안 스튜디오',
+    lead: 'MiruDeck은 무료 브라우저 전용 B8 탑로더 꾸미기 디자인 도구입니다. 리본과 파츠를 사기 전에 내 포토카드로 배색과 배치를 미리 맞춰 보고, 도안 이미지와 1:1 실물 가이드를 바로 출력할 수 있습니다.',
     ctaLabel: '탑꾸 스튜디오 시작하기',
-    highlightsHeading: '핵심 기능 4가지',
-    highlights: [
-      {
-        title: '100% 브라우저 로컬 처리 · 사진 업로드 없음',
-        body: '불러온 포토카드 사진과 커스텀 파츠, 투명 필름 이미지는 모두 사용자의 브라우저 메모리와 로컬 저장소(IndexedDB)에서만 처리되며 외부 서버로 절대 전송되지 않습니다.',
-      },
-      {
-        title: '인물 중심 색상 추출 × OKLCH 60:30:10 배색 엔진',
-        body: '배경 비중을 줄이고 의상과 포인트 컬러를 우선 추출한 뒤, 인지 균일 색공간(OKLCH)으로 5가지 스타일 배색과 120종 팔레트를 제안하고 실제 부자재 색명까지 매칭해 드립니다.',
-      },
-      {
-        title: '3단 조합 리본 프레임 × 6종 원단 패턴',
-        body: '바깥 와이드 레이스, 단층/2단 프릴 리본, 안쪽 마감 테두리를 자유롭게 조합하고 새틴 솔리드, 골드 라인, 체크, 깅엄, 스트라이프, 시스루 오간자 6종 질감과 52종 파츠를 배치할 수 있습니다.',
-      },
-      {
-        title: '1080×1350 도안 카드 ＋ A4 1:1 실물 배치 가이드',
-        body: '색상 코드와 예상 재료량이 담긴 도안 PNG는 물론, 300 DPI A4 인쇄용 PDF(좌측 완성 미리보기, 우측 69×98mm 실물 커팅 가이드 & 5cm 보정 눈금자)를 출력해 빈 탑로더에 끼워 정확하게 붙일 수 있습니다.',
-      },
-    ],
-    specsHeading: 'B8 탑로더 실물 규격 및 인쇄 기준',
-    specsIntro:
-      '아이돌 포토카드와 폴라로이드에 가장 많이 쓰이는 B8 탑로더 규격에 맞춰 캔버스와 인쇄 가이드를 설계했습니다.',
-    specs: [
-      {
-        label: 'B8 탑로더 외경',
-        value: '76 × 101 mm',
-        note: '프릴 리본과 외곽 레이스를 부착하는 기준 영역입니다.',
-      },
-      {
-        label: 'B8 내경 (가이드 커팅선)',
-        value: '69 × 98 mm',
-        note: 'A4 가이드를 점선 따라 오려 빈 탑로더 안쪽에 넣고 위치를 맞출 수 있습니다.',
-      },
-      {
-        label: '중앙 얼굴 안전 영역',
-        value: '중앙 약 65%',
-        note: '안전 영역 가이드를 켜면 리본이나 큰 파츠가 최애 얼굴을 가리지 않도록 조절할 수 있습니다.',
-      },
-      {
-        label: 'A4 실물 가이드 해상도',
-        value: '300 DPI · 실제 크기 100%',
-        note: '인쇄 시 반드시 "실제 크기(100%)"로 출력하고 상단 5cm 눈금자를 자로 확인해 주세요.',
-      },
-    ],
-    stepsHeading: '4단계로 완성하는 나만의 탑꾸 도안',
+    stepsHeading: '4단계로 완성하는 탑꾸 도안',
     steps: [
       {
-        title: '1. 포토카드 불러오기 및 구도 맞추기',
-        body: '상단 바의 사진 업로드 버튼으로 기기 속 포토카드를 불러온 뒤(데모 카드로 바로 체험 가능) 캔버스에서 드래그와 확대로 구도를 맞춥니다.',
+        title: '1. 포토카드 업로드',
+        body: '상단 바의 업로드 버튼을 누르거나 이미지를 캔버스로 끌어다 놓고(샘플 포카로도 체험 가능), 드래그와 확대로 구도를 맞춥니다.',
       },
       {
-        title: '2. 최애색과 60:30:10 배색 선택하기',
-        body: '자동 추출된 3가지 핵심 색상 중 원하는 색을 고르고, 5종 스타일 배색이나 120종 추천 팔레트에서 마음에 드는 조합을 선택해 한 번에 적용하세요.',
+        title: '2. 배색 선택',
+        body: '업로드하면 핵심 색 3가지를 자동 추출하고 배색 패널로 바로 이동해요. 마음에 드는 스타일 배색이나 추천 팔레트를 한 번에 적용하세요.',
       },
       {
-        title: '3. 3단 프레임, 원단 패턴, 파츠 꾸미기',
-        body: '프레임 구성과 6종 리본 패턴을 조합하고 52종 파츠를 자유롭게 배치하세요. 캔버스의 파츠를 탭하면 바로 개별 색상과 패턴을 바꿀 수 있습니다.',
+        title: '3. 테두리와 파츠 꾸미기',
+        body: '3단 리본·레이스 테두리와 6종 원단 패턴을 조합하고, 다양한 리본·센터파츠·체인·투명 필름을 배치하세요. 캔버스에서 탭하면 개별 색상을 바꿀 수 있어요.',
       },
       {
-        title: '4. 도안 PNG, 1:1 A4 가이드 또는 레시피 링크 공유',
-        body: '내보내기 메뉴에서 도안 이미지와 A4 실물 가이드를 저장하거나, 같은 구성을 불러올 수 있는 레시피 링크(?r=)를 복사해 친구와 공유해 보세요.',
+        title: '4. 내보내기 및 공유',
+        body: '상단 "내보내기"에서 도안 PNG나 A4 1:1 실물 가이드를 저장하거나, 같은 구성을 불러오는 레시피 링크를 복사해 공유할 수 있습니다.',
       },
     ],
     faqHeading: '자주 묻는 질문 (FAQ)',
     faqs: [
       {
-        q: '불러온 포토카드 사진이 서버에 저장되거나 공개되나요?',
-        a: '전혀 그렇지 않습니다. MiruDeck에는 이미지 서버가 없으며 모든 작업이 사용자 브라우저 내부에서만 실행됩니다. 레시피 링크(?r=)에도 파츠 배치와 색상 코드만 담기며 사진은 절대 포함되지 않습니다.',
+        q: 'MiruDeck의 주요 기능은 무엇인가요?',
+        a: '탑꾸 준비에 꼭 필요한 기능을 한곳에 모았습니다:',
+        bullets: [
+          '100% 브라우저 로컬 처리로 포토카드 사진이 외부 서버로 절대 전송되지 않습니다.',
+          '사진에서 최애색을 자동 추출해 다양한 스타일 배색, 120종 팔레트, 부자재 색명을 제안합니다.',
+          '3단 조합 리본 테두리, 6종 원단 패턴, 52종 기본 파츠와 내부 투명 필름을 자유롭게 조합할 수 있습니다.',
+          '재료 목록이 담긴 도안 PNG와 빈 탑로더에 끼워 쓰는 1:1 A4 실물 가이드를 바로 출력할 수 있습니다.',
+        ],
       },
       {
-        q: 'A4 실물 가이드를 인쇄했는데 실제 탑로더보다 조금 작게 나왔어요.',
-        a: '프린터 기본 설정이 "용지에 맞추기"로 되어 있으면 3~5% 정도 축소될 수 있습니다. 인쇄 옵션에서 반드시 "실제 크기(100%)"를 선택하고 출력 후 상단 5cm 보정 눈금자를 자로 확인해 주세요.',
+        q: '지원 탑로더 규격과 A4 1:1 가이드 인쇄 팁은 무엇인가요?',
+        a: '표준 B8 탑로더 규격에 맞춰 제작되며, 인쇄 시 아래 사항만 확인해 주세요:',
+        bullets: [
+          '지원 규격: B8 탑로더 (외경 76×101mm, 내경 커팅선 69×98mm, 중앙 65% 얼굴 안전 영역).',
+          '인쇄 옵션: "용지에 맞추기"를 끄고 반드시 "**실제 크기(100%)**"로 인쇄하세요.',
+          '확인 방법: 출력 후 상단 5cm 눈금자를 자로 확인한 뒤 점선을 따라 오려 빈 탑로더 안에 끼워 사용하세요.',
+        ],
       },
       {
-        q: '재료 목록에 표시된 리본 길이(cm / 1마)는 어떤 기준인가요?',
-        a: 'B8 외곽 둘레는 약 35.4cm입니다. 일반 리본을 직접 주름잡아 붙이면 약 2.5배가 필요해 90~100cm(1마 또는 1m 구매 권장), 기성 프릴 리본을 사용한다면 55~65cm 정도면 충분합니다.',
+        q: '불러온 사진이 서버에 저장되거나 공유 링크에 포함되나요?',
+        a: '전혀 아닙니다. 모든 이미지는 내 브라우저 안에서만 처리되며, 공유 링크에는 배색·테두리·기본 파츠 배치만 담기고 포토카드 사진과 커스텀 이미지는 **절대 포함되지 않습니다**.',
+      },
+      {
+        q: '재료 목록의 리본 길이는 어떤 기준인가요?',
+        a: 'B8 외곽 둘레는 약 35.4cm입니다. 일반 리본을 직접 주름잡으면 90~100cm(1마 또는 1m 권장), 기성 프릴 리본은 55~65cm 정도면 충분합니다.',
       },
       {
         q: '새로고침하거나 창을 닫으면 작업하던 도안이 사라지나요?',
-        a: '작업 중인 배치, 배색, 로컬 이미지는 브라우저 내부(IndexedDB / localStorage)에 자동 임시 저장됩니다. 처음부터 다시 시작하고 싶을 때는 상단 알림의 기본값 복원 버튼으로 한 번에 비울 수 있습니다.',
-      },
-      {
-        q: '버그 제보나 새로운 파츠 제안은 어디에 남기면 되나요?',
-        a: 'GitHub 프로젝트 저장소의 Issues 페이지에 편하게 의견을 남겨 주세요.',
+        a: '브라우저 임시 저장 공간에 자동으로 보관됩니다. 처음부터 다시 시작하고 싶을 때는 상단 알림의 기본값 복원 버튼으로 한 번에 비울 수 있습니다.',
       },
     ],
   },
 
   en: {
-    pageTitle: 'About & Craft Guide｜MiruDeck',
-    eyebrow: 'ABOUT & CRAFT GUIDE',
-    title: 'About MiruDeck — B8 Toploader Deco Palette & 1:1 Placement Studio',
-    lead: 'MiruDeck is a free, browser-based B8 toploader deco planner built for K-pop photocard and anime craft makers. Before buying ribbons, lace trims, and center charms, preview your actual photocard locally with automatic bias-color OKLCH palettes, customizable 3-layer ribbon frames, and 1:1 printable A4 placement guides.',
+    pageTitle: 'About & Guide｜MiruDeck',
+    eyebrow: 'ABOUT & GUIDE',
+    title: 'About MiruDeck — B8 Toploader Deco Planner',
+    lead: 'MiruDeck is a free, browser-based B8 toploader deco studio. Preview color palettes, 3-layer ribbon frames, and charms with your own photocard locally—then export a design sheet or 1:1 printable placement guide before you craft.',
     ctaLabel: 'Open Deco Studio',
-    highlightsHeading: 'Key Features',
-    highlights: [
-      {
-        title: '100% Local Processing — Zero Photo Uploads',
-        body: 'Your photocard images, custom transparent charms, and overlays stay strictly inside your browser memory and local IndexedDB storage. Nothing is ever uploaded to any external server.',
-      },
-      {
-        title: 'Foreground Bias-Color Extraction × OKLCH 60:30:10 Engine',
-        body: 'Background-aware clustering isolates outfit and accent colors from your photocard, then generates 5 harmonizing OKLCH 60:30:10 recipes plus 120 curated palettes mapped to real craft-material color names.',
-      },
-      {
-        title: '3-Layer Ribbon Frame Builder × 6 Fabric Textures',
-        body: 'Mix and match wide outer ruffle lace, single or dual pleated ribbons, and inner satin or slim lace trims across 6 vector textures (solid, gold edge, plaid, gingham, stripe, sheer organdy) and 52 charms.',
-      },
-      {
-        title: '1080×1350 Design Card PNG + 1:1 A4 Placement Guide PDF',
-        body: 'Export a social-ready design sheet with hex codes and yardage estimates, or print a 300 DPI A4 side-by-side PDF with a true-size 69×98 mm cutout guide and 5 cm ruler that slips right inside an empty B8 toploader.',
-      },
-    ],
-    specsHeading: 'B8 Toploader Physical Dimensions & Print Specs',
-    specsIntro:
-      'Standard photocard toploaders follow B8 dimensions. Both the interactive canvas and printable placement guide lock accurately to these measurements:',
-    specs: [
-      {
-        label: 'B8 Outer Frame Size',
-        value: '76 × 101 mm',
-        note: 'Primary gluing footprint for pleated ribbon and lace borders.',
-      },
-      {
-        label: 'B8 Inner Window / Cutout Line',
-        value: '69 × 98 mm',
-        note: 'Cut along the dashed A4 guide line and slip it inside an empty toploader while crafting.',
-      },
-      {
-        label: 'Center Face Safe Zone',
-        value: '~65% Center Area',
-        note: 'Toggle the Safe Zone guide on canvas to keep bows and charms from covering your bias.',
-      },
-      {
-        label: 'A4 Placement Guide Resolution',
-        value: '300 DPI · 100% Scale',
-        note: 'Always print at "Actual Size (100%)" and verify accuracy using the built-in 5 cm calibration ruler.',
-      },
-    ],
     stepsHeading: 'Plan Your Toploader in 4 Simple Steps',
     steps: [
       {
-        title: '1. Load Your Photocard Locally',
-        body: 'Click "Upload Card" in the top bar (or drag and drop onto the canvas), then pan and zoom inside the B8 window until your crop looks just right.',
+        title: '1. Upload Your Photocard',
+        body: 'Click "Upload Card" in the top bar or drag an image onto the canvas (or try the demo card), then drag and zoom to frame it.',
       },
       {
-        title: '2. Pick Your Bias Color & 60:30:10 Recipe',
-        body: 'Choose one of the 3 auto-extracted card swatches or a custom hex, select a palette style or curated mood inspiration, and apply the full color harmony in one click.',
+        title: '2. Pick Your Palette',
+        body: 'MiruDeck pulls 3 key colors from your card and opens the Palette tab automatically—choose a style recipe or curated palette and apply it in one click.',
       },
       {
-        title: '3. Customize 3-Layer Borders, Fabrics & Charms',
-        body: 'Combine lace skirts, single or double pleated ribbons, inner trim, overlays, and 52 charms. Tap any piece on the canvas to recolor it or change its ribbon fabric pattern.',
+        title: '3. Customize Frame & Charms',
+        body: 'Combine 3-layer ribbon and lace borders across 6 fabric textures, then arrange bows, center gems, chains, stickers, and overlays. Tap any item to recolor it.',
       },
       {
-        title: '4. Export Design Card, 1:1 A4 Guide, or Recipe Link',
-        body: 'Open the Export menu to save a 1080×1350 PNG recipe card, download a 1:1 A4 placement PDF, or share a lightweight recipe URL (?r=) without exposing your photo.',
+        title: '4. Export & Share',
+        body: 'Use "Export" to save a PNG design card, download a 1:1 A4 placement guide PDF, or copy a recipe link to share with friends.',
       },
     ],
     faqHeading: 'Frequently Asked Questions',
     faqs: [
       {
-        q: 'Are my uploaded photocards stored on any server?',
-        a: 'No. MiruDeck is a pure static web app with zero backend image storage. Your photos never leave your browser, and shared recipe links (?r=) encode only frame settings, charm coordinates, and hex colors.',
+        q: 'What can MiruDeck do?',
+        a: 'Everything you need to plan a toploader before gluing:',
+        bullets: [
+          '100% local in your browser—your photocard images are never uploaded to any server.',
+          'Auto-extracts key bias colors with multiple harmonizing styles, 120 curated palettes, and craft color names.',
+          'Customizable 3-layer ribbon & lace frames, 6 fabric patterns, 52 built-in charms, and clear overlays.',
+          'One-click PNG design sheets with material estimates plus a printable 1:1 A4 placement cutout guide.',
+        ],
       },
       {
-        q: 'Why did my A4 placement guide print slightly smaller than my B8 toploader?',
-        a: 'Many printers default to "Fit to Page" or "Shrink to Printable Area", which reduces scale by 3–5%. Switch your print dialog to "Actual Size / 100% Scale" and double-check the printed 5 cm calibration ruler.',
+        q: 'What toploader size is supported, and how should I print the 1:1 A4 guide?',
+        a: 'Built for standard B8 toploaders. Keep these quick print tips in mind:',
+        bullets: [
+          'B8 dimensions: 76×101 mm outer frame, 69×98 mm inner cutout line, and a 65% center face safe zone.',
+          'Print scale: Disable "Fit to Page" and choose "**Actual Size (100%)**" in your printer settings.',
+          'Verify: Measure the printed 5 cm ruler, cut along the dashed line, and slip it inside an empty toploader as your gluing guide.',
+        ],
+      },
+      {
+        q: 'Are my photos saved on a server or included in shared recipe links?',
+        a: 'Never. Everything runs locally in your browser, and shared recipe links only save colors, frame settings, and built-in charms—your photocard and custom images are **never included**.',
       },
       {
         q: 'How are ribbon yardage and cm estimates calculated?',
-        a: 'A B8 outer perimeter measures roughly 35.4 cm. Hand-folding box pleats takes about 2.5× length (~95 cm, or 1 yd), while pre-pleated ruffled ribbon only needs ~55–65 cm.',
+        a: 'A B8 outer perimeter is ~35.4 cm. Hand-pleating flat ribbon takes ~90–100 cm (~1 yd), while pre-pleated ruffled ribbon takes ~55–65 cm.',
       },
       {
         q: 'Will I lose my layout if I refresh the browser?',
-        a: 'Your active layout, swatches, and locally loaded images are automatically saved in your browser IndexedDB and localStorage. Use "Reset Default" anytime to wipe local data cleanly.',
-      },
-      {
-        q: 'How can I report a bug or request new charms and carrier sizes?',
-        a: 'Feel free to open an issue on our GitHub repository with feedback, bug reports, or charm ideas.',
+        a: 'Your layout and local images are saved automatically in temporary browser storage. Click "Reset Default" anytime to clear everything cleanly.',
       },
     ],
   },
@@ -443,7 +296,7 @@ export const PRIVACY_PAGE_CONTENT: Record<Locale, PrivacyPageContent> = {
     pageTitle: '隱私權政策｜MiruDeck',
     eyebrow: 'PRIVACY POLICY',
     title: '隱私權政策',
-    updatedLabel: '最後更新日期：2026 年 12 月 30 日',
+    updatedLabel: '最後更新日期：2026 年 12 月 31 日',
     summaryCallout:
       '核心承諾：MiruDeck 為純前端靜態網頁工具，你上傳的小卡照片、自定義配件與透明片全程僅於你的瀏覽器本機端處理，絕不上傳、不儲存、也不傳輸至任何伺服器。',
     sections: [
@@ -451,28 +304,28 @@ export const PRIVACY_PAGE_CONTENT: Record<Locale, PrivacyPageContent> = {
         id: 'local-processing',
         title: '1. 本機圖片運算與零上傳原則',
         paragraphs: [
-          '當你在 MiruDeck 上傳偶像小卡照片、自定義去背配件或全版透明片時，系統僅使用瀏覽器原生的 File API、URL.createObjectURL 與 Canvas 2D 在你的裝置本機進行取色、預覽與匯出合成。',
+          '當你在 MiruDeck 上傳偶像小卡照片、自定義去背配件或全版透明片時，系統僅使用瀏覽器內建的圖片處理功能，在你的裝置本機進行取色、預覽與匯出合成。',
           '本站不設立任何後端圖片伺服器或會員帳號系統，因此我們無法、也不會存取、檢視、備份或蒐集你所上傳的任何個人圖片檔案。',
         ],
       },
       {
         id: 'local-storage',
-        title: '2. 瀏覽器本機暫存（localStorage 與 IndexedDB）',
+        title: '2. 瀏覽器暫存資料',
         paragraphs: [
-          '為了避免重新整理或切換分頁時遺失辛苦排好的卡套與語系偏好，MiruDeck 會將以下資料僅儲存在你目前使用的瀏覽器本機空間：',
+          '為了避免重新整理或切換分頁時遺失辛苦排好的卡套與語系偏好，MiruDeck 會將以下資料僅保存在你目前使用的瀏覽器暫存空間：',
         ],
         bullets: [
-          '介面語系偏好（localStorage）與卡套排版配方、色票設定。',
-          '本機上傳之暫存小卡、自定義配件與透明片圖檔（IndexedDB，僅保留於你的裝置內）。',
-          '你隨時可透過頁面上方的「恢復全新預設」按鈕，或使用瀏覽器「清除網站資料」功能一次完整移除所有本機暫存。',
+          '介面語系偏好與卡套排版配方、色票設定。',
+          '本機上傳之暫存小卡、自定義配件與透明片圖檔（僅保留於你的裝置內）。',
+          '你隨時可透過頁面上方的「恢復全新預設」按鈕，或使用瀏覽器「清除網站資料」功能一次完整移除所有暫存資料。',
         ],
       },
       {
         id: 'recipe-urls',
-        title: '3. 配方分享連結（URL 參數）',
+        title: '3. 配方分享連結',
         paragraphs: [
-          '當你主動點選「複製配方連結」或開啟「分享內文帶入同款配方網址」時，系統會將卡套風格、邊框組合、色碼與內建配件位置編碼於網址參數（?r=v1_...）中。',
-          '該網址完全不包含你的小卡照片、自定義上傳圖片或任何個人身分資訊。',
+          '當你主動點選「複製配方連結」或開啟「分享內文帶入同款配方網址」時，系統只會將卡套風格、邊框組合、色碼與內建配件位置寫入分享連結中。',
+          '該分享連結**完全不包含**你的小卡照片、自定義上傳圖片或任何個人身分資訊。',
         ],
       },
       {
@@ -519,7 +372,7 @@ export const PRIVACY_PAGE_CONTENT: Record<Locale, PrivacyPageContent> = {
     pageTitle: 'プライバシーポリシー｜MiruDeck',
     eyebrow: 'PRIVACY POLICY',
     title: 'プライバシーポリシー',
-    updatedLabel: '最終更新日：2026年12月30日',
+    updatedLabel: '最終更新日：2026年12月31日',
     summaryCallout:
       '大切な約束：MiruDeck はブラウザ完結型の静的ツールです。読み込んだトレカ画像・カスタムパーツ・クリアシートはすべて端末内のみで処理され、外部サーバーへ送信・保存されることは一切ありません。',
     sections: [
@@ -527,27 +380,28 @@ export const PRIVACY_PAGE_CONTENT: Record<Locale, PrivacyPageContent> = {
         id: 'local-processing',
         title: '1. 画像のローカル処理（サーバー送信なし）',
         paragraphs: [
-          'MiruDeck で読み込んだトレカ写真、カスタムパーツ画像、クリアシートは、お使いのブラウザ標準の File API・URL.createObjectURL・Canvas 2D のみを用いて端末内で色抽出・プレビュー・画像書き出しを行います。',
+          'MiruDeck で読み込んだトレカ写真、カスタムパーツ画像、クリアシートは、お使いのブラウザ標準の画像処理機能のみを用いて端末内で色抽出・プレビュー・画像書き出しを行います。',
           '当サイトには画像保存サーバーやアカウント機能がないため、運営者がユーザーの画像データを閲覧・収集・保存することは技術的にも行いません。',
         ],
       },
       {
         id: 'local-storage',
-        title: '2. ブラウザ内一時保存（localStorage / IndexedDB）',
+        title: '2. ブラウザ内の一時保存',
         paragraphs: [
-          '再読み込み時に作業中のレイアウトや言語設定が失われないよう、以下の情報をお使いのブラウザ内ローカル領域にのみ保存します。',
+          '再読み込み時に作業中のレイアウトや言語設定が失われないよう、以下の情報をお使いのブラウザ内にのみ一時保存します。',
         ],
         bullets: [
-          '表示言語の設定（localStorage）およびパーツ配置・配色レシピ。',
-          '端末から読み込んだ作業中の画像データ（IndexedDB・端末外へは送信されません）。',
+          '表示言語の設定およびパーツ配置・配色レシピ。',
+          '端末から読み込んだ作業中の画像データ（端末外へは送信されません）。',
           '画面上部の「初期状態に戻す」ボタン、またはブラウザのサイトデータ削除からいつでも一括消去できます。',
         ],
       },
       {
         id: 'recipe-urls',
-        title: '3. レシピ共有リンク（URL パラメーター）',
+        title: '3. レシピ共有リンク',
         paragraphs: [
-          'レシピ共有リンク（?r=v1_...）には、枠の構成・カラーコード・標準パーツの配置情報のみがエンコードされます。読み込んだトレカ画像や個人を特定する情報は一切含まれません。',
+          'レシピ共有リンクには、枠の構成・カラーコード・収録パーツの配置情報のみが記録されます。',
+          '読み込んだトレカ画像・カスタム画像・個人を特定する情報は**一切含まれません**。',
         ],
       },
       {
@@ -594,7 +448,7 @@ export const PRIVACY_PAGE_CONTENT: Record<Locale, PrivacyPageContent> = {
     pageTitle: '개인정보 처리방침｜MiruDeck',
     eyebrow: 'PRIVACY POLICY',
     title: '개인정보 처리방침',
-    updatedLabel: '최종 업데이트: 2026년 12월 30일',
+    updatedLabel: '최종 업데이트: 2026년 12월 31일',
     summaryCallout:
       '핵심 약속: MiruDeck은 순수 브라우저 기반 정적 웹 도구입니다. 사용자가 불러온 포토카드 사진, 커스텀 파츠, 투명 필름은 모두 사용자 기기의 브라우저 내부에서만 처리되며 외부 서버로 절대 업로드되거나 저장되지 않습니다.',
     sections: [
@@ -602,27 +456,28 @@ export const PRIVACY_PAGE_CONTENT: Record<Locale, PrivacyPageContent> = {
         id: 'local-processing',
         title: '1. 로컬 이미지 처리 및 무업로드 원칙',
         paragraphs: [
-          'MiruDeck에서 포토카드 사진이나 커스텀 파츠, 투명 필름 이미지를 선택하면 브라우저 기본 File API, URL.createObjectURL, Canvas 2D만 사용하여 기기 내부에서 색상 추출과 미리보기, 이미지 내보내기를 수행합니다.',
+          'MiruDeck에서 포토카드 사진이나 커스텀 파츠, 투명 필름 이미지를 선택하면 브라우저 기본 이미지 처리 기능만 사용하여 기기 내부에서 색상 추출과 미리보기, 이미지 내보내기를 수행합니다.',
           '본 사이트는 별도의 백엔드 이미지 서버나 회원 계정을 운영하지 않으므로 사용자의 이미지 파일을 열람하거나 수집, 보관하지 않습니다.',
         ],
       },
       {
         id: 'local-storage',
-        title: '2. 브라우저 로컬 임시 저장 (localStorage 및 IndexedDB)',
+        title: '2. 브라우저 임시 저장',
         paragraphs: [
-          '새로고침이나 탭 이동 시 작업 중인 탑꾸 배치와 언어 설정이 사라지지 않도록 아래 정보만 사용자의 브라우저 내부 공간에 저장합니다.',
+          '새로고침이나 탭 이동 시 작업 중인 탑꾸 배치와 언어 설정이 사라지지 않도록 아래 정보만 사용자의 브라우저 내부 공간에 임시 저장합니다.',
         ],
         bullets: [
-          '인터페이스 언어 설정(localStorage), 프레임 구성 및 배색 레시피.',
-          '작업 편의를 위한 로컬 임시 이미지(IndexedDB, 외부 전송 없음).',
+          '인터페이스 언어 설정, 프레임 구성 및 배색 레시피.',
+          '작업 편의를 위한 로컬 임시 이미지(외부 전송 없음).',
           '상단 배너의 기본값 복원 버튼이나 브라우저 사이트 데이터 삭제 기능을 통해 언제든 한 번에 삭제할 수 있습니다.',
         ],
       },
       {
         id: 'recipe-urls',
-        title: '3. 레시피 공유 링크 (URL 파라미터)',
+        title: '3. 레시피 공유 링크',
         paragraphs: [
-          '레시피 링크 복사 시 생성되는 주소(?r=v1_...)에는 프레임 스타일, 색상 코드, 기본 파츠 좌표만 포함되며 사용자가 불러온 사진이나 개인정보는 절대 포함되지 않습니다.',
+          '레시피 링크 복사 시 생성되는 주소에는 프레임 스타일, 색상 코드, 기본 파츠 좌표만 기록됩니다.',
+          '사용자가 불러온 사진이나 커스텀 이미지, 개인정보는 **절대 포함되지 않습니다**.',
         ],
       },
       {
@@ -669,7 +524,7 @@ export const PRIVACY_PAGE_CONTENT: Record<Locale, PrivacyPageContent> = {
     pageTitle: 'Privacy Policy｜MiruDeck',
     eyebrow: 'PRIVACY POLICY',
     title: 'Privacy Policy',
-    updatedLabel: 'Last Updated: December 30, 2026',
+    updatedLabel: 'Last Updated: December 31, 2026',
     summaryCallout:
       'Core Guarantee: MiruDeck is a 100% client-side static web tool. Any photocard, custom charm, or clear overlay you load is processed solely inside your own browser and is never uploaded to or stored on any external server.',
     sections: [
@@ -677,27 +532,28 @@ export const PRIVACY_PAGE_CONTENT: Record<Locale, PrivacyPageContent> = {
         id: 'local-processing',
         title: '1. 100% Local Image Processing (Zero Uploads)',
         paragraphs: [
-          'When you select a photocard, custom transparent charm, or overlay in MiruDeck, color extraction, live preview rendering, PNG export, and 1:1 A4 PDF creation run exclusively inside your browser using standard Web APIs (File API, URL.createObjectURL, and Canvas 2D).',
+          'When you select a photocard, custom transparent charm, or overlay in MiruDeck, color extraction, live preview rendering, PNG export, and 1:1 A4 PDF creation run exclusively inside your browser using built-in browser image processing.',
           'We do not operate a backend image server or user account database, and we never view, collect, transmit, or retain your uploaded images.',
         ],
       },
       {
         id: 'local-storage',
-        title: '2. Browser Local Storage (localStorage & IndexedDB)',
+        title: '2. Browser Temporary Storage',
         paragraphs: [
-          'To keep your active layout and language preference intact across browser reloads, MiruDeck stores working state strictly on your own device:',
+          'To keep your active layout and language preference intact across browser reloads, MiruDeck stores working state strictly in your browser’s local cache:',
         ],
         bullets: [
-          'Interface language preference (localStorage) and current frame/palette recipe settings.',
-          'Temporarily cached local photocard, custom charm, and overlay files (IndexedDB, kept strictly on your device).',
+          'Interface language preference and current frame/palette recipe settings.',
+          'Temporarily cached local photocard, custom charm, and overlay files (kept strictly on your device).',
           'You can wipe all locally saved data at any time using the "Reset Default" button in the studio banner or via your browser site-data settings.',
         ],
       },
       {
         id: 'recipe-urls',
-        title: '3. Shareable Recipe Links (?r= Parameters)',
+        title: '3. Shareable Recipe Links',
         paragraphs: [
-          'When you copy a recipe link (?r=v1_...), only frame options, hex colors, and built-in charm placement coordinates are encoded into the URL. Your photocard image, custom uploaded graphics, and personal data are never included.',
+          'When you copy a shareable recipe link, only frame options, color codes, and built-in charm placement coordinates are stored in the link.',
+          'Your photocard image, custom uploaded graphics, and personal data are **never included**.',
         ],
       },
       {

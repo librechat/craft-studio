@@ -81,6 +81,10 @@ export const JA_MESSAGES: Messages = {
     scrollLeftAria: 'カテゴリを左へスクロール',
     scrollRightAria: 'カテゴリを右へスクロール',
     customRecipeHint: '下の「カスタム」から3色を自由に調整できます',
+    quickSwatchAria: 'クイックカラーバー',
+    quickSwatchMoreBtn: '詳細',
+    quickSwatchMoreAria: 'パレットで他の色や柄を変更',
+    quickSwatchRecentTitle: '最近使った色 {hex}',
   },
   stage: {
     demoBadge: 'サンプル',
@@ -278,6 +282,8 @@ export const JA_MESSAGES: Messages = {
     includeRecipeSwitchAria: '投稿文にレシピURLを含めるかを切り替え',
     includeRecipeToggleOnSub: 'リンクから同じ配置＆配色をそのまま再現可能（写真は非公開）',
     includeRecipeToggleOffSub: 'サイトトップURLのみ載せ、レシピ情報は含めません',
+    recipePrivacyNote:
+      'リンクには配色・枠・収録パーツ配置のみが含まれ、トレカ写真・カスタム画像・個人情報は**一切含まれません**。',
     nonShareableWarning:
       '※ {detail} はローカル画像のためURLには含まれません。その他の枠・配色・収録パーツはすべて復元されます。',
     nonShareableDecor: 'カスタム画像パーツ {count} 点',
@@ -423,14 +429,17 @@ export const JA_MESSAGES: Messages = {
     stencilFailed: '1:1 配置ガイド台紙の生成に失敗しました。もう一度お試しください。',
   },
   footer: {
-    infoBtnAria: '使い方・サイト案内を開く',
+    infoBtnAria: 'かんたん使い方ガイドを開く',
+    quickGuideTitle: 'かんたん使い方ガイド',
+    quickGuideCloseAria: 'ガイドを閉じる',
+    privacyCloseAria: 'プライバシーポリシーを閉じる',
+    openStandalonePage: '別ページで開く',
     aboutGuide: '使い方・サイト案内',
-    aboutGuideSub: 'B8 寸法・使い方・よくある質問',
     privacyPolicy: 'プライバシーポリシー',
-    privacyPolicySub: '画像アップロードなし・データ取り扱い',
     adLabel: '広告',
     backToStudio: 'デコスタジオに戻る',
     siteInfoHeading: 'サイト案内',
     copyright: '© {year} MiruDeck · ブラウザ内完結・画像アップロードなし',
+    mobileShortCopyright: '© {year} MiruDeck',
   },
 };

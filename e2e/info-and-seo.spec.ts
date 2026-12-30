@@ -1,10 +1,9 @@
 import { expect, test } from '@playwright/test';
-import { attachErrorCollector } from './helpers';
+import { attachErrorCollector, createDemoPhotocardPng, visibleOf } from './helpers';
 
-test.describe('Milestone 10 關於指南、隱私權政策、SEO 與靜態資產驗證', () => {
-  test('可透過頂欄 ? 按鈕前往 /about/ 與 /privacy/，四語切換正常、零溢位且可返回工作室', async ({
+test.describe('Milestone 10 漸進增強資訊彈窗、獨立指南與隱私頁、上傳自動切調色盤與 SEO 驗證', () => {
+  test('頂欄 ? 與頁尾連結於站內彈出 Panel（不離開畫布且保留復原歷史），並支援「獨立頁面開啟」與四語切換', async ({
     page,
-    isMobile,
   }) => {
     const errors = attachErrorCollector(page);
     const adRequests: string[] = [];
@@ -20,34 +19,64 @@ test.describe('Milestone 10 關於指南、隱私權政策、SEO 與靜態資產
       timeout: 15_000,
     });
 
-    // 桌機與手機皆可直接點擊頂欄「?」按鈕開啟「使用指南／隱私權政策」選單
-    const infoBtn = page.getByRole('button', { name: '使用指南與網站資訊' });
-    await expect(infoBtn).toBeVisible();
-    await infoBtn.click();
+    // 先做一次編輯操作建立 1 步復原歷史（驗證點開 Panel 不會重置復原堆疊）
+    await visibleOf(page.getByRole('button', { name: '開啟', exact: true })).click();
+    const undoBtn = page.getByRole('button', { name: '復原上一步' });
+    await expect(undoBtn).toBeEnabled();
 
-    const infoMenu = page.getByRole('menu', { name: '網站資訊' });
-    await expect(infoMenu).toBeVisible();
+    // 1. 點擊頂欄「?」按鈕 → 彈出「簡易使用說明」Panel（四大步驟＋FAQ）
+    const guideBtn = page.getByRole('button', { name: '開啟簡易使用說明' });
+    await expect(guideBtn).toBeVisible();
+    await guideBtn.click();
 
-    // 驗證 ? 下拉選單完全落在可視視窗範圍內（不超出左／右邊界）
-    const menuBox = await infoMenu.boundingBox();
-    const viewportWidth = await page.evaluate(() => window.innerWidth);
-    expect(menuBox).not.toBeNull();
-    expect(menuBox!.x).toBeGreaterThanOrEqual(0);
-    expect(menuBox!.x + menuBox!.width).toBeLessThanOrEqual(viewportWidth + 1);
+    const guideDialog = page.getByRole('dialog', { name: '簡易使用說明' });
+    await expect(guideDialog).toBeVisible();
+    await expect(guideDialog.getByText('1. 上傳小卡')).toBeVisible();
+    await expect(guideDialog.getByText('2. 挑選配色')).toBeVisible();
+    await expect(guideDialog.getByText('3. 選擇邊框與配件')).toBeVisible();
+    await expect(guideDialog.getByText('4. 匯出與分享')).toBeVisible();
+    await expect(guideDialog.getByText('常見問題（FAQ）')).toBeVisible();
+    await expect(guideDialog.locator('a[href="/about/"]')).toBeVisible();
+    await guideDialog.getByRole('button', { name: '關閉使用說明' }).click();
+    await expect(guideDialog).toHaveCount(0);
 
-    // 桌機版同時確認頁面底部頁尾連結存在
-    if (!isMobile) {
-      await expect(page.locator('footer a[href="/about/"]')).toBeVisible();
-      await expect(page.locator('footer a[href="/privacy/"]')).toBeVisible();
-    }
+    // 2. 左鍵點擊主頁頁尾「隱私權政策」→ 漸進增強站內彈出隱私權 Panel（不離開 / 且保留復原歷史！）
+    await visibleOf(page.locator('footer a[href="/privacy/"]')).click();
+    await expect(page).toHaveURL(/\/$/);
+    const privacyDialog = page.getByRole('dialog', { name: '隱私權政策' });
+    await expect(privacyDialog).toBeVisible();
+    await expect(privacyDialog.locator('strong', { hasText: '完全不包含' })).toBeVisible();
+    await expect(
+      privacyDialog.locator('a[href="https://adssettings.google.com/"]')
+    ).toBeVisible();
+    await expect(privacyDialog.locator('a[href="/privacy/"]')).toBeVisible();
+    // 政策防呆：彈窗內絕不得出現任何廣告容器
+    await expect(privacyDialog.locator('[data-adsense-placement]')).toHaveCount(0);
+    await privacyDialog.getByRole('button', { name: '關閉隱私權政策' }).click();
+    await expect(privacyDialog).toHaveCount(0);
 
-    await infoMenu.getByRole('menuitem', { name: /關於與使用指南/ }).click();
+    // 確認關閉 Panel 後仍在主頁且 1 步復原歷史完好保留
+    await expect(undoBtn).toBeEnabled();
+
+    // 3. 分享彈窗內也明確顯示「不包含」小卡照片之粗體簡易說明
+    await page.getByRole('button', { name: '匯出' }).click();
+    await page.getByRole('menuitem', { name: /分享到社群/ }).click();
+    const shareDialog = page.getByRole('dialog');
+    await expect(shareDialog).toBeVisible();
+    await expect(shareDialog.locator('strong', { hasText: '不包含' })).toBeVisible();
+    await shareDialog.getByRole('button', { name: '關閉視窗' }).click();
+    await expect(shareDialog).toHaveCount(0);
+
+    // 4. 點擊頁尾「關於與使用指南」彈出 Panel → 再點「獨立頁面開啟」進入真實 /about/ 靜態頁
+    await visibleOf(page.locator('footer a[href="/about/"]')).click();
+    const aboutDialog = page.getByRole('dialog', { name: '簡易使用說明' });
+    await expect(aboutDialog).toBeVisible();
+    await aboutDialog.getByRole('link', { name: '獨立頁面開啟' }).click();
 
     await expect(page).toHaveURL(/\/about\/?$/);
     await expect(page.getByRole('heading', { level: 1 })).toContainText('MiruDeck');
     await expect(page).toHaveTitle(/關於與使用指南｜MiruDeck/);
 
-    // 驗證 /about/ 零水平溢位
     const aboutOverflow = await page.evaluate(
       () => document.documentElement.scrollWidth > window.innerWidth + 1
     );
@@ -58,12 +87,13 @@ test.describe('Milestone 10 關於指南、隱私權政策、SEO 與靜態資產
     await page.getByRole('menuitemradio', { name: 'English' }).click();
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
     await expect(page.getByRole('heading', { level: 1 })).toContainText('About MiruDeck');
-    await expect(page).toHaveTitle(/About & Craft Guide｜MiruDeck/);
+    await expect(page).toHaveTitle(/About & Guide｜MiruDeck/);
 
-    // 前往 /privacy/（保留 English 語系）
+    // 前往獨立 /privacy/ 頁（保留 English 語系），驗證粗體 "never included" 與官方廣告退出連結
     await page.getByRole('link', { name: 'Privacy Policy' }).click();
     await expect(page).toHaveURL(/\/privacy\/?$/);
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Privacy Policy');
+    await expect(page.locator('strong', { hasText: 'never included' })).toBeVisible();
     await expect(page.locator('a[href="https://adssettings.google.com/"]')).toBeVisible();
 
     const privacyOverflow = await page.evaluate(
@@ -71,13 +101,13 @@ test.describe('Milestone 10 關於指南、隱私權政策、SEO 與靜態資產
     );
     expect(privacyOverflow).toBe(false);
 
-    // 切至日本語確認隱私頁完整在地化
+    // 切至日本語確認隱私頁粗體「一切含まれません」與返回工作室
     await page.getByRole('button', { name: 'Switch language' }).click();
     await page.getByRole('menuitemradio', { name: '日本語' }).click();
     await expect(page.locator('html')).toHaveAttribute('lang', 'ja');
     await expect(page.getByRole('heading', { level: 1 })).toContainText('プライバシーポリシー');
+    await expect(page.locator('strong', { hasText: '一切含まれません' })).toBeVisible();
 
-    // 點擊頂欄「デコスタジオに戻る」返回工作室首頁
     await page.getByRole('link', { name: 'デコスタジオに戻る' }).first().click();
     await expect(page).toHaveURL(/\/$/);
     await page.locator('svg[data-border-segment], g[data-border-segment]').first().waitFor({
@@ -91,15 +121,59 @@ test.describe('Milestone 10 關於指南、隱私權政策、SEO 與靜態資產
     expect(errors).toEqual([]);
   });
 
-  test('頂欄加上 ? 按鈕後，四語在桌機寬版與 390px 手機皆單行不換行、零溢位且選單不裁切', async ({
+  test('上傳本機小卡後，手機自動切換至「調色盤」、桌機切回「整卡應援配方」', async ({
+    page,
+    isMobile,
+  }) => {
+    const errors = attachErrorCollector(page);
+    await page.goto('/');
+    await page.locator('svg[data-border-segment], g[data-border-segment]').first().waitFor({
+      state: 'visible',
+      timeout: 15_000,
+    });
+
+    if (isMobile) {
+      const mobileNav = page.getByRole('navigation', { name: '手機版工作區工具分頁' });
+      const borderTab = mobileNav.getByRole('button', { name: /邊框/ });
+      const paletteTab = mobileNav.getByRole('button', { name: /調色盤/ });
+      await expect(borderTab).toHaveAttribute('aria-pressed', 'true');
+
+      // 上傳小卡後應自動切至「調色盤」讓使用者選色
+      const photoInput = page.locator('input[aria-label="選擇本機偶像小卡照片"]');
+      await photoInput.setInputFiles({
+        name: 'idol-card.png',
+        mimeType: 'image/png',
+        buffer: createDemoPhotocardPng(),
+      });
+      await expect(paletteTab).toHaveAttribute('aria-pressed', 'true');
+    } else {
+      // 桌機先切至「單件換色」，上傳小卡後應自動切回「整卡應援配方」
+      const partTab = visibleOf(page.getByRole('tab', { name: '單件換色' }));
+      const globalTab = visibleOf(page.getByRole('tab', { name: '整卡應援配方' }));
+      await partTab.click();
+      await expect(partTab).toHaveAttribute('aria-selected', 'true');
+
+      const photoInput = page.locator('input[aria-label="選擇本機偶像小卡照片"]');
+      await photoInput.setInputFiles({
+        name: 'idol-card.png',
+        mimeType: 'image/png',
+        buffer: createDemoPhotocardPng(),
+      });
+      await expect(globalTab).toHaveAttribute('aria-selected', 'true');
+    }
+
+    expect(errors).toEqual([]);
+  });
+
+  test('四語頂欄與頁尾在桌機寬版與 390px 手機皆單行不換行、零溢位', async ({
     page,
   }) => {
     const errors = attachErrorCollector(page);
     const locales = [
-      { lang: 'zh-TW', infoAria: '使用指南與網站資訊', menuAria: '網站資訊' },
-      { lang: 'ja', infoAria: '使い方・サイト案内を開く', menuAria: 'サイト案内' },
-      { lang: 'ko', infoAria: '사용 가이드 및 사이트 안내', menuAria: '사이트 안내' },
-      { lang: 'en', infoAria: 'Guide & site info', menuAria: 'Site Info' },
+      { lang: 'zh-TW', guideAria: '開啟簡易使用說明', guideTitle: '簡易使用說明' },
+      { lang: 'ja', guideAria: 'かんたん使い方ガイドを開く', guideTitle: 'かんたん使い方ガイド' },
+      { lang: 'ko', guideAria: '간단 사용 가이드 열기', guideTitle: '간단 사용 가이드' },
+      { lang: 'en', guideAria: 'Open quick guide', guideTitle: 'Quick Guide' },
     ] as const;
 
     for (const item of locales) {
@@ -109,13 +183,17 @@ test.describe('Milestone 10 關於指南、隱私權政策、SEO 與靜態資產
         timeout: 15_000,
       });
 
-      const headerMetrics = await page.evaluate(() => {
+      const layoutMetrics = await page.evaluate(() => {
         const header = document.querySelector('header');
         const h1 = header?.querySelector('h1');
         const buttons = Array.from(header?.querySelectorAll('button') ?? []);
         const vw = window.innerWidth;
         const headerRect = header?.getBoundingClientRect();
         const h1Rect = h1?.getBoundingClientRect();
+        const visibleFooters = Array.from(document.querySelectorAll('footer')).filter(
+          (f) => f.getBoundingClientRect().height > 0
+        );
+        const footerRect = visibleFooters[0]?.getBoundingClientRect();
         return {
           overflowX: document.documentElement.scrollWidth > vw + 1,
           headerHeight: headerRect?.height ?? 0,
@@ -126,28 +204,25 @@ test.describe('Milestone 10 關於指南、隱私權政策、SEO 與靜態資產
             const r = btn.getBoundingClientRect();
             return r.width > 0 && (r.left < -1 || r.right > vw + 1);
           }),
+          visibleFooterCount: visibleFooters.length,
+          footerHeight: footerRect?.height ?? 0,
         };
       });
 
-      expect(headerMetrics.overflowX, `${item.lang} overflowX`).toBe(false);
-      expect(headerMetrics.headerOverflowRight, `${item.lang} headerOverflowRight`).toBe(false);
-      expect(headerMetrics.anyButtonClipped, `${item.lang} anyButtonClipped`).toBe(false);
-      expect(headerMetrics.h1Truncated, `${item.lang} h1Truncated`).toBe(false);
-      expect(headerMetrics.h1VisibleWidth, `${item.lang} h1VisibleWidth`).toBeGreaterThan(36);
-      expect(headerMetrics.headerHeight, `${item.lang} headerHeight`).toBeLessThanOrEqual(72);
+      expect(layoutMetrics.overflowX, `${item.lang} overflowX`).toBe(false);
+      expect(layoutMetrics.headerOverflowRight, `${item.lang} headerOverflowRight`).toBe(false);
+      expect(layoutMetrics.anyButtonClipped, `${item.lang} anyButtonClipped`).toBe(false);
+      expect(layoutMetrics.h1Truncated, `${item.lang} h1Truncated`).toBe(false);
+      expect(layoutMetrics.h1VisibleWidth, `${item.lang} h1VisibleWidth`).toBeGreaterThan(36);
+      expect(layoutMetrics.headerHeight, `${item.lang} headerHeight`).toBeLessThanOrEqual(72);
+      expect(layoutMetrics.visibleFooterCount, `${item.lang} visibleFooterCount`).toBe(1);
+      expect(layoutMetrics.footerHeight, `${item.lang} footerHeight`).toBeLessThanOrEqual(48);
 
-      // 點開 ? 選單檢查不超出左右視窗邊界
-      const infoBtn = page.getByRole('button', { name: item.infoAria });
-      await infoBtn.click();
-      const menu = page.getByRole('menu', { name: item.menuAria });
-      await expect(menu).toBeVisible();
-      const menuBox = await menu.boundingBox();
-      const vw = await page.evaluate(() => window.innerWidth);
-      expect(menuBox, `${item.lang} menuBox`).not.toBeNull();
-      expect(menuBox!.x, `${item.lang} menu left`).toBeGreaterThanOrEqual(0);
-      expect(menuBox!.x + menuBox!.width, `${item.lang} menu right`).toBeLessThanOrEqual(vw + 1);
+      // 驗證 ? 按鈕可順利彈出簡易說明
+      await page.getByRole('button', { name: item.guideAria }).click();
+      await expect(page.getByRole('dialog', { name: item.guideTitle })).toBeVisible();
       await page.keyboard.press('Escape');
-      await expect(menu).toHaveCount(0);
+      await expect(page.getByRole('dialog', { name: item.guideTitle })).toHaveCount(0);
     }
 
     expect(errors).toEqual([]);

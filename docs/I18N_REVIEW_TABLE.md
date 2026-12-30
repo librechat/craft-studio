@@ -116,6 +116,10 @@
 | `mobile.scrollLeftAria` | 向左捲動分類 | カテゴリを左へスクロール | 카테고리 왼쪽으로 스크롤 | Scroll categories left |
 | `mobile.scrollRightAria` | 向右捲動分類 | カテゴリを右へスクロール | 카테고리 오른쪽으로 스크롤 | Scroll categories right |
 | `mobile.customRecipeHint` | 點下方「自訂配方」可各別微調三色 | 下の「カスタム」から3色を自由に調整できます | 아래 "직접 배색"에서 3가지 색을 자유롭게 조정하세요 | Tap "Custom" below to edit all 3 colors freely |
+| `mobile.quickSwatchAria` | 情境快速換色條 | クイックカラーバー | 빠른 색상 바 | Quick color bar |
+| `mobile.quickSwatchMoreBtn` | 更多 | 詳細 | 더보기 | More |
+| `mobile.quickSwatchMoreAria` | 前往完整調色盤調整更多顏色與花色 | パレットで他の色や柄を変更 | 전체 팔레트에서 색상·패턴 변경 | Open full palette for more colors and patterns |
+| `mobile.quickSwatchRecentTitle` | 最近使用的顏色 {hex} | 最近使った色 {hex} | 최근 사용 색상 {hex} | Recent color {hex} |
 
 ### 2.5 B8 畫布互動與操作把手（stage）
 
@@ -325,6 +329,7 @@
 | `exportModal.includeRecipeSwitchAria` | 切換分享內文是否帶入同款配方網址 | 投稿文にレシピURLを含めるかを切り替え | 공유 문구에 레시피 링크 포함 여부 전환 | Toggle including shareable recipe link in caption |
 | `exportModal.includeRecipeToggleOnSub` | 對方點連結就能一鍵套用你的排版與配色試妝（不含私人照片） | リンクから同じ配置＆配色をそのまま再現可能（写真は非公開） | 링크를 열면 같은 배치와 배색으로 바로 미리보기 가능 (사진 제외) | Others can click to load your exact layout & colors (photo stays private) |
 | `exportModal.includeRecipeToggleOffSub` | 僅附網站首頁與文字介紹，不帶入配方參數 | サイトトップURLのみ載せ、レシピ情報は含めません | 사이트 기본 주소만 공유 (배치·배색 레시피 제외) | Share the studio link only (without your layout) |
+| `exportModal.recipePrivacyNote` | 連結僅記錄配色、邊框與內建配件排版，**不包含**你的小卡照片、自訂圖片或個人資訊。 | リンクには配色・枠・収録パーツ配置のみが含まれ、トレカ写真・カスタム画像・個人情報は**一切含まれません**。 | 링크에는 배색·테두리·기본 파츠 배치만 저장되며, 포토카드 사진·커스텀 이미지·개인정보는 **포함되지 않습니다**. | This link only saves colors, frame settings, and built-in charms—it **never includes** your photocard, custom images, or personal data. |
 | `exportModal.nonShareableWarning` | 注意：畫板上的 {detail} 屬本機檔案，基於隱私不會寫入分享網址；其餘風格、配色與內建配件皆會完整還原。 | ※ {detail} はローカル画像のためURLには含まれません。その他の枠・配色・収録パーツはすべて復元されます。 | 참고: {detail}은(는) 로컬 파일이므로 개인정보 보호상 링크에 포함되지 않습니다. 나머지 배치와 배색은 그대로 복원됩니다. | Note: {detail} won't be included in the link (local files stay private). Your built-in frame, colors & charms will still load. |
 | `exportModal.nonShareableDecor` | {count} 件自訂上傳配件 | カスタム画像パーツ {count} 点 | 커스텀 파츠 {count}개 | {count} custom charm(s) |
 | `exportModal.nonShareableOverlay` | 1 張自訂上傳透明片 | カスタムクリアシート 1 枚 | 커스텀 필름 1장 | 1 custom overlay |
@@ -480,15 +485,18 @@
 
 | Key | 繁中 (zh-TW) | 日本語 (ja) | 한국어 (ko) | English (en) |
 | :--- | :--- | :--- | :--- | :--- |
-| `footer.infoBtnAria` | 使用指南與網站資訊 | 使い方・サイト案内を開く | 사용 가이드 및 사이트 안내 | Guide & site info |
+| `footer.infoBtnAria` | 開啟簡易使用說明 | かんたん使い方ガイドを開く | 간단 사용 가이드 열기 | Open quick guide |
+| `footer.quickGuideTitle` | 簡易使用說明 | かんたん使い方ガイド | 간단 사용 가이드 | Quick Guide |
+| `footer.quickGuideCloseAria` | 關閉使用說明 | ガイドを閉じる | 가이드 닫기 | Close guide |
+| `footer.privacyCloseAria` | 關閉隱私權政策 | プライバシーポリシーを閉じる | 개인정보 처리방침 닫기 | Close privacy policy |
+| `footer.openStandalonePage` | 獨立頁面開啟 | 別ページで開く | 단독 페이지로 열기 | Open full page |
 | `footer.aboutGuide` | 關於與使用指南 | 使い方・サイト案内 | 소개 및 사용 가이드 | About & Guide |
-| `footer.aboutGuideSub` | B8 規格、操作步驟與常見問題 | B8 寸法・使い方・よくある質問 | B8 규격, 사용 방법 및 FAQ | B8 specs, 4-step guide & FAQ |
 | `footer.privacyPolicy` | 隱私權政策 | プライバシーポリシー | 개인정보 처리방침 | Privacy Policy |
-| `footer.privacyPolicySub` | 本機零上傳保證與資料處理說明 | 画像アップロードなし・データ取り扱い | 로컬 처리 원칙 및 데이터 안내 | 100% local processing & data policy |
 | `footer.adLabel` | 廣告 | 広告 | 광고 | Advertisement |
 | `footer.backToStudio` | 返回試妝工作室 | デコスタジオに戻る | 스튜디오로 돌아가기 | Back to Studio |
 | `footer.siteInfoHeading` | 網站資訊 | サイト案内 | 사이트 안내 | Site Info |
 | `footer.copyright` | © {year} MiruDeck · 全程本機運算，絕不上傳小卡 | © {year} MiruDeck · ブラウザ内完結・画像アップロードなし | © {year} MiruDeck · 브라우저 로컬 처리 · 사진 업로드 없음 | © {year} MiruDeck · 100% Local Processing · Zero Uploads |
+| `footer.mobileShortCopyright` | © {year} MiruDeck | © {year} MiruDeck | © {year} MiruDeck | © {year} MiruDeck |
 
 ## 3. 風格、花色、透明片、配件與色系目錄（`src/i18n/catalog.ts`）
 

@@ -1,21 +1,11 @@
 'use client';
 
-import {
-  ArrowRight,
-  HelpCircle,
-  Layers,
-  Palette,
-  Printer,
-  Ruler,
-  ShieldCheck,
-  Sparkles,
-} from 'lucide-react';
+import { ArrowRight, HelpCircle, Sparkles } from 'lucide-react';
+import { EmphasizedText } from '@/components/EmphasizedText';
 import { InfoPageShell } from '@/components/InfoPageShell';
 import { useI18n } from '@/i18n/I18nProvider';
 import { getAboutPageContent } from '@/i18n/infoPages';
 import { resolveStaticRoute } from '@/lib/adsense';
-
-const HIGHLIGHT_ICONS = [ShieldCheck, Palette, Layers, Printer] as const;
 
 export function AboutPageView() {
   const { locale } = useI18n();
@@ -23,8 +13,8 @@ export function AboutPageView() {
 
   return (
     <InfoPageShell activePage="about" pageTitle={content.pageTitle}>
-      <article className="space-y-8">
-        {/* Hero */}
+      <article className="space-y-7">
+        {/* 簡潔介紹 */}
         <section className="rounded-3xl border border-[#efe2de] bg-white p-6 shadow-2xs sm:p-8">
           <p className="text-[11px] font-bold tracking-widest text-rose-500 uppercase">
             {content.eyebrow}
@@ -47,65 +37,8 @@ export function AboutPageView() {
           </div>
         </section>
 
-        {/* 4 Core Highlights */}
-        <section className="space-y-4">
-          <h2 className="text-lg font-bold tracking-tight text-zinc-900 sm:text-xl">
-            {content.highlightsHeading}
-          </h2>
-          <div className="grid gap-4 sm:grid-cols-2">
-            {content.highlights.map((item, idx) => {
-              const Icon = HIGHLIGHT_ICONS[idx % HIGHLIGHT_ICONS.length];
-              return (
-                <div
-                  key={item.title}
-                  className="rounded-2xl border border-[#efe2de] bg-white p-5 shadow-2xs"
-                >
-                  <div className="mb-3 inline-flex h-9 w-9 items-center justify-center rounded-xl bg-rose-50 text-rose-600">
-                    <Icon className="h-4.5 w-4.5" />
-                  </div>
-                  <h3 className="text-sm font-bold text-zinc-900 sm:text-base">
-                    {item.title}
-                  </h3>
-                  <p className="mt-1.5 text-xs leading-relaxed text-zinc-600 sm:text-sm">
-                    {item.body}
-                  </p>
-                </div>
-              );
-            })}
-          </div>
-        </section>
-
-        {/* B8 Physical Specs */}
-        <section className="rounded-3xl border border-[#efe2de] bg-white p-6 shadow-2xs sm:p-7">
-          <div className="flex items-center gap-2">
-            <Ruler className="h-5 w-5 text-indigo-500" />
-            <h2 className="text-lg font-bold tracking-tight text-zinc-900 sm:text-xl">
-              {content.specsHeading}
-            </h2>
-          </div>
-          <p className="mt-2 text-xs leading-relaxed text-zinc-600 sm:text-sm">
-            {content.specsIntro}
-          </p>
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            {content.specs.map((spec) => (
-              <div
-                key={spec.label}
-                className="rounded-2xl border border-[#f2e7e3] bg-[#fdf8f6] p-4"
-              >
-                <p className="text-[11px] font-semibold text-zinc-500">{spec.label}</p>
-                <p className="mt-1 font-mono text-base font-extrabold text-zinc-900">
-                  {spec.value}
-                </p>
-                <p className="mt-1 text-xs leading-relaxed text-zinc-600">
-                  {spec.note}
-                </p>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        {/* 4 Steps Guide */}
-        <section className="space-y-4">
+        {/* 四大步驟 */}
+        <section className="space-y-3.5">
           <h2 className="text-lg font-bold tracking-tight text-zinc-900 sm:text-xl">
             {content.stepsHeading}
           </h2>
@@ -124,7 +57,7 @@ export function AboutPageView() {
           </ol>
         </section>
 
-        {/* FAQ */}
+        {/* 常見問題（含一句話特色與列印規格） */}
         <section className="rounded-3xl border border-[#efe2de] bg-white p-6 shadow-2xs sm:p-7">
           <div className="flex items-center gap-2">
             <HelpCircle className="h-5 w-5 text-rose-500" />
@@ -137,7 +70,18 @@ export function AboutPageView() {
               <div key={faq.q} className="py-4 first:pt-2 last:pb-0">
                 <dt className="text-sm font-bold text-zinc-900">{faq.q}</dt>
                 <dd className="mt-1.5 text-xs leading-relaxed text-zinc-600 sm:text-sm">
-                  {faq.a}
+                  <p>
+                    <EmphasizedText text={faq.a} />
+                  </p>
+                  {faq.bullets && faq.bullets.length > 0 && (
+                    <ul className="mt-2 list-disc space-y-1 pl-5">
+                      {faq.bullets.map((bullet) => (
+                        <li key={bullet}>
+                          <EmphasizedText text={bullet} />
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </dd>
               </div>
             ))}

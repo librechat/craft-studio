@@ -81,6 +81,10 @@ export const EN_MESSAGES: Messages = {
     scrollLeftAria: 'Scroll categories left',
     scrollRightAria: 'Scroll categories right',
     customRecipeHint: 'Tap "Custom" below to edit all 3 colors freely',
+    quickSwatchAria: 'Quick color bar',
+    quickSwatchMoreBtn: 'More',
+    quickSwatchMoreAria: 'Open full palette for more colors and patterns',
+    quickSwatchRecentTitle: 'Recent color {hex}',
   },
   stage: {
     demoBadge: 'Demo Card',
@@ -278,6 +282,8 @@ export const EN_MESSAGES: Messages = {
     includeRecipeSwitchAria: 'Toggle including shareable recipe link in caption',
     includeRecipeToggleOnSub: 'Others can click to load your exact layout & colors (photo stays private)',
     includeRecipeToggleOffSub: 'Share the studio link only (without your layout)',
+    recipePrivacyNote:
+      'This link only saves colors, frame settings, and built-in charms—it **never includes** your photocard, custom images, or personal data.',
     nonShareableWarning:
       "Note: {detail} won't be included in the link (local files stay private). Your built-in frame, colors & charms will still load.",
     nonShareableDecor: '{count} custom charm(s)',
@@ -423,14 +429,17 @@ export const EN_MESSAGES: Messages = {
     stencilFailed: 'Failed to generate the 1:1 A4 placement guide. Please try again.',
   },
   footer: {
-    infoBtnAria: 'Guide & site info',
+    infoBtnAria: 'Open quick guide',
+    quickGuideTitle: 'Quick Guide',
+    quickGuideCloseAria: 'Close guide',
+    privacyCloseAria: 'Close privacy policy',
+    openStandalonePage: 'Open full page',
     aboutGuide: 'About & Guide',
-    aboutGuideSub: 'B8 specs, 4-step guide & FAQ',
     privacyPolicy: 'Privacy Policy',
-    privacyPolicySub: '100% local processing & data policy',
     adLabel: 'Advertisement',
     backToStudio: 'Back to Studio',
     siteInfoHeading: 'Site Info',
     copyright: '© {year} MiruDeck · 100% Local Processing · Zero Uploads',
+    mobileShortCopyright: '© {year} MiruDeck',
   },
 };

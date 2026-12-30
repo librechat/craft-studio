@@ -1,6 +1,13 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type MouseEvent as ReactMouseEvent,
+} from 'react';
 import {
   AlertTriangle,
   BookOpen,
@@ -79,6 +86,12 @@ import {
   saveWorkspaceSnapshotToIdb,
 } from '@/lib/localMediaCache';
 import {
+  buildQuickStripColors,
+  pushRecentPaintedColor,
+  resolveAutoSelectedBorderSegment,
+  resolveSmartAccessoryColors,
+} from '@/lib/quickSwatches';
+import {
   buildRecipeShareUrl,
   clearSavedRecipeFromStorage,
   countNonShareableCustomLayers,
@@ -134,8 +147,10 @@ import { AdSenseSlot } from './AdSenseSlot';
 import { B8Stage } from './B8Stage';
 import { ExportShareModal } from './ExportShareModal';
 import { LayerInspector } from './LayerInspector';
+import { MobileQuickSwatchBar } from './MobileQuickSwatchBar';
 import { OverlayPanel } from './OverlayPanel';
 import { StencilExportModal } from './StencilExportModal';
+import { StudioInfoModal, type StudioInfoModalMode } from './StudioInfoModal';
 import { SwatchPanel, type ColorPanelTab } from './SwatchPanel';
 
 type MobileToolTab = 'border' | 'accessories' | 'palette' | 'overlay';
@@ -214,6 +229,7 @@ export function StudioWorkspace({
 
   const [swatches, setSwatches] = useState<ExtractedSwatch[]>([]);
   const [recentCustomColors, setRecentCustomColors] = useState<string[]>([]);
+  const [recentPaintedColors, setRecentPaintedColors] = useState<string[]>([]);
 
   // 右側面板分頁（全域整卡配方 vs. 單件換色）與手機／窄版 4 格三段高度抽屜狀態（收合 0% / 標準 35% / 加高 62%）
   const [colorPanelTab, setColorPanelTab] =
@@ -225,10 +241,10 @@ export function StudioWorkspace({
   const snapMobileDrawerFromTall = () => {
     setMobileDrawerHeight((prev) => (prev === 'tall' ? 'standard' : prev));
   };
-  const [infoMenuOpen, setInfoMenuOpen] = useState<boolean>(false);
+  const [activeInfoModal, setActiveInfoModal] =
+    useState<StudioInfoModalMode | null>(null);
   const [exportMenuOpen, setExportMenuOpen] = useState<boolean>(false);
   const headerPhotoInputRef = useRef<HTMLInputElement | null>(null);
-  const infoMenuRef = useRef<HTMLDivElement | null>(null);
   const exportMenuRef = useRef<HTMLDivElement | null>(null);
 
   const [isExtracting, setIsExtracting] = useState<boolean>(true);
@@ -265,7 +281,8 @@ export function StudioWorkspace({
     redo: redoWorkspace,
   } = useUndoHistory<WorkspaceSnapshot>(createDefaultWorkspaceSnapshot, {
     limit: DEFAULT_HISTORY_LIMIT,
-    shortcutsEnabled: !exportModalOpen && !stencilModalOpen,
+    shortcutsEnabled:
+      !exportModalOpen && !stencilModalOpen && activeInfoModal === null,
   });
 
   const {
@@ -483,6 +500,7 @@ export function StudioWorkspace({
         });
         if (restored.recentCustomColors.length > 0) {
           setRecentCustomColors(restored.recentCustomColors);
+          setRecentPaintedColors(restored.recentCustomColors);
         }
         setRecipeBanner({
           kind: 'autosaved',
@@ -510,6 +528,7 @@ export function StudioWorkspace({
         });
         if (saved.recentCustomColors && saved.recentCustomColors.length > 0) {
           setRecentCustomColors(saved.recentCustomColors);
+          setRecentPaintedColors(saved.recentCustomColors);
         }
         setRecipeBanner({
           kind: 'autosaved',
@@ -852,6 +871,7 @@ export function StudioWorkspace({
     if (!pending) return;
     pendingAppliedCustomHexRef.current = null;
     setRecentCustomColors((prev) => pushRecentCustomColor(prev, pending, 5));
+    setRecentPaintedColors((prev) => pushRecentPaintedColor(prev, pending));
   };
 
   const applyColorToSelectedTarget = (
@@ -979,13 +999,34 @@ export function StudioWorkspace({
     }
   };
 
-  /** 切換絲帶痛卡套三層邊框結構（底層大蕾絲／中層單雙層緞帶／內圈滾邊），自動納入 Undo/Redo 與本機暫存 */
+  /** 切換絲帶痛卡套三層邊框結構（底層大蕾絲／中層單雙層緞帶／內圈滾邊），開啟新層時自動選中該分區以便即時換色 */
   const handleUpdateRibbonBorderConfig = (patch: Partial<RibbonBorderConfig>) => {
     flushPendingCustomColor();
+    const prevConfig: RibbonBorderConfig = design.ribbonBorderConfig ?? {
+      outerLace: false,
+      ribbonLayers: 1,
+      innerTrim: 'satin',
+    };
+    const nextDesign = updateRibbonBorderConfig(design, patch, activePalette);
     commitWorkspace((prev) => ({
       ...prev,
       design: updateRibbonBorderConfig(prev.design, patch, activePalette),
     }));
+
+    const autoSelectedId = resolveAutoSelectedBorderSegment(
+      prevConfig,
+      patch,
+      nextDesign.borderSegments
+    );
+    if (autoSelectedId) {
+      setSelectedTarget({ kind: 'border_segment', segmentId: autoSelectedId });
+      setColorPanelTab('part_color');
+    } else if (
+      selectedTarget?.kind === 'border_segment' &&
+      !nextDesign.borderSegments.some((seg) => seg.id === selectedTarget.segmentId)
+    ) {
+      setSelectedTarget(null);
+    }
   };
 
   /** 為目前選取的絲帶邊框分區或緞帶類配件套用花色／紋理（支援雙層蝴蝶結主／輔層獨立花色） */
@@ -1058,30 +1099,20 @@ export function StudioWorkspace({
     redoWorkspace();
   };
 
-  // 點擊選單外部或按 Esc 關閉頂欄「指南／匯出」下拉選單
+  // 點擊選單外部或按 Esc 關閉頂欄「匯出」下拉選單
   useEffect(() => {
-    if (!exportMenuOpen && !infoMenuOpen) return;
+    if (!exportMenuOpen) return;
     const handlePointerDown = (event: MouseEvent) => {
-      const target = event.target as Node;
       if (
-        exportMenuOpen &&
         exportMenuRef.current &&
-        !exportMenuRef.current.contains(target)
+        !exportMenuRef.current.contains(event.target as Node)
       ) {
         setExportMenuOpen(false);
-      }
-      if (
-        infoMenuOpen &&
-        infoMenuRef.current &&
-        !infoMenuRef.current.contains(target)
-      ) {
-        setInfoMenuOpen(false);
       }
     };
     const handleKeyDown = (event: globalThis.KeyboardEvent) => {
       if (event.key === 'Escape') {
         setExportMenuOpen(false);
-        setInfoMenuOpen(false);
       }
     };
     document.addEventListener('mousedown', handlePointerDown);
@@ -1090,7 +1121,7 @@ export function StudioWorkspace({
       document.removeEventListener('mousedown', handlePointerDown);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [exportMenuOpen, infoMenuOpen]);
+  }, [exportMenuOpen]);
 
   const handleHeaderPhotoChange = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -1113,13 +1144,10 @@ export function StudioWorkspace({
       setSelectedColorChannel('primary');
     }
     setSelectedTarget(target);
-    // 點擊畫布配件或邊框時自動切到「單件換色」分頁；取消選取時若正處於「控制透明片」則停留在單件換色以供透明片直接偏色
+    // 桌機右側自動切到「單件換色」；手機端不再強跳調色盤分頁，改以情境快選色條支援不切頁換色
     if (target || (customOverlay && innerControlMode === 'overlay')) {
       setColorPanelTab('part_color');
-      // 只有「直接點擊畫板上的配件或邊框」且工具抽屜未收合時，才自動切換底部工具至調色盤；
-      // 若是從配件庫面板內點選，則保留目前分頁以方便輪替選取多個物件
       if (target && options?.source === 'canvas' && !isMobileToolsCollapsed) {
-        setMobileToolTab('palette');
         snapMobileDrawerFromTall();
       }
     } else {
@@ -1230,6 +1258,11 @@ export function StudioWorkspace({
       source: 'file',
       fileName: file.name,
     });
+    // 上傳完成後自動引導至調色盤挑選應援配色（對齊四大步驟：上傳小卡 → 挑選配色）
+    setSelectedTarget(null);
+    setColorPanelTab('global_recipe');
+    setMobileToolTab('palette');
+    setMobileDrawerHeight((prev) => (prev === 'collapsed' ? 'standard' : prev));
     trackEvent({
       name: 'upload_image',
       params: { source: 'file', extractedCount: 3 },
@@ -1396,7 +1429,10 @@ export function StudioWorkspace({
   // --- Tab 2（局部）：單純為選中部件換色，不動到全域 OKLCH 基準色 ---
   const handlePaintTargetColor = (hex: string) => {
     pendingAppliedCustomHexRef.current = null;
-    applyColorToSelectedTarget(hex);
+    const applied = applyColorToSelectedTarget(hex);
+    if (applied) {
+      setRecentPaintedColors((prev) => pushRecentPaintedColor(prev, hex));
+    }
     snapMobileDrawerFromTall();
   };
 
@@ -1412,6 +1448,7 @@ export function StudioWorkspace({
     pendingAppliedCustomHexRef.current = null;
     if (applied) {
       setRecentCustomColors((prev) => pushRecentCustomColor(prev, upper, 5));
+      setRecentPaintedColors((prev) => pushRecentPaintedColor(prev, upper));
     }
   };
 
@@ -1421,6 +1458,7 @@ export function StudioWorkspace({
     const applied = applyColorToSelectedTarget(upper);
     if (applied) {
       setRecentCustomColors((prev) => pushRecentCustomColor(prev, upper, 5));
+      setRecentPaintedColors((prev) => pushRecentPaintedColor(prev, upper));
     }
   };
 
@@ -1550,9 +1588,17 @@ export function StudioWorkspace({
 
   const handleAddAccessory = (typeId: AccessoryTypeId) => {
     flushPendingCustomColor();
-    const defaultNewColor =
-      activePalette?.swatches.primary.hex ?? supportSeedHex;
-    const result = addAccessoryInstance(design, typeId, defaultNewColor);
+    const smartColors = resolveSmartAccessoryColors(
+      typeId,
+      activePalette,
+      supportSeedHex
+    );
+    const result = addAccessoryInstance(
+      design,
+      typeId,
+      smartColors.color,
+      smartColors.accentColor
+    );
     if (!result.addedItem) return;
     commitWorkspace((prev) => ({ ...prev, design: result.design }));
     setSelectedColorChannel('primary');
@@ -2097,6 +2143,7 @@ export function StudioWorkspace({
     setInnerControlMode('photo');
     resetWorkspace(createDefaultWorkspaceSnapshot());
     setRecentCustomColors([]);
+    setRecentPaintedColors([]);
     setSelectedTarget(null);
     setColorPanelTab('global_recipe');
     setExtractNonce((n) => n + 1);
@@ -2127,9 +2174,46 @@ export function StudioWorkspace({
     : null;
   const innerMmCompact = `${activeCarrier.physicalInnerMm.width}×${activeCarrier.physicalInnerMm.height}mm`;
 
+  const quickStripColors = useMemo(
+    () =>
+      buildQuickStripColors(
+        [
+          activePalette.swatches.primary.hex,
+          activePalette.swatches.secondary.hex,
+          activePalette.swatches.accent.hex,
+        ],
+        recentPaintedColors,
+        3
+      ),
+    [activePalette, recentPaintedColors]
+  );
+
   const handleSelectMobileTab = (tab: MobileToolTab) => {
     setMobileToolTab(tab);
     setMobileDrawerHeight((prev) => (prev === 'collapsed' ? 'standard' : prev));
+  };
+
+  /**
+   * 漸進增強（Progressive Enhancement）：
+   * 頁尾維持標準 <a href="/about/"> / <a href="/privacy/"> 供 SEO、爬蟲與中鍵／Ctrl+點擊開獨立頁；
+   * 一般左鍵點擊則於畫布上方直接彈出 Panel，不離開工作室也不會清空 10 步復原歷史。
+   */
+  const handleProgressiveInfoLinkClick = (
+    event: ReactMouseEvent<HTMLAnchorElement>,
+    mode: StudioInfoModalMode
+  ) => {
+    if (
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey ||
+      event.button !== 0
+    ) {
+      return;
+    }
+    event.preventDefault();
+    setExportMenuOpen(false);
+    setActiveInfoModal(mode);
   };
 
   const sharedSwatchProps = {
@@ -2232,74 +2316,20 @@ export function StudioWorkspace({
           </span>
         </div>
 
-        {/* 右側精簡動作鈕列：? 指南／隱私 ＋ 語系切換 ＋ 復原／反復原 ＋ 上傳小卡 ＋ 匯出 */}
+        {/* 右側精簡動作鈕列：? 簡易說明 ＋ 語系切換 ＋ 復原／反復原 ＋ 上傳小卡 ＋ 匯出 */}
         <div className="flex shrink-0 items-center gap-1 sm:gap-2">
-          <div ref={infoMenuRef} className="relative">
-            <button
-              type="button"
-              onClick={() => {
-                setExportMenuOpen(false);
-                setInfoMenuOpen((prev) => !prev);
-              }}
-              aria-expanded={infoMenuOpen}
-              aria-haspopup="menu"
-              aria-label={messages.footer.infoBtnAria}
-              title={messages.footer.infoBtnAria}
-              className={`inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-xl border transition active:scale-95 sm:h-8 sm:w-8 ${
-                infoMenuOpen
-                  ? 'border-rose-300 bg-rose-50 text-rose-600'
-                  : 'border-zinc-200 bg-zinc-50 text-zinc-600 hover:border-rose-300 hover:bg-rose-50 hover:text-rose-600'
-              }`}
-            >
-              <HelpCircle className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-            </button>
-
-            {infoMenuOpen && (
-              <div
-                role="menu"
-                aria-label={messages.footer.siteInfoHeading}
-                className="absolute -left-10 z-50 mt-1.5 w-60 origin-top rounded-2xl border border-[#eee1dc] bg-white p-1.5 shadow-xl ring-1 ring-black/5 sm:right-0 sm:left-auto sm:w-64 sm:origin-top-right"
-              >
-                <a
-                  href={resolveStaticRoute('/about/')}
-                  role="menuitem"
-                  onClick={() => setInfoMenuOpen(false)}
-                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left transition hover:bg-rose-50"
-                >
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-rose-100 text-rose-600">
-                    <BookOpen className="h-4 w-4" />
-                  </span>
-                  <div className="min-w-0">
-                    <p className="text-xs font-bold text-zinc-900">
-                      {messages.footer.aboutGuide}
-                    </p>
-                    <p className="text-[10px] text-zinc-500">
-                      {messages.footer.aboutGuideSub}
-                    </p>
-                  </div>
-                </a>
-
-                <a
-                  href={resolveStaticRoute('/privacy/')}
-                  role="menuitem"
-                  onClick={() => setInfoMenuOpen(false)}
-                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left transition hover:bg-emerald-50"
-                >
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700">
-                    <Shield className="h-4 w-4" />
-                  </span>
-                  <div className="min-w-0">
-                    <p className="text-xs font-bold text-zinc-900">
-                      {messages.footer.privacyPolicy}
-                    </p>
-                    <p className="text-[10px] text-zinc-500">
-                      {messages.footer.privacyPolicySub}
-                    </p>
-                  </div>
-                </a>
-              </div>
-            )}
-          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setExportMenuOpen(false);
+              setActiveInfoModal('guide');
+            }}
+            aria-label={messages.footer.infoBtnAria}
+            title={messages.footer.infoBtnAria}
+            className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-xl border border-zinc-200 bg-zinc-50 text-zinc-600 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-600 active:scale-95 sm:h-8 sm:w-8"
+          >
+            <HelpCircle className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+          </button>
 
           <LanguageSwitcher />
 
@@ -2370,10 +2400,7 @@ export function StudioWorkspace({
           <div ref={exportMenuRef} className="relative">
             <button
               type="button"
-              onClick={() => {
-                setInfoMenuOpen(false);
-                setExportMenuOpen((prev) => !prev);
-              }}
+              onClick={() => setExportMenuOpen((prev) => !prev)}
               aria-expanded={exportMenuOpen}
               aria-haspopup="menu"
               className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-xl bg-rose-500 px-1.5 text-[11px] font-bold text-white shadow-2xs transition hover:bg-rose-600 active:scale-[0.98] sm:h-8 sm:px-3.5 sm:text-xs"
@@ -2644,6 +2671,28 @@ export function StudioWorkspace({
                 : 'h-[35dvh] max-h-[38dvh] min-h-[192px]'
           }`}
         >
+          {/* 情境快選色條：畫布有選取目標且目前不在調色盤分頁時顯示，3 應援配方色 ＋ 最近 3 個非配方色免切頁 1 點換色 */}
+          {effectiveTarget &&
+            selectedTargetInfo.label &&
+            mobileToolTab !== 'palette' && (
+              <MobileQuickSwatchBar
+                targetLabel={selectedTargetInfo.label}
+                activeColorHex={selectedTargetInfo.color}
+                dualColor={selectedTargetInfo.dualColor}
+                recipeColors={quickStripColors.recipeColors}
+                recentNonRecipeColors={quickStripColors.recentNonRecipeColors}
+                onChangeColorChannel={setSelectedColorChannel}
+                onPaintColor={handlePaintTargetColor}
+                onOpenFullPalette={() => {
+                  setColorPanelTab('part_color');
+                  setMobileToolTab('palette');
+                  setMobileDrawerHeight((prev) =>
+                    prev === 'collapsed' ? 'standard' : prev
+                  );
+                }}
+              />
+            )}
+
           {/* 抽屜頂條：目前分頁標題 ＋ 三段高度切換（加高／恢復高度 ＋ 收合／展開） */}
           <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[#f0e4e0] bg-zinc-50/90 px-3 py-1.5">
             <span className="truncate text-[11px] font-bold text-zinc-700">
@@ -2757,10 +2806,10 @@ export function StudioWorkspace({
           )}
         </div>
 
-        {/* 【手機／窄版專屬】底部固定 4 分頁導覽列：邊框 / 配件 / 調色盤 / 透明片 */}
+        {/* 【手機／窄版專屬】底部固定 4 分頁導覽列：邊框 / 配件 / 透明片 / 調色盤 */}
         <nav
           aria-label={messages.mobile.navAria}
-          className="order-3 grid shrink-0 grid-cols-4 border-t border-[#efe2de] bg-white/98 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_-10px_rgba(24,24,27,0.12)] lg:hidden"
+          className="order-3 grid shrink-0 grid-cols-4 border-t border-[#efe2de] bg-white/98 shadow-[0_-4px_16px_-10px_rgba(24,24,27,0.12)] lg:hidden"
         >
           {(
             [
@@ -2780,16 +2829,16 @@ export function StudioWorkspace({
                     : null,
               },
               {
-                id: 'palette' as const,
-                label: messages.mobile.tabPalette,
-                icon: Palette,
-                badge: effectiveTarget ? 'dot-rose' : null,
-              },
-              {
                 id: 'overlay' as const,
                 label: messages.mobile.tabOverlay,
                 icon: Layers,
                 badge: customOverlay ? 'dot-indigo' : null,
+              },
+              {
+                id: 'palette' as const,
+                label: messages.mobile.tabPalette,
+                icon: Palette,
+                badge: effectiveTarget ? 'dot-rose' : null,
               },
             ] as const
           ).map((tab) => {
@@ -2803,6 +2852,8 @@ export function StudioWorkspace({
                 onClick={() => handleSelectMobileTab(tab.id)}
                 aria-pressed={isActive}
                 className={`relative flex cursor-pointer flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-bold transition ${
+                  tab.id === 'palette' ? 'border-l border-[#efe2de]' : ''
+                } ${
                   isActive
                     ? 'text-rose-600'
                     : 'text-zinc-500 hover:text-zinc-800'
@@ -2835,6 +2886,32 @@ export function StudioWorkspace({
             );
           })}
         </nav>
+
+        {/* 【手機／窄版專屬】精簡頁尾網站導覽（與桌機版、關於／隱私頁保持一致） */}
+        <footer className="order-4 flex shrink-0 items-center justify-between gap-2 border-t border-[#f3e7e3] bg-[#fdf8f6] px-3 py-1 pb-[max(4px,env(safe-area-inset-bottom))] text-[10.5px] text-zinc-500 lg:hidden">
+          <span className="shrink-0 whitespace-nowrap text-zinc-400">
+            {format(messages.footer.mobileShortCopyright, { year: 2026 })}
+          </span>
+          <nav
+            aria-label={messages.footer.siteInfoHeading}
+            className="flex shrink-0 items-center gap-3"
+          >
+            <a
+              href={resolveStaticRoute('/about/')}
+              onClick={(e) => handleProgressiveInfoLinkClick(e, 'guide')}
+              className="whitespace-nowrap font-medium text-zinc-600 transition hover:text-rose-600"
+            >
+              {messages.footer.aboutGuide}
+            </a>
+            <a
+              href={resolveStaticRoute('/privacy/')}
+              onClick={(e) => handleProgressiveInfoLinkClick(e, 'privacy')}
+              className="whitespace-nowrap font-medium text-zinc-600 transition hover:text-rose-600"
+            >
+              {messages.footer.privacyPolicy}
+            </a>
+          </nav>
+        </footer>
       </main>
 
       {/* Milestone 10：桌機專屬安全廣告版位（未設定環境變數時自動收合）與關於／隱私頁尾 */}
@@ -2851,6 +2928,7 @@ export function StudioWorkspace({
           >
             <a
               href={resolveStaticRoute('/about/')}
+              onClick={(e) => handleProgressiveInfoLinkClick(e, 'guide')}
               className="inline-flex items-center gap-1 font-medium text-zinc-600 transition hover:text-rose-600"
             >
               <BookOpen className="h-3.5 w-3.5" />
@@ -2858,6 +2936,7 @@ export function StudioWorkspace({
             </a>
             <a
               href={resolveStaticRoute('/privacy/')}
+              onClick={(e) => handleProgressiveInfoLinkClick(e, 'privacy')}
               className="inline-flex items-center gap-1 font-medium text-zinc-600 transition hover:text-rose-600"
             >
               <Shield className="h-3.5 w-3.5" />
@@ -2903,6 +2982,12 @@ export function StudioWorkspace({
           void generateStencil(stencilColorMode, stencilIncludePhoto)
         }
         onClose={() => setStencilModalOpen(false)}
+      />
+
+      {/* 漸進增強站內資訊彈窗：頂欄「?」與頁尾「使用指南／隱私權政策」共用 */}
+      <StudioInfoModal
+        mode={activeInfoModal}
+        onClose={() => setActiveInfoModal(null)}
       />
     </div>
   );

@@ -81,6 +81,10 @@ export const KO_MESSAGES: Messages = {
     scrollLeftAria: '카테고리 왼쪽으로 스크롤',
     scrollRightAria: '카테고리 오른쪽으로 스크롤',
     customRecipeHint: '아래 "직접 배색"에서 3가지 색을 자유롭게 조정하세요',
+    quickSwatchAria: '빠른 색상 바',
+    quickSwatchMoreBtn: '더보기',
+    quickSwatchMoreAria: '전체 팔레트에서 색상·패턴 변경',
+    quickSwatchRecentTitle: '최근 사용 색상 {hex}',
   },
   stage: {
     demoBadge: '샘플 포카',
@@ -278,6 +282,8 @@ export const KO_MESSAGES: Messages = {
     includeRecipeSwitchAria: '공유 문구에 레시피 링크 포함 여부 전환',
     includeRecipeToggleOnSub: '링크를 열면 같은 배치와 배색으로 바로 미리보기 가능 (사진 제외)',
     includeRecipeToggleOffSub: '사이트 기본 주소만 공유 (배치·배색 레시피 제외)',
+    recipePrivacyNote:
+      '링크에는 배색·테두리·기본 파츠 배치만 저장되며, 포토카드 사진·커스텀 이미지·개인정보는 **포함되지 않습니다**.',
     nonShareableWarning:
       '참고: {detail}은(는) 로컬 파일이므로 개인정보 보호상 링크에 포함되지 않습니다. 나머지 배치와 배색은 그대로 복원됩니다.',
     nonShareableDecor: '커스텀 파츠 {count}개',
@@ -423,14 +429,17 @@ export const KO_MESSAGES: Messages = {
     stencilFailed: '1:1 A4 가이드 생성에 실패했습니다. 다시 시도해 주세요.',
   },
   footer: {
-    infoBtnAria: '사용 가이드 및 사이트 안내',
+    infoBtnAria: '간단 사용 가이드 열기',
+    quickGuideTitle: '간단 사용 가이드',
+    quickGuideCloseAria: '가이드 닫기',
+    privacyCloseAria: '개인정보 처리방침 닫기',
+    openStandalonePage: '단독 페이지로 열기',
     aboutGuide: '소개 및 사용 가이드',
-    aboutGuideSub: 'B8 규격, 사용 방법 및 FAQ',
     privacyPolicy: '개인정보 처리방침',
-    privacyPolicySub: '로컬 처리 원칙 및 데이터 안내',
     adLabel: '광고',
     backToStudio: '스튜디오로 돌아가기',
     siteInfoHeading: '사이트 안내',
     copyright: '© {year} MiruDeck · 브라우저 로컬 처리 · 사진 업로드 없음',
+    mobileShortCopyright: '© {year} MiruDeck',
   },
 };

@@ -10,9 +10,11 @@ import {
   Link2,
   Loader2,
   Share2,
+  ShieldCheck,
   Smartphone,
   X,
 } from 'lucide-react';
+import { EmphasizedText } from '@/components/EmphasizedText';
 import { getLocalizedCarrierName } from '@/i18n';
 import { useI18n } from '@/i18n/I18nProvider';
 import { trackEvent } from '@/lib/analytics';
@@ -452,6 +454,16 @@ export function ExportShareModal({
                       )}
                     </button>
                   </div>
+
+                  <p className="flex items-start gap-1.5 rounded-lg bg-emerald-50/80 px-2 py-1.5 text-[10px] leading-snug text-emerald-900">
+                    <ShieldCheck className="mt-0.5 h-3 w-3 shrink-0 text-emerald-600" />
+                    <span>
+                      <EmphasizedText
+                        text={em.recipePrivacyNote}
+                        strongClassName="font-bold text-emerald-950"
+                      />
+                    </span>
+                  </p>
 
                   {nonShareableSummary.hasAny && (
                     <p className="flex items-start gap-1.5 rounded-lg bg-amber-50 px-2 py-1.5 text-[10px] leading-snug text-amber-800">

@@ -756,7 +756,8 @@ export function pushRecentCustomColor(
 export function addAccessoryInstance(
   design: CardDesignState,
   typeId: AccessoryTypeId,
-  color: string
+  color: string,
+  accentColorOverride?: string
 ): { design: CardDesignState; addedItem: DecorItemInstance | null } {
   const def = ACCESSORY_REGISTRY[typeId];
   const sameTypeItems = design.decorItems.filter((item) => item.typeId === typeId);
@@ -800,7 +801,14 @@ export function addAccessoryInstance(
     // 新加入畫板的配件預設一律保持水平（0°），與圖示方向一致
     rotation: 0,
     color: sanitizeHex(color),
-    ...(def.dualColor ? { accentColor: def.dualColor.defaultAccentColor } : {}),
+    ...(def.dualColor
+      ? {
+          accentColor: sanitizeHex(
+            accentColorOverride ?? def.dualColor.defaultAccentColor,
+            def.dualColor.defaultAccentColor
+          ),
+        }
+      : {}),
   };
 
   return {

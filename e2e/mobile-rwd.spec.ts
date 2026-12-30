@@ -21,16 +21,26 @@ test.describe('手機／窄版 RWD 一屏雙區工作台（M8.5）', () => {
     expect(hasHorizontalOverflow).toBe(false);
     await expect(page.getByText(/已選取「/)).toHaveCount(0);
 
-    // 2. 驗證底部固定 4 分頁順序：邊框 > 配件 > 調色盤 > 透明片
+    // 2. 驗證底部固定 4 分頁順序：邊框 > 配件 > 透明片 > 調色盤
     const mobileNav = page.getByRole('navigation', { name: '手機版工作區工具分頁' });
     await expect(mobileNav).toBeVisible();
     const tabLabels = await mobileNav.getByRole('button').allInnerTexts();
     expect(tabLabels.map((s) => s.replace(/\d+/g, '').trim())).toEqual([
       '邊框',
       '配件',
-      '調色盤',
       '透明片',
+      '調色盤',
     ]);
+
+    // 2.5 開啟「底層大蕾絲」→ 自動選中該邊框分區並浮現情境快選色條（不跳離邊框分頁）
+    await visibleOf(page.getByRole('button', { name: '開啟', exact: true })).click();
+    const borderQuickBar = page.locator('[data-quick-swatch-bar="true"]');
+    await expect(borderQuickBar).toBeVisible();
+    await expect(borderQuickBar).toContainText('底層大蕾絲裙邊');
+    await expect(borderQuickBar.locator('[data-quick-group="recipe"] button')).toHaveCount(3);
+    // 關閉回原狀，不影響後續測試
+    await visibleOf(page.getByRole('button', { name: '無', exact: true }).first()).click();
+    await expect(borderQuickBar).toHaveCount(0);
 
     // 3. 驗證三段式工具抽屜高度（收合 0% ↔ 標準 35% ↔ 加高瀏覽 62%），且收合時畫板高度明顯放大
     const drawer = page.locator('[data-drawer-height]');
@@ -85,8 +95,19 @@ test.describe('手機／窄版 RWD 一屏雙區工作台（M8.5）', () => {
     await visibleOf(page.getByRole('button', { name: '緞帶花', exact: true })).click();
     await expect(drawer).toHaveAttribute('data-drawer-height', 'standard');
 
-    //    (C) 反過來「直接點擊畫板上的配件（蝴蝶結結耳）」→ 底部工具立即自動切換至「調色盤 → 單件換色（雙區色點＋單排花色）」
+    //    (C) 直接點擊畫板上的配件（蝴蝶結結耳）→ 不再強跳調色盤分頁，改於配件頁上方浮現「情境快選色條」（含雙色切換＋3 配方色＋「更多」按鈕）
     await clickBowWingOnCanvas(page, 'bow-1');
+    await expect(accessoriesTab).toHaveAttribute('aria-pressed', 'true');
+    await expect(paletteTab).toHaveAttribute('aria-pressed', 'false');
+
+    const quickBar = page.locator('[data-quick-swatch-bar="true"]');
+    await expect(quickBar).toBeVisible();
+    await expect(quickBar.locator('[data-quick-group="recipe"] button')).toHaveCount(3);
+    // 尚未用過非配方色前，不顯示最近非配方色區塊
+    await expect(quickBar.locator('[data-quick-group="recent"]')).toHaveCount(0);
+
+    // 點擊情境快選色條的「更多」→ 進入「調色盤 → 單件換色（雙區色點＋單排花色）」
+    await quickBar.getByRole('button', { name: /前往完整調色盤/ }).click();
     await expect(paletteTab).toHaveAttribute('aria-pressed', 'true');
     await expect(visibleOf(page.getByText('正在上色：雙層有尾蝴蝶結 #1'))).toBeVisible();
     await expect(visibleOf(page.getByRole('button', { name: '學院格', exact: true }))).toBeVisible();
@@ -104,6 +125,14 @@ test.describe('手機／窄版 RWD 一屏雙區工作台（M8.5）', () => {
     await expect(
       recentRegion.getByRole('button', { name: '套用最近自訂色 #11AA99' })
     ).toBeVisible();
+
+    // 切回「配件」分頁 → 驗證剛剛用過的非配方色 #11AA99 出現在情境快選色條的「最近使用 3 色」區塊
+    await accessoriesTab.click();
+    await expect(quickBar).toBeVisible();
+    await expect(
+      quickBar.locator('[data-quick-group="recent"] button[title*="#11AA99"]')
+    ).toBeVisible();
+    await paletteTab.click();
 
     // 5. 調色盤「整卡應援配方」拆為「主色與 5 風格」與「靈感配色庫」子頁籤；且無多餘底層邊框清單
     await expect(visibleOf(page.getByText('底層邊框分區（點選目標）'))).toHaveCount(0);

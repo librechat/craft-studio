@@ -483,23 +483,17 @@ describe('i18n 語系洩漏防呆與 {placeholder} 一致性驗證（M9 細修�
         ['about.title', about.title],
         ['about.lead', about.lead],
         ['about.ctaLabel', about.ctaLabel],
-        ['about.highlightsHeading', about.highlightsHeading],
-        ['about.specsHeading', about.specsHeading],
-        ['about.specsIntro', about.specsIntro],
         ['about.stepsHeading', about.stepsHeading],
         ['about.faqHeading', about.faqHeading]
       );
-      about.highlights.forEach((h, i) => {
-        items.push([`about.highlights[${i}].title`, h.title], [`about.highlights[${i}].body`, h.body]);
-      });
-      about.specs.forEach((s, i) => {
-        items.push([`about.specs[${i}].label`, s.label], [`about.specs[${i}].note`, s.note]);
-      });
       about.steps.forEach((s, i) => {
         items.push([`about.steps[${i}].title`, s.title], [`about.steps[${i}].body`, s.body]);
       });
       about.faqs.forEach((f, i) => {
         items.push([`about.faqs[${i}].q`, f.q], [`about.faqs[${i}].a`, f.a]);
+        f.bullets?.forEach((b, bi) =>
+          items.push([`about.faqs[${i}].bullets[${bi}]`, b])
+        );
       });
 
       const privacy = PRIVACY_PAGE_CONTENT[loc];
@@ -538,5 +532,15 @@ describe('i18n 語系洩漏防呆與 {placeholder} 一致性驗證（M9 細修�
     }
 
     expect(violations, violations.join('\n')).toEqual([]);
+  });
+
+  it('使用指南與隱私權政策不含過深工程術語（OKLCH / CIEDE2000 / IndexedDB / localStorage）', () => {
+    const FORBIDDEN_JARGON = /OKLCH|CIEDE2000|IndexedDB|localStorage|createObjectURL|File API|Canvas 2D/i;
+    for (const loc of SUPPORTED_LOCALES) {
+      const aboutText = JSON.stringify(ABOUT_PAGE_CONTENT[loc]);
+      const privacyText = JSON.stringify(PRIVACY_PAGE_CONTENT[loc]);
+      expect(aboutText, `jargon in about:${loc}`).not.toMatch(FORBIDDEN_JARGON);
+      expect(privacyText, `jargon in privacy:${loc}`).not.toMatch(FORBIDDEN_JARGON);
+    }
   });
 });

@@ -81,6 +81,10 @@ export const ZH_TW_MESSAGES: Messages = {
     scrollLeftAria: '向左捲動分類',
     scrollRightAria: '向右捲動分類',
     customRecipeHint: '點下方「自訂配方」可各別微調三色',
+    quickSwatchAria: '情境快速換色條',
+    quickSwatchMoreBtn: '更多',
+    quickSwatchMoreAria: '前往完整調色盤調整更多顏色與花色',
+    quickSwatchRecentTitle: '最近使用的顏色 {hex}',
   },
   stage: {
     demoBadge: '示範小卡',
@@ -278,6 +282,8 @@ export const ZH_TW_MESSAGES: Messages = {
     includeRecipeSwitchAria: '切換分享內文是否帶入同款配方網址',
     includeRecipeToggleOnSub: '對方點連結就能一鍵套用你的排版與配色試妝（不含私人照片）',
     includeRecipeToggleOffSub: '僅附網站首頁與文字介紹，不帶入配方參數',
+    recipePrivacyNote:
+      '連結僅記錄配色、邊框與內建配件排版，**不包含**你的小卡照片、自訂圖片或個人資訊。',
     nonShareableWarning:
       '注意：畫板上的 {detail} 屬本機檔案，基於隱私不會寫入分享網址；其餘風格、配色與內建配件皆會完整還原。',
     nonShareableDecor: '{count} 件自訂上傳配件',
@@ -423,14 +429,17 @@ export const ZH_TW_MESSAGES: Messages = {
     stencilFailed: '1:1 描圖底紙產生失敗，請重新嘗試。',
   },
   footer: {
-    infoBtnAria: '使用指南與網站資訊',
+    infoBtnAria: '開啟簡易使用說明',
+    quickGuideTitle: '簡易使用說明',
+    quickGuideCloseAria: '關閉使用說明',
+    privacyCloseAria: '關閉隱私權政策',
+    openStandalonePage: '獨立頁面開啟',
     aboutGuide: '關於與使用指南',
-    aboutGuideSub: 'B8 規格、操作步驟與常見問題',
     privacyPolicy: '隱私權政策',
-    privacyPolicySub: '本機零上傳保證與資料處理說明',
     adLabel: '廣告',
     backToStudio: '返回試妝工作室',
     siteInfoHeading: '網站資訊',
     copyright: '© {year} MiruDeck · 全程本機運算，絕不上傳小卡',
+    mobileShortCopyright: '© {year} MiruDeck',
   },
 };
