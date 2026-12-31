@@ -1,0 +1,465 @@
+{
+  "version": "1.0.0",
+  "updatedAt": "2026-12-31",
+  "shops": [
+    {
+      "id": "tw-shopee-b8-toploader",
+      "locale": "zh-TW",
+      "shopName": "蝦皮購物｜B8 硬卡套",
+      "platform": "shopee",
+      "category": "b8_toploader",
+      "affiliateUrl": "https://shopee.tw/search?keyword=B8%20%E9%9B%99%E9%9D%A2%E8%A6%86%E8%86%9C%20%E7%A1%AC%E5%8D%A1%E5%A5%97",
+      "commissionTier": "standard",
+      "fallbackKeywords": "B8 雙面覆膜 硬卡套"
+    },
+    {
+      "id": "tw-shopee-ribbon-lace",
+      "locale": "zh-TW",
+      "shopName": "蝦皮購物｜打褶緞帶與蕾絲",
+      "platform": "shopee",
+      "category": "ribbon_lace",
+      "affiliateUrl": "https://shopee.tw/search?keyword=%E6%89%93%E8%A4%B6%E7%B7%9E%E5%B8%B6%20%E8%95%BE%E7%B5%B2%20%E8%8A%B1%E9%82%8A%20%E5%8D%A1%E5%A5%97",
+      "commissionTier": "high",
+      "fallbackKeywords": "打褶緞帶 蕾絲 花邊 卡套"
+    },
+    {
+      "id": "tw-shopee-pearl-chain",
+      "locale": "zh-TW",
+      "shopName": "蝦皮購物｜珍珠與金屬鍊條",
+      "platform": "shopee",
+      "category": "pearl_chain",
+      "affiliateUrl": "https://shopee.tw/search?keyword=%E7%8F%8D%E7%8F%A0%E9%8D%8A%20%E9%87%91%E5%B1%AC%E9%8D%8A%20DIY%20%E5%8D%A1%E5%A5%97%E9%85%8D%E4%BB%B6",
+      "commissionTier": "high",
+      "fallbackKeywords": "珍珠鍊 金屬鍊 DIY 卡套配件"
+    },
+    {
+      "id": "tw-shopee-cream-glue",
+      "locale": "zh-TW",
+      "shopName": "蝦皮購物｜奶油膠與花嘴",
+      "platform": "shopee",
+      "category": "cream_glue",
+      "affiliateUrl": "https://shopee.tw/search?keyword=%E5%A5%B6%E6%B2%B9%E8%86%A0%20%E8%8A%B1%E5%98%B4%20DIY%20%E5%92%95%E5%8D%A1",
+      "commissionTier": "high",
+      "fallbackKeywords": "奶油膠 花嘴 DIY 咕卡"
+    },
+    {
+      "id": "tw-shopee-resin-charms",
+      "locale": "zh-TW",
+      "shopName": "蝦皮購物｜立體寶石扣與配件",
+      "platform": "shopee",
+      "category": "resin_charms",
+      "affiliateUrl": "https://shopee.tw/search?keyword=%E5%AF%B6%E7%9F%B3%E8%8A%B1%E7%9B%A4%E6%89%A3%20%E8%9D%B4%E8%9D%B6%E7%B5%90%20%E6%A8%B9%E8%84%82%E9%85%8D%E4%BB%B6%20DIY",
+      "commissionTier": "high",
+      "fallbackKeywords": "寶石花盤扣 蝴蝶結 樹脂配件 DIY"
+    },
+    {
+      "id": "tw-shopee-rhinestone-strip",
+      "locale": "zh-TW",
+      "shopName": "蝦皮購物｜水鑽鏈條與貼鑽",
+      "platform": "shopee",
+      "category": "rhinestone_strip",
+      "affiliateUrl": "https://shopee.tw/search?keyword=%E6%B0%B4%E9%91%BD%E9%8F%88%E6%A2%9D%20%E8%B2%BC%E9%91%BD%20%E5%92%95%E5%8D%A1",
+      "commissionTier": "high",
+      "fallbackKeywords": "水鑽鏈條 貼鑽 咕卡"
+    },
+    {
+      "id": "tw-shopee-deco-stickers",
+      "locale": "zh-TW",
+      "shopName": "蝦皮購物｜咕卡貼紙與閃膜",
+      "platform": "shopee",
+      "category": "deco_stickers",
+      "affiliateUrl": "https://shopee.tw/search?keyword=%E5%92%95%E5%8D%A1%E8%B2%BC%E7%B4%99%20%E9%96%83%E8%86%9C%20%E5%8D%A1%E5%A5%97%E8%B2%BC%E7%B4%99",
+      "commissionTier": "standard",
+      "fallbackKeywords": "咕卡貼紙 閃膜 卡套貼紙"
+    },
+    {
+      "id": "tw-shopee-tool-glue",
+      "locale": "zh-TW",
+      "shopName": "蝦皮購物｜B7000 透明膠水／熱熔膠",
+      "platform": "shopee",
+      "category": "craft_tools",
+      "itemKey": "tool_glue",
+      "affiliateUrl": "https://shopee.tw/search?keyword=B7000%20%E9%80%8F%E6%98%8E%E8%86%A0%E6%B0%B4%20%E6%89%8B%E4%BD%9C",
+      "commissionTier": "standard",
+      "fallbackKeywords": "B7000 透明膠水 手作"
+    },
+    {
+      "id": "tw-shopee-tool-tweezers",
+      "locale": "zh-TW",
+      "shopName": "蝦皮購物｜細尖彎頭鑷子",
+      "platform": "shopee",
+      "category": "craft_tools",
+      "itemKey": "tool_tweezers",
+      "affiliateUrl": "https://shopee.tw/search?keyword=%E5%BD%8E%E9%A0%AD%E9%91%B7%E5%AD%90%20%E5%92%95%E5%8D%A1%20%E6%89%8B%E4%BD%9C",
+      "commissionTier": "standard",
+      "fallbackKeywords": "彎頭鑷子 咕卡 手作"
+    },
+    {
+      "id": "tw-shopee-tool-tape",
+      "locale": "zh-TW",
+      "shopName": "蝦皮購物｜透明強黏雙面膠",
+      "platform": "shopee",
+      "category": "craft_tools",
+      "itemKey": "tool_tape",
+      "affiliateUrl": "https://shopee.tw/search?keyword=%E9%80%8F%E6%98%8E%E5%BC%B7%E9%BB%8F%E9%9B%99%E9%9D%A2%E8%86%A0%20%E7%B7%9E%E5%B8%B6%20%E6%89%8B%E4%BD%9C",
+      "commissionTier": "standard",
+      "fallbackKeywords": "透明強黏雙面膠 緞帶 手作"
+    },
+    {
+      "id": "tw-shopee-tool-scissors",
+      "locale": "zh-TW",
+      "shopName": "蝦皮購物｜手作紗剪／剪刀",
+      "platform": "shopee",
+      "category": "craft_tools",
+      "itemKey": "tool_scissors",
+      "affiliateUrl": "https://shopee.tw/search?keyword=%E6%89%8B%E4%BD%9C%E7%B7%9E%E5%B8%B6%E5%89%AA%E5%88%80%20%E7%B4%97%E5%89%AA",
+      "commissionTier": "standard",
+      "fallbackKeywords": "手作緞帶剪刀 紗剪"
+    },
+
+    {
+      "id": "ja-amazon-b8-toploader",
+      "locale": "ja",
+      "shopName": "Amazon.co.jp｜B8 硬質ケース",
+      "platform": "amazon_jp",
+      "category": "b8_toploader",
+      "affiliateUrl": "https://www.amazon.co.jp/s?k=B8+%E7%A1%AC%E8%B3%AA%E3%82%AB%E3%83%BC%E3%83%89%E3%82%B1%E3%83%BC%E3%82%B9+%E3%83%95%E3%82%A3%E3%83%AB%E3%83%A0%E4%BB%98%E3%81%8D",
+      "commissionTier": "standard",
+      "fallbackKeywords": "B8 硬質カードケース フィルム付き"
+    },
+    {
+      "id": "ja-amazon-ribbon-lace",
+      "locale": "ja",
+      "shopName": "Amazon.co.jp｜フリルリボン＆レース",
+      "platform": "amazon_jp",
+      "category": "ribbon_lace",
+      "affiliateUrl": "https://www.amazon.co.jp/s?k=%E3%83%95%E3%83%AA%E3%83%AB%E3%83%AA%E3%83%9C%E3%83%B3+%E3%83%AC%E3%83%BC%E3%82%B9+%E6%89%8B%E8%8A%B8",
+      "commissionTier": "high",
+      "fallbackKeywords": "フリルリボン レース 手芸"
+    },
+    {
+      "id": "ja-amazon-pearl-chain",
+      "locale": "ja",
+      "shopName": "Amazon.co.jp｜パール・チェーンパーツ",
+      "platform": "amazon_jp",
+      "category": "pearl_chain",
+      "affiliateUrl": "https://www.amazon.co.jp/s?k=%E3%83%91%E3%83%BC%E3%83%AB%E3%83%81%E3%82%A7%E3%83%BC%E3%83%B3+%E3%83%8F%E3%83%B3%E3%83%89%E3%83%A1%E3%82%A4%E3%83%89+%E3%83%87%E3%82%B3",
+      "commissionTier": "high",
+      "fallbackKeywords": "パールチェーン ハンドメイド デコ"
+    },
+    {
+      "id": "ja-amazon-cream-glue",
+      "locale": "ja",
+      "shopName": "Amazon.co.jp｜デコホイップ＆口金",
+      "platform": "amazon_jp",
+      "category": "cream_glue",
+      "affiliateUrl": "https://www.amazon.co.jp/s?k=%E3%83%87%E3%82%B3%E3%83%9B%E3%82%A4%E3%83%83%E3%83%97+%E5%8F%A3%E9%87%91+%E7%A1%AC%E8%B3%AA%E3%82%B1%E3%83%BC%E3%82%B9",
+      "commissionTier": "high",
+      "fallbackKeywords": "デコホイップ 口金 硬質ケース"
+    },
+    {
+      "id": "ja-amazon-resin-charms",
+      "locale": "ja",
+      "shopName": "Amazon.co.jp｜センターパーツ＆デコパーツ",
+      "platform": "amazon_jp",
+      "category": "resin_charms",
+      "affiliateUrl": "https://www.amazon.co.jp/s?k=%E3%82%BB%E3%83%B3%E3%82%BF%E3%83%BC%E3%83%91%E3%83%BC%E3%83%84+%E3%83%93%E3%82%B8%E3%83%A5%E3%83%BC+%E3%83%AA%E3%83%9C%E3%83%B3%E3%83%87%E3%82%B3",
+      "commissionTier": "high",
+      "fallbackKeywords": "センターパーツ ビジュー リボンデコ"
+    },
+    {
+      "id": "ja-amazon-rhinestone-strip",
+      "locale": "ja",
+      "shopName": "Amazon.co.jp｜ラインストーンチェーン",
+      "platform": "amazon_jp",
+      "category": "rhinestone_strip",
+      "affiliateUrl": "https://www.amazon.co.jp/s?k=%E3%83%A9%E3%82%A4%E3%83%B3%E3%82%B9%E3%83%88%E3%83%BC%E3%83%B3%E3%83%81%E3%82%A7%E3%83%BC%E3%83%B3+%E3%83%87%E3%82%B3",
+      "commissionTier": "high",
+      "fallbackKeywords": "ラインストーンチェーン デコ"
+    },
+    {
+      "id": "ja-amazon-deco-stickers",
+      "locale": "ja",
+      "shopName": "Amazon.co.jp｜デコシール＆ホロシート",
+      "platform": "amazon_jp",
+      "category": "deco_stickers",
+      "affiliateUrl": "https://www.amazon.co.jp/s?k=%E3%83%88%E3%83%AC%E3%82%AB%E3%83%87%E3%82%B3+%E3%82%B7%E3%83%BC%E3%83%AB+%E3%83%9B%E3%83%AD%E3%82%B0%E3%83%A9%E3%83%A0%E3%82%B9%E3%83%AA%E3%83%BC%E3%83%96",
+      "commissionTier": "standard",
+      "fallbackKeywords": "トレカデコ シール ホログラムスリーブ"
+    },
+    {
+      "id": "ja-amazon-tool-glue",
+      "locale": "ja",
+      "shopName": "Amazon.co.jp｜手芸用透明ボンド B7000",
+      "platform": "amazon_jp",
+      "category": "craft_tools",
+      "itemKey": "tool_glue",
+      "affiliateUrl": "https://www.amazon.co.jp/s?k=B7000+%E6%8E%A5%E7%9D%80%E5%89%A4+%E6%89%8B%E8%8A%B8+%E3%83%87%E3%82%B3",
+      "commissionTier": "standard",
+      "fallbackKeywords": "B7000 接着剤 手芸 デコ"
+    },
+    {
+      "id": "ja-amazon-tool-tweezers",
+      "locale": "ja",
+      "shopName": "Amazon.co.jp｜精密先曲がりピンセット",
+      "platform": "amazon_jp",
+      "category": "craft_tools",
+      "itemKey": "tool_tweezers",
+      "affiliateUrl": "https://www.amazon.co.jp/s?k=%E5%85%88%E6%9B%B2%E3%81%8C%E3%82%8A+%E3%83%94%E3%83%B3%E3%82%BB%E3%83%83%E3%83%88+%E3%83%87%E3%82%B3",
+      "commissionTier": "standard",
+      "fallbackKeywords": "先曲がり ピンセット デコ"
+    },
+    {
+      "id": "ja-amazon-tool-tape",
+      "locale": "ja",
+      "shopName": "Amazon.co.jp｜手芸用強粘着両面テープ",
+      "platform": "amazon_jp",
+      "category": "craft_tools",
+      "itemKey": "tool_tape",
+      "affiliateUrl": "https://www.amazon.co.jp/s?k=%E6%89%8B%E8%8A%B8%E7%94%A8+%E9%80%8F%E6%98%8E+%E4%B8%A1%E9%9D%A2%E3%83%86%E3%83%BC%E3%83%97+5mm",
+      "commissionTier": "standard",
+      "fallbackKeywords": "手芸用 透明 両面テープ 5mm"
+    },
+    {
+      "id": "ja-amazon-tool-scissors",
+      "locale": "ja",
+      "shopName": "Amazon.co.jp｜手芸用カットはさみ",
+      "platform": "amazon_jp",
+      "category": "craft_tools",
+      "itemKey": "tool_scissors",
+      "affiliateUrl": "https://www.amazon.co.jp/s?k=%E6%89%8B%E8%8A%B8%E7%94%A8+%E3%82%AF%E3%83%A9%E3%83%95%E3%83%88%E3%81%AF%E3%81%95%E3%81%BF",
+      "commissionTier": "standard",
+      "fallbackKeywords": "手芸用 クラフトはさみ"
+    },
+
+    {
+      "id": "ko-coupang-b8-toploader",
+      "locale": "ko",
+      "shopName": "쿠팡｜B8 탑로더",
+      "platform": "coupang",
+      "category": "b8_toploader",
+      "affiliateUrl": "https://www.coupang.com/np/search?q=B8+%EC%96%91%EB%A9%B4+%EB%B3%B4%ED%98%B8%ED%95%84%EB%A6%84+%ED%83%91%EB%A1%9C%EB%8D%94",
+      "commissionTier": "standard",
+      "fallbackKeywords": "B8 양면 보호필름 탑로더"
+    },
+    {
+      "id": "ko-coupang-ribbon-lace",
+      "locale": "ko",
+      "shopName": "쿠팡｜프릴 리본 & 레이스",
+      "platform": "coupang",
+      "category": "ribbon_lace",
+      "affiliateUrl": "https://www.coupang.com/np/search?q=%ED%94%84%EB%A6%B4+%EB%A6%AC%EB%B3%B8+%EB%A0%88%EC%9D%B4%EC%8A%A4+%ED%83%91%EA%BE%B8",
+      "commissionTier": "high",
+      "fallbackKeywords": "프릴 리본 레이스 탑꾸"
+    },
+    {
+      "id": "ko-coupang-pearl-chain",
+      "locale": "ko",
+      "shopName": "쿠팡｜진주·메탈 체인 부자재",
+      "platform": "coupang",
+      "category": "pearl_chain",
+      "affiliateUrl": "https://www.coupang.com/np/search?q=%EC%A7%84%EC%A3%BC+%EC%B2%B4%EC%9D%B8+%ED%83%91%EA%BE%B8+%EB%B6%80%EC%9E%90%EC%9E%AC",
+      "commissionTier": "high",
+      "fallbackKeywords": "진주 체인 탑꾸 부자재"
+    },
+    {
+      "id": "ko-coupang-cream-glue",
+      "locale": "ko",
+      "shopName": "쿠팡｜데코덴 크림 & 깍지",
+      "platform": "coupang",
+      "category": "cream_glue",
+      "affiliateUrl": "https://www.coupang.com/np/search?q=%EB%8D%B0%EC%BD%94%EB%8D%B4+%ED%81%AC%EB%A6%BC+%EA%B9%8D%EC%A7%80+%ED%83%91%EA%BE%B8",
+      "commissionTier": "high",
+      "fallbackKeywords": "데코덴 크림 깍지 탑꾸"
+    },
+    {
+      "id": "ko-coupang-resin-charms",
+      "locale": "ko",
+      "shopName": "쿠팡｜센터파츠·보석 데코파츠",
+      "platform": "coupang",
+      "category": "resin_charms",
+      "affiliateUrl": "https://www.coupang.com/np/search?q=%EB%A6%AC%EB%B3%B8+%EC%84%BC%ED%84%B0%ED%8C%8C%EC%B8%A0+%EB%B3%B4%EC%84%9D+%ED%8C%8C%EC%B8%A0",
+      "commissionTier": "high",
+      "fallbackKeywords": "리본 센터파츠 보석 파츠"
+    },
+    {
+      "id": "ko-coupang-rhinestone-strip",
+      "locale": "ko",
+      "shopName": "쿠팡｜큐빅 체인 & 네일 스톤",
+      "platform": "coupang",
+      "category": "rhinestone_strip",
+      "affiliateUrl": "https://www.coupang.com/np/search?q=%ED%81%90%EB%B9%85+%EC%B2%B4%EC%9D%B8+%EB%84%A4%EC%9D%BC+%EC%8A%A4%ED%86%A4+%ED%83%91%EA%BE%B8",
+      "commissionTier": "high",
+      "fallbackKeywords": "큐빅 체인 네일 스톤 탑꾸"
+    },
+    {
+      "id": "ko-coupang-deco-stickers",
+      "locale": "ko",
+      "shopName": "쿠팡｜탑꾸 스티커 & 홀로그램 슬리브",
+      "platform": "coupang",
+      "category": "deco_stickers",
+      "affiliateUrl": "https://www.coupang.com/np/search?q=%ED%83%91%EA%BE%B8+%EC%8A%A4%ED%8B%B0%EC%BB%A4+%ED%99%80%EB%A1%9C%EA%B7%B8%EB%9E%A8+%EC%8A%AC%EB%A6%AC%EB%B8%8C",
+      "commissionTier": "standard",
+      "fallbackKeywords": "탑꾸 스티커 홀로그램 슬리브"
+    },
+    {
+      "id": "ko-coupang-tool-glue",
+      "locale": "ko",
+      "shopName": "쿠팡｜B7000 공예 투명 접착제",
+      "platform": "coupang",
+      "category": "craft_tools",
+      "itemKey": "tool_glue",
+      "affiliateUrl": "https://www.coupang.com/np/search?q=B7000+%EA%B3%B5%EC%98%88+%EC%A0%91%EC%B0%A9%EC%A0%9C",
+      "commissionTier": "standard",
+      "fallbackKeywords": "B7000 공예 접착제"
+    },
+    {
+      "id": "ko-coupang-tool-tweezers",
+      "locale": "ko",
+      "shopName": "쿠팡｜곡선 핀셋",
+      "platform": "coupang",
+      "category": "craft_tools",
+      "itemKey": "tool_tweezers",
+      "affiliateUrl": "https://www.coupang.com/np/search?q=%EA%B3%A1%EC%84%A0+%ED%95%80%EC%85%8B+%ED%83%91%EA%BE%B8",
+      "commissionTier": "standard",
+      "fallbackKeywords": "곡선 핀셋 탑꾸"
+    },
+    {
+      "id": "ko-coupang-tool-tape",
+      "locale": "ko",
+      "shopName": "쿠팡｜투명 공예 양면테이프",
+      "platform": "coupang",
+      "category": "craft_tools",
+      "itemKey": "tool_tape",
+      "affiliateUrl": "https://www.coupang.com/np/search?q=%EA%B3%B5%EC%98%88+%ED%88%AC%EB%AA%85+%EC%96%91%EB%A9%B4%ED%85%8C%EC%9D%B4%ED%94%84+%EB%A6%AC%EB%B3%B8",
+      "commissionTier": "standard",
+      "fallbackKeywords": "공예 투명 양면테이프 리본"
+    },
+    {
+      "id": "ko-coupang-tool-scissors",
+      "locale": "ko",
+      "shopName": "쿠팡｜리본 공예 가위",
+      "platform": "coupang",
+      "category": "craft_tools",
+      "itemKey": "tool_scissors",
+      "affiliateUrl": "https://www.coupang.com/np/search?q=%EB%A6%AC%EB%B3%B8+%EA%B3%B5%EC%98%88+%EA%B0%80%EC%9C%84",
+      "commissionTier": "standard",
+      "fallbackKeywords": "리본 공예 가위"
+    },
+
+    {
+      "id": "en-amazon-b8-toploader",
+      "locale": "en",
+      "shopName": "Amazon | B8 Clear Toploaders",
+      "platform": "amazon",
+      "category": "b8_toploader",
+      "affiliateUrl": "https://www.amazon.com/s?k=B8+photocard+toploader+protective+film",
+      "commissionTier": "standard",
+      "fallbackKeywords": "B8 photocard toploader protective film"
+    },
+    {
+      "id": "en-amazon-ribbon-lace",
+      "locale": "en",
+      "shopName": "Amazon | Pleated Ribbon & Lace Trim",
+      "platform": "amazon",
+      "category": "ribbon_lace",
+      "affiliateUrl": "https://www.amazon.com/s?k=pleated+satin+ribbon+ruffle+lace+trim+craft",
+      "commissionTier": "high",
+      "fallbackKeywords": "pleated satin ribbon ruffle lace trim craft"
+    },
+    {
+      "id": "en-amazon-pearl-chain",
+      "locale": "en",
+      "shopName": "Amazon | Pearl & Metal Craft Chains",
+      "platform": "amazon",
+      "category": "pearl_chain",
+      "affiliateUrl": "https://www.amazon.com/s?k=pearl+chain+craft+trim+toploader+deco",
+      "commissionTier": "high",
+      "fallbackKeywords": "pearl chain craft trim toploader deco"
+    },
+    {
+      "id": "en-amazon-cream-glue",
+      "locale": "en",
+      "shopName": "Amazon | Decoden Cream & Piping Tips",
+      "platform": "amazon",
+      "category": "cream_glue",
+      "affiliateUrl": "https://www.amazon.com/s?k=decoden+whipped+cream+glue+kit+piping+nozzle",
+      "commissionTier": "high",
+      "fallbackKeywords": "decoden whipped cream glue kit piping nozzle"
+    },
+    {
+      "id": "en-amazon-resin-charms",
+      "locale": "en",
+      "shopName": "Amazon | Bow Cabochons & Flatback Charms",
+      "platform": "amazon",
+      "category": "resin_charms",
+      "affiliateUrl": "https://www.amazon.com/s?k=rhinestone+bow+center+cabochon+flatback+charms",
+      "commissionTier": "high",
+      "fallbackKeywords": "rhinestone bow center cabochon flatback charms"
+    },
+    {
+      "id": "en-amazon-rhinestone-strip",
+      "locale": "en",
+      "shopName": "Amazon | Rhinestone Chain & Flatback Gems",
+      "platform": "amazon",
+      "category": "rhinestone_strip",
+      "affiliateUrl": "https://www.amazon.com/s?k=rhinestone+cup+chain+trim+flatback+gems",
+      "commissionTier": "high",
+      "fallbackKeywords": "rhinestone cup chain trim flatback gems"
+    },
+    {
+      "id": "en-amazon-deco-stickers",
+      "locale": "en",
+      "shopName": "Amazon | Polco Stickers & Holo Sleeves",
+      "platform": "amazon",
+      "category": "deco_stickers",
+      "affiliateUrl": "https://www.amazon.com/s?k=kpop+polco+deco+stickers+holographic+photocard+sleeve",
+      "commissionTier": "standard",
+      "fallbackKeywords": "kpop polco deco stickers holographic photocard sleeve"
+    },
+    {
+      "id": "en-amazon-tool-glue",
+      "locale": "en",
+      "shopName": "Amazon | B7000 Clear Craft Glue",
+      "platform": "amazon",
+      "category": "craft_tools",
+      "itemKey": "tool_glue",
+      "affiliateUrl": "https://www.amazon.com/s?k=B7000+clear+jewelry+craft+glue",
+      "commissionTier": "standard",
+      "fallbackKeywords": "B7000 clear jewelry craft glue"
+    },
+    {
+      "id": "en-amazon-tool-tweezers",
+      "locale": "en",
+      "shopName": "Amazon | Fine Curved Craft Tweezers",
+      "platform": "amazon",
+      "category": "craft_tools",
+      "itemKey": "tool_tweezers",
+      "affiliateUrl": "https://www.amazon.com/s?k=fine+curved+tweezers+rhinestone+craft",
+      "commissionTier": "standard",
+      "fallbackKeywords": "fine curved tweezers rhinestone craft"
+    },
+    {
+      "id": "en-amazon-tool-tape",
+      "locale": "en",
+      "shopName": "Amazon | Clear Double-Sided Craft Tape",
+      "platform": "amazon",
+      "category": "craft_tools",
+      "itemKey": "tool_tape",
+      "affiliateUrl": "https://www.amazon.com/s?k=clear+double+sided+craft+tape+ribbon",
+      "commissionTier": "standard",
+      "fallbackKeywords": "clear double sided craft tape ribbon"
+    },
+    {
+      "id": "en-amazon-tool-scissors",
+      "locale": "en",
+      "shopName": "Amazon | Detail Craft & Ribbon Scissors",
+      "platform": "amazon",
+      "category": "craft_tools",
+      "itemKey": "tool_scissors",
+      "affiliateUrl": "https://www.amazon.com/s?k=precision+ribbon+craft+scissors",
+      "commissionTier": "standard",
+      "fallbackKeywords": "precision ribbon craft scissors"
+    }
+  ]
+}

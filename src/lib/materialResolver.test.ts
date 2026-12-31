@@ -8,7 +8,11 @@ import {
 } from '@/data/templates';
 import { DEFAULT_OVERLAY_TRANSFORM } from '@/lib/b8Geometry';
 import type { CustomAccessoryAsset, CustomOverlayState } from '@/types/canvas';
-import { collectExtraBoardHexes, resolveMaterialSummary } from './materialResolver';
+import {
+  collectExtraBoardHexes,
+  collectTopDesignSwatches,
+  resolveMaterialSummary,
+} from './materialResolver';
 
 describe('materialResolver', () => {
   it('always includes B8 toploader, border materials, and grouped decor counts', () => {
@@ -145,5 +149,23 @@ describe('materialResolver', () => {
     expect(
       list.find((m) => m.id === 'mat-border-ribbon-inner')?.itemName
     ).toContain('細蕾絲');
+  });
+
+  it('collects top 5 highest-frequency accessory colors first and falls back to border colors when fewer than 5', () => {
+    let design = createTemplateDesign('ribbon_ita', ['#E87996', '#5B3A82', '#F3C969']);
+    design = addAccessoryInstance(design, 'cream_heart', '#112233').design;
+    design = addAccessoryInstance(design, 'cream_heart', '#112233').design;
+    design = addAccessoryInstance(design, 'cream_heart', '#112233').design;
+    design = addAccessoryInstance(design, 'bow_tie', '#445566').design;
+    design = addAccessoryInstance(design, 'bow_tie', '#445566').design;
+    design = addAccessoryInstance(design, 'cream_star', '#778899').design;
+
+    const top5 = collectTopDesignSwatches(design, 5);
+    expect(top5).toHaveLength(5);
+    // 配件最高頻的顏色優先排前面，且去重不超過 5 色
+    const hexes = top5.map((s) => s.hex);
+    expect(new Set(hexes).size).toBe(5);
+    expect(hexes.slice(0, 3)).toContain('#112233');
+    expect(hexes).not.toContain('#778899');
   });
 });

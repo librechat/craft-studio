@@ -352,3 +352,52 @@ export function collectExtraBoardHexes(
 
   return extras.slice(0, maxCount);
 }
+
+/**
+ * 統計畫板表層配件中高頻使用的前 N 個色票（預設 5 色），
+ * 依配件實際出現次數由高到低排序；若配件使用色數不足 N 色，再以底層邊框使用色補足（絕不憑空捏造未出現顏色）。
+ */
+export function collectTopDesignSwatches(
+  design: CardDesignState,
+  maxCount = 5
+): Array<{ hex: string; count: number }> {
+  const decorCounts = new Map<string, number>();
+
+  const bump = (map: Map<string, number>, rawHex: string | undefined) => {
+    if (!rawHex) return;
+    const upper = rawHex.trim().toUpperCase();
+    if (!/^#[0-9A-F]{6}$/.test(upper)) return;
+    map.set(upper, (map.get(upper) ?? 0) + 1);
+  };
+
+  for (const item of design.decorItems) {
+    if (item.typeId === 'custom_image' && !item.tintEnabled) continue;
+    bump(decorCounts, item.color);
+    if (item.accentColor && ACCESSORY_REGISTRY[item.typeId].dualColor) {
+      bump(decorCounts, item.accentColor);
+    }
+  }
+
+  const ranked = Array.from(decorCounts.entries())
+    .sort((a, b) => b[1] - a[1])
+    .map(([hex, count]) => ({ hex, count }));
+
+  if (ranked.length >= maxCount) {
+    return ranked.slice(0, maxCount);
+  }
+
+  const seen = new Set(ranked.map((r) => r.hex));
+  const borderCounts = new Map<string, number>();
+  for (const seg of design.borderSegments) {
+    const upper = seg.color.trim().toUpperCase();
+    if (!seen.has(upper)) {
+      bump(borderCounts, upper);
+    }
+  }
+
+  const borderFallback = Array.from(borderCounts.entries())
+    .sort((a, b) => b[1] - a[1])
+    .map(([hex, count]) => ({ hex, count }));
+
+  return [...ranked, ...borderFallback].slice(0, maxCount);
+}

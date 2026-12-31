@@ -1,29 +1,44 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
+  ChevronDown,
+  ChevronUp,
   Download,
   ExternalLink,
   Eye,
   EyeOff,
   FileText,
   Loader2,
+  PlayCircle,
   Printer,
   Ruler,
   ShieldCheck,
+  ShoppingBag,
   Smartphone,
+  Wrench,
   X,
 } from 'lucide-react';
 import { useI18n } from '@/i18n/I18nProvider';
 import { trackEvent } from '@/lib/analytics';
 import { resolveCarrierGeometry } from '@/lib/carrierGeometry';
 import {
+  buildTutorialSearchUrl,
+  getEssentialCraftTools,
+  resolveCraftShoppingList,
+} from '@/lib/craftGuide';
+import {
   IBON_CLOUD_PRINT_URL,
   triggerFileDownload,
   type StencilColorMode,
   type StencilExportResult,
 } from '@/lib/stencilExport';
-import type { CarrierId, TemplateStyleId } from '@/types/canvas';
+import type {
+  CardDesignState,
+  CarrierId,
+  CustomOverlayState,
+  TemplateStyleId,
+} from '@/types/canvas';
 
 interface StencilExportModalProps {
   isOpen: boolean;
@@ -32,6 +47,8 @@ interface StencilExportModalProps {
   result: StencilExportResult | null;
   colorMode: StencilColorMode;
   includePhotoInRef: boolean;
+  design: CardDesignState;
+  customOverlay?: CustomOverlayState | null;
   templateId: TemplateStyleId;
   carrierId?: CarrierId;
   onChangeColorMode: (mode: StencilColorMode) => void;
@@ -47,6 +64,8 @@ export function StencilExportModal({
   result,
   colorMode,
   includePhotoInRef,
+  design,
+  customOverlay = null,
   templateId,
   carrierId,
   onChangeColorMode,
@@ -57,13 +76,25 @@ export function StencilExportModal({
   const { locale, messages, format } = useI18n();
   const sm = messages.stencilModal;
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [materialsOpen, setMaterialsOpen] = useState<boolean>(false);
   const carrier = resolveCarrierGeometry(carrierId);
   const innerMmLabel = `${carrier.physicalInnerMm.width} × ${carrier.physicalInnerMm.height} mm`;
   const innerMmCompact = `${carrier.physicalInnerMm.width}×${carrier.physicalInnerMm.height}mm`;
 
+  const shoppingMaterials = useMemo(
+    () => resolveCraftShoppingList(design, customOverlay, locale),
+    [customOverlay, design, locale]
+  );
+  const essentialTools = useMemo(() => getEssentialCraftTools(locale), [locale]);
+  const tutorialLink = useMemo(
+    () => buildTutorialSearchUrl(design, locale),
+    [design, locale]
+  );
+
   useEffect(() => {
     if (!isOpen) {
       setStatusMessage(null);
+      setMaterialsOpen(false);
       return;
     }
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -188,7 +219,7 @@ export function StencilExportModal({
         <div className="flex items-center justify-between gap-3 border-b border-[#efe2dd] bg-white px-5 py-3.5">
           <div>
             <h2 className="flex items-center gap-1.5 text-base font-bold text-zinc-900">
-              <Ruler className="h-4.5 w-4.5 text-indigo-600" />
+              <Ruler className="h-4.5 w-4.5 shrink-0 text-indigo-600" />
               {format(sm.title, { innerMm: innerMmLabel })}
             </h2>
             <p className="text-[11px] text-zinc-500">{sm.subtitle}</p>
@@ -330,13 +361,13 @@ export function StencilExportModal({
                 </button>
               )}
 
-              {/* 3. 次要按鈕：PNG 下載 + 直接列印 */}
+              {/* 3. 次要按鈕：PNG 圖檔下載 + 直接列印 */}
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
                   disabled={!result || isRendering}
                   onClick={handleDownloadPng}
-                  className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs font-semibold text-zinc-700 transition hover:border-zinc-300 hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-45"
+                  className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50/60 px-3 py-2 text-xs font-bold text-indigo-800 transition hover:border-indigo-300 hover:bg-indigo-100/70 disabled:cursor-not-allowed disabled:opacity-45"
                 >
                   <Download className="h-3.5 w-3.5" />
                   {sm.downloadPngBtn}
@@ -372,10 +403,159 @@ export function StencilExportModal({
               </ol>
             </div>
 
-            <p className="mt-auto flex items-start gap-1.5 text-[10px] leading-relaxed text-zinc-400">
+            <p className="flex items-start gap-1.5 text-[10px] leading-relaxed text-zinc-400">
               <Smartphone className="mt-0.5 h-3.5 w-3.5 shrink-0" />
               <span>{sm.mobileBrowserTip}</span>
             </p>
+
+            {/* M11 動手做捷徑：「找材料」與「看教學」並排置於整個面板最底部 */}
+            <div className="mt-auto border-t border-zinc-100 pt-3">
+              <p className="mb-1.5 text-xs font-bold text-zinc-800">
+                {sm.craftShortcutHeading}
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  aria-expanded={materialsOpen}
+                  onClick={() => setMaterialsOpen((prev) => !prev)}
+                  className={`inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition ${
+                    materialsOpen
+                      ? 'border-rose-300 bg-rose-50 text-rose-700 shadow-2xs'
+                      : 'border-rose-200/90 bg-white text-rose-700 hover:border-rose-300 hover:bg-rose-50/70'
+                  }`}
+                >
+                  <ShoppingBag className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">{sm.findMaterialsBtn}</span>
+                  {materialsOpen ? (
+                    <ChevronUp className="h-3.5 w-3.5 shrink-0 opacity-75" />
+                  ) : (
+                    <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-75" />
+                  )}
+                </button>
+
+                <a
+                  href={tutorialLink.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title={format(sm.watchTutorialTitle, { query: tutorialLink.query })}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-indigo-200/90 bg-white px-3 py-2 text-xs font-bold text-indigo-700 transition hover:border-indigo-300 hover:bg-indigo-50/70"
+                >
+                  <PlayCircle className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">{sm.watchTutorialBtn}</span>
+                  <ExternalLink className="h-3 w-3 shrink-0 opacity-70" />
+                </a>
+              </div>
+
+              {materialsOpen && (
+                <div className="mt-2.5 rounded-xl border border-rose-200/80 bg-rose-50/35 p-2.5">
+                  <div className="max-h-56 space-y-2.5 overflow-y-auto pr-0.5">
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-[11px] font-bold text-zinc-800">
+                          {format(sm.materialsDesignHeading, {
+                            count: shoppingMaterials.length,
+                          })}
+                        </p>
+                      </div>
+                      <p className="mt-0.5 text-[10.5px] leading-snug text-zinc-500">
+                        {sm.affiliateDisclosure}
+                      </p>
+
+                      <ul className="mt-1.5 space-y-1.5">
+                        {shoppingMaterials.map((item) => (
+                          <li
+                            key={item.id}
+                            className="flex items-center justify-between gap-2 rounded-lg border border-rose-100/90 bg-white px-2 py-1.5"
+                          >
+                            <div className="flex min-w-0 items-center gap-1.5">
+                              <span
+                                aria-hidden="true"
+                                className="h-3 w-3 shrink-0 rounded-full border border-black/15"
+                                style={{
+                                  backgroundColor: item.suggestedHex ?? '#E4E4E7',
+                                }}
+                              />
+                              <div className="min-w-0">
+                                <p className="truncate text-[11px] font-semibold text-zinc-800">
+                                  {item.itemName}
+                                </p>
+                                <p className="truncate text-[10px] text-zinc-500">
+                                  {item.quantityHint}
+                                </p>
+                              </div>
+                            </div>
+                            {item.shop && (
+                              <a
+                                href={item.shop.affiliateUrl}
+                                target="_blank"
+                                rel="sponsored noopener noreferrer"
+                                onClick={() =>
+                                  trackEvent({
+                                    name: 'click_affiliate_link',
+                                    params: {
+                                      shopId: item.shop!.id,
+                                      category: item.category,
+                                      templateStyle: templateId,
+                                    },
+                                  })
+                                }
+                                className="inline-flex shrink-0 items-center gap-0.5 rounded-md border border-rose-200 bg-rose-50 px-2 py-1 text-[10.5px] font-bold whitespace-nowrap text-rose-700 transition hover:bg-rose-100"
+                              >
+                                <span>{sm.shopLinkBtn}</span>
+                                <ExternalLink className="h-2.5 w-2.5" />
+                              </a>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+
+                    <div className="border-t border-rose-200/70 pt-2">
+                      <p className="mb-1.5 flex items-center gap-1 text-[11px] font-bold text-zinc-800">
+                        <Wrench className="h-3 w-3 text-rose-500" />
+                        <span>{sm.materialsToolsHeading}</span>
+                      </p>
+                      <ul className="space-y-1.5">
+                        {essentialTools.map((tool) => (
+                          <li
+                            key={tool.id}
+                            className="flex items-center justify-between gap-2 rounded-lg border border-zinc-200/80 bg-white px-2 py-1.5"
+                          >
+                            <div className="min-w-0">
+                              <p className="truncate text-[11px] font-semibold text-zinc-800">
+                                {tool.name}
+                              </p>
+                              <p className="truncate text-[10px] text-zinc-500">
+                                {tool.hint}
+                              </p>
+                            </div>
+                            <a
+                              href={tool.shop.affiliateUrl}
+                              target="_blank"
+                              rel="sponsored noopener noreferrer"
+                              onClick={() =>
+                                trackEvent({
+                                  name: 'click_affiliate_link',
+                                  params: {
+                                    shopId: tool.shop.id,
+                                    category: tool.category,
+                                    templateStyle: templateId,
+                                  },
+                                })
+                              }
+                              className="inline-flex shrink-0 items-center gap-0.5 rounded-md border border-zinc-200 bg-zinc-50 px-2 py-1 text-[10.5px] font-bold whitespace-nowrap text-zinc-700 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700"
+                            >
+                              <span>{sm.shopLinkBtn}</span>
+                              <ExternalLink className="h-2.5 w-2.5" />
+                            </a>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </div>

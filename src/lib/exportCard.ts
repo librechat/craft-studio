@@ -1,30 +1,20 @@
 import {
   DEFAULT_LOCALE,
-  formatMessage,
   getCanvasFontSans,
-  getLocalizedCarrierName,
-  getLocalizedPaletteInfo,
-  getLocalizedTemplate,
-  getMessages,
   type Locale,
 } from '@/i18n';
 import {
   computeOverlayLayout,
   computePhotoCoverLayout,
   DEFAULT_PHOTO_TRANSFORM,
-  getCarrierSafeZoneRatio,
   resolveCarrierGeometry,
 } from '@/lib/carrierGeometry';
-import { classifyMaterialColor } from '@/lib/colorEngine';
 import {
   computeAspectFitBox,
   CUSTOM_ACCESSORY_BASE_BOX,
   renderTintedImageCanvas,
 } from '@/lib/imageTint';
-import {
-  collectExtraBoardHexes,
-  resolveMaterialSummary,
-} from '@/lib/materialResolver';
+import { collectTopDesignSwatches } from '@/lib/materialResolver';
 import { resolveWatermarkHost } from '@/lib/siteOrigin';
 import { buildTwoLayerSvgStrings } from '@/lib/svgRenderer';
 import type { ResolvedMaterialItem } from '@/types/affiliate';
@@ -36,6 +26,12 @@ import type {
 } from '@/types/canvas';
 import type { ColorPalette } from '@/types/color';
 
+/**
+ * 1080×1350（4:5 直式黃金比例）：
+ * - IG 貼文（4:5）、X 單圖、Threads 單圖皆完整不裁切；
+ * - IG 個人主頁 3:4 網格（x = 34..1046）完整保留畫布與底部 5 色票；
+ * - 1:1 方形縮圖（y = 135..1215）完整將整個 B8 卡套（含外圈大蕾絲與大蝴蝶結）鎖定於正中央不切邊。
+ */
 export const EXPORT_WIDTH = 1080;
 export const EXPORT_HEIGHT = 1350;
 
@@ -49,6 +45,7 @@ export interface ExportBlueprintInput {
   activePalette: ColorPalette;
   customAssets?: Record<string, CustomAccessoryAsset>;
   customOverlay?: CustomOverlayState | null;
+  /** 保留欄位供既有呼叫端向下相容（材料清單已集中整合至 1:1 A4 描圖底紙） */
   materials?: ResolvedMaterialItem[];
   watermarkSite?: string;
   locale?: Locale;
@@ -79,25 +76,6 @@ function traceRoundedRect(
   ctx.arcTo(x, y + h, x, y, radius);
   ctx.arcTo(x, y, x + w, y, radius);
   ctx.closePath();
-}
-
-function drawTruncatedText(
-  ctx: CanvasRenderingContext2D,
-  text: string,
-  x: number,
-  y: number,
-  maxWidth: number
-) {
-  if (ctx.measureText(text).width <= maxWidth) {
-    ctx.fillText(text, x, y);
-    return;
-  }
-  const ellipsis = '…';
-  let trimmed = text;
-  while (trimmed.length > 1 && ctx.measureText(trimmed + ellipsis).width > maxWidth) {
-    trimmed = trimmed.slice(0, -1);
-  }
-  ctx.fillText(trimmed + ellipsis, x, y);
 }
 
 function loadImageElement(src: string): Promise<HTMLImageElement> {
@@ -164,8 +142,8 @@ function hexWithAlpha(hex: string, alpha: number): string {
 }
 
 /**
- * 純 Native Canvas 2D 合成 1080×1350 PNG 施工圖（不使用 html-to-image / foreignObject），
- * 確保在 iOS Safari 與 LINE / IG 內建瀏覽器 100% 銳利呈現且不空白、不破圖。
+ * 純 Native Canvas 2D 合成 1080×1350 無標題純淨設計圖 PNG：
+ * 僅保留置中於社群縮圖安全區內之高解析 B8 畫布設計圖 ＋ 配件中高頻使用的前 5 個色票 ＋ 極細底端浮水印。
  */
 export async function renderBlueprintPng(
   input: ExportBlueprintInput
@@ -182,12 +160,6 @@ export async function renderBlueprintPng(
   } = input;
 
   const fontSans = getCanvasFontSans(locale);
-  const msg = getMessages(locale);
-  const em = msg.exportModal;
-  const materials =
-    input.materials ?? resolveMaterialSummary(design, customOverlay, locale);
-  const templateInfo = getLocalizedTemplate(design.templateId, locale);
-  const paletteInfo = getLocalizedPaletteInfo(activePalette, locale);
 
   // 1. 平行載入：使用者本機小卡圖 + 分層純淨 SVG（邊框投影→邊框→配件投影→配件）+（選用）自定義配件圖與全版透明片
   const carrier = resolveCarrierGeometry(design.carrierId);
@@ -247,12 +219,15 @@ export async function renderBlueprintPng(
     throw new Error('瀏覽器無法初始化 Canvas 2D 匯出環境');
   }
 
-  const primaryHex = activePalette.swatches.primary.hex;
-  const secondaryHex = activePalette.swatches.secondary.hex;
-  const accentHex = activePalette.swatches.accent.hex;
+  const topSwatches = collectTopDesignSwatches(design, 5);
+  const primaryHex = topSwatches[0]?.hex ?? activePalette.swatches.primary.hex;
+  const accentHex =
+    topSwatches[2]?.hex ??
+    topSwatches[1]?.hex ??
+    activePalette.swatches.accent.hex;
 
   // =========================================================================
-  // 2. 溫暖手作紙感背景＋主色柔光點綴
+  // 2. 溫暖手作紙感背景＋主色柔光點綴（無頂部標題，讓視覺 100% 聚焦作品本身）
   // =========================================================================
   const bgGrad = ctx.createLinearGradient(0, 0, EXPORT_WIDTH, EXPORT_HEIGHT);
   bgGrad.addColorStop(0, '#FFF9F7');
@@ -261,109 +236,62 @@ export async function renderBlueprintPng(
   ctx.fillStyle = bgGrad;
   ctx.fillRect(0, 0, EXPORT_WIDTH, EXPORT_HEIGHT);
 
-  // 右上與左下主色柔光暈
-  const auraTop = ctx.createRadialGradient(920, 140, 20, 920, 140, 380);
+  const auraTop = ctx.createRadialGradient(900, 140, 20, 900, 140, 440);
   auraTop.addColorStop(0, hexWithAlpha(primaryHex, 0.16));
   auraTop.addColorStop(1, hexWithAlpha(primaryHex, 0));
   ctx.fillStyle = auraTop;
   ctx.fillRect(0, 0, EXPORT_WIDTH, EXPORT_HEIGHT);
 
-  const auraBottom = ctx.createRadialGradient(160, 1180, 20, 160, 1180, 340);
+  const auraBottom = ctx.createRadialGradient(180, 1180, 20, 180, 1180, 380);
   auraBottom.addColorStop(0, hexWithAlpha(accentHex, 0.14));
   auraBottom.addColorStop(1, hexWithAlpha(accentHex, 0));
   ctx.fillStyle = auraBottom;
   ctx.fillRect(0, 0, EXPORT_WIDTH, EXPORT_HEIGHT);
 
   // =========================================================================
-  // 3. 頂部標題列（y = 46..138）
+  // 3. 置中畫布主角區（嚴格居中於 IG 3:4、1:1 縮圖與 4:5 貼文三重安全區內）
+  //    stage: x = 72..1008 (936px, 位於 IG 3:4 裁切線 34..1046 之內)
+  //           y = 104..1180 (1076px, 中心 y = 642，整張卡套與外擴蕾絲皆完整落於 1:1 區域 135..1215 內)
   // =========================================================================
-  // 膠囊小標
-  ctx.save();
-  traceRoundedRect(ctx, 56, 48, 340, 38, 19);
-  ctx.fillStyle = '#F43F5E';
-  ctx.fill();
-  ctx.fillStyle = '#FFFFFF';
-  ctx.font = `700 17px ${fontSans}`;
-  ctx.textBaseline = 'middle';
-  drawTruncatedText(ctx, em.canvasEyebrow, 76, 68, 304);
-  ctx.restore();
-
-  // 主標題（風格 × 配色）
-  ctx.fillStyle = '#18181B';
-  ctx.font = `700 36px ${fontSans}`;
-  ctx.textBaseline = 'alphabetic';
-  drawTruncatedText(
-    ctx,
-    formatMessage(em.canvasMainTitle, {
-      template: templateInfo.name,
-      palette: paletteInfo.name,
-    }),
-    56,
-    132,
-    720
-  );
-
-  // 右上規格小標籤
-  ctx.save();
-  traceRoundedRect(ctx, 816, 52, 208, 36, 18);
-  ctx.fillStyle = 'rgba(255,255,255,0.88)';
-  ctx.fill();
-  ctx.strokeStyle = '#ECDAD5';
-  ctx.lineWidth = 1.5;
-  ctx.stroke();
-  ctx.fillStyle = '#52525B';
-  ctx.font = `600 16px ${FONT_MONO}`;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(
-    `${carrier.code} ${carrier.outerRatio.width}:${carrier.outerRatio.height} · 60:30:10`,
-    920,
-    71
-  );
-  ctx.restore();
-
-  // =========================================================================
-  // 4. 左側主角區：B8 硬卡套成品預覽（含小卡平移縮放＋兩層 SVG Multiply 立體感）
-  // =========================================================================
-  const stageX = 56;
-  const stageY = 160;
-  const stageW = 548;
-  const stageH = 668;
+  const stageX = 72;
+  const stageY = 104;
+  const stageW = 936;
+  const stageH = 1076;
 
   ctx.save();
   ctx.shadowColor = 'rgba(42, 27, 46, 0.08)';
-  ctx.shadowBlur = 24;
-  ctx.shadowOffsetY = 10;
-  traceRoundedRect(ctx, stageX, stageY, stageW, stageH, 30);
+  ctx.shadowBlur = 28;
+  ctx.shadowOffsetY = 12;
+  traceRoundedRect(ctx, stageX, stageY, stageW, stageH, 34);
   ctx.fillStyle = '#FFFFFF';
   ctx.fill();
   ctx.restore();
 
   ctx.save();
-  traceRoundedRect(ctx, stageX, stageY, stageW, stageH, 30);
+  traceRoundedRect(ctx, stageX, stageY, stageW, stageH, 34);
   ctx.clip();
 
   // 細格紋手作墊底紋
   ctx.fillStyle = '#FBF6F4';
   ctx.fillRect(stageX, stageY, stageW, stageH);
-  ctx.strokeStyle = 'rgba(180, 148, 142, 0.14)';
+  ctx.strokeStyle = 'rgba(180, 148, 142, 0.13)';
   ctx.lineWidth = 1;
-  for (let gx = stageX; gx <= stageX + stageW; gx += 28) {
+  for (let gx = stageX; gx <= stageX + stageW; gx += 32) {
     ctx.beginPath();
     ctx.moveTo(gx, stageY);
     ctx.lineTo(gx, stageY + stageH);
     ctx.stroke();
   }
-  for (let gy = stageY; gy <= stageY + stageH; gy += 28) {
+  for (let gy = stageY; gy <= stageY + stageH; gy += 32) {
     ctx.beginPath();
     ctx.moveTo(stageX, gy);
     ctx.lineTo(stageX + stageW, gy);
     ctx.stroke();
   }
 
-  // 載體外框等比置中於展示區（預留四周出血空間容納超出邊緣的蝴蝶結／貼紙）
-  const maxCardW = 392;
-  const maxCardH = 524;
+  // 載體外框精準置中（cardW=584, cardH=776 → 連同外擴 90px 出血邊皆穩穩位於 1:1 安全框內不裁切）
+  const maxCardW = 584;
+  const maxCardH = 776;
   const aspect = carrier.viewBoxWidth / carrier.viewBoxHeight;
   let cardW = maxCardW;
   let cardH = Math.round(cardW / aspect);
@@ -379,10 +307,10 @@ export async function renderBlueprintPng(
   const cardGlow = ctx.createRadialGradient(
     cardX + cardW * 0.5,
     cardY + cardH * 0.5,
-    40,
+    60,
     cardX + cardW * 0.5,
     cardY + cardH * 0.5,
-    cardW * 0.72
+    cardW * 0.78
   );
   cardGlow.addColorStop(0, hexWithAlpha(primaryHex, 0.24));
   cardGlow.addColorStop(1, hexWithAlpha(primaryHex, 0));
@@ -392,14 +320,14 @@ export async function renderBlueprintPng(
   // 硬卡套透明外殼底板＋柔和陰影
   ctx.save();
   ctx.shadowColor = 'rgba(38, 24, 42, 0.24)';
-  ctx.shadowBlur = 32;
-  ctx.shadowOffsetY = 14;
-  traceRoundedRect(ctx, cardX, cardY, cardW, cardH, 22);
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+  ctx.shadowBlur = 40;
+  ctx.shadowOffsetY = 18;
+  traceRoundedRect(ctx, cardX, cardY, cardW, cardH, 28);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.86)';
   ctx.fill();
   ctx.restore();
 
-  // 內框小卡槽（依載體內框幾何並套用使用者平移＋縮放後的來源裁切座標）
+  // 內框小卡槽（套用平移＋縮放來源裁切座標）
   const innerX = cardX + carrier.innerSlot.x * scale;
   const innerY = cardY + carrier.innerSlot.y * scale;
   const innerW = carrier.innerSlot.width * scale;
@@ -431,7 +359,7 @@ export async function renderBlueprintPng(
     innerH
   );
 
-  // 塞於卡套內的自定義全版透明片（圖層僅位於底圖之上，位於 PVC 反光、邊框與所有裝飾之下）
+  // 卡套內透明片（位於底圖之上、PVC 反光與所有裝飾之下）
   if (customOverlay && overlayImg && customOverlay.opacity > 0) {
     const overlayDrawable: HTMLImageElement | HTMLCanvasElement =
       customOverlay.tintColor
@@ -474,37 +402,32 @@ export async function renderBlueprintPng(
   ctx.restore();
 
   // 外殼白框邊線
-  traceRoundedRect(ctx, cardX, cardY, cardW, cardH, 22);
+  traceRoundedRect(ctx, cardX, cardY, cardW, cardH, 28);
   ctx.strokeStyle = 'rgba(255,255,255,0.95)';
-  ctx.lineWidth = 3;
+  ctx.lineWidth = 4;
   ctx.stroke();
 
-  // 【兩層式 SVG 合成】依 bleed 精準對齊，讓超出卡框外緣的立體配件完整繪出
+  // 【兩層式 SVG 合成】邊框投影→邊框主體→配件投影→配件主體→自訂配件
   const bleedPx = bleed * scale;
   const svgDstX = cardX - bleedPx;
   const svgDstY = cardY - bleedPx;
   const svgDstW = cardW + bleedPx * 2;
   const svgDstH = cardH + bleedPx * 2;
 
-  // Layer 1A：底層邊框投影（multiply，位於邊框下方、絕不覆蓋邊框顏色）
   ctx.save();
   ctx.globalCompositeOperation = 'multiply';
   ctx.drawImage(borderShadowImg, svgDstX, svgDstY, svgDstW, svgDstH);
   ctx.restore();
 
-  // Layer 1B：底層邊框主體（normal，100% 顯色）
   ctx.drawImage(borderDecorImg, svgDstX, svgDstY, svgDstW, svgDstH);
 
-  // Layer 2A：表層配件投影（multiply，落在邊框與卡面上、位於配件本體下方）
   ctx.save();
   ctx.globalCompositeOperation = 'multiply';
   ctx.drawImage(itemShadowImg, svgDstX, svgDstY, svgDstW, svgDstH);
   ctx.restore();
 
-  // Layer 2B：表層配件主體（normal，100% 顯色）
   ctx.drawImage(itemDecorImg, svgDstX, svgDstY, svgDstW, svgDstH);
 
-  // Layer 2B：自定義上傳配件（置於 Multiply 陰影層之上，100% 維持圖片原始透明度不受底層陰影穿透）
   for (const item of design.decorItems) {
     if (item.typeId !== 'custom_image' || !item.customAssetId) continue;
     const asset = customAssets[item.customAssetId];
@@ -537,305 +460,78 @@ export async function renderBlueprintPng(
   ctx.restore(); // 結束 stage box clip
 
   // Stage 外框細邊
-  traceRoundedRect(ctx, stageX, stageY, stageW, stageH, 30);
+  traceRoundedRect(ctx, stageX, stageY, stageW, stageH, 34);
   ctx.strokeStyle = '#EFE1DC';
   ctx.lineWidth = 2;
   ctx.stroke();
 
   // =========================================================================
-  // 5. 右側資訊欄：配色色票卡（60:30:10）＋ 構圖規格卡
+  // 4. 配件高頻使用色票列（最多 5 色，置中膠囊排列於畫布正下方，y = 1208..1268）
   // =========================================================================
-  const rightX = 628;
-  const rightW = 396;
+  const swatchesToRender =
+    topSwatches.length > 0
+      ? topSwatches
+      : [
+          { hex: activePalette.swatches.primary.hex, count: 1 },
+          { hex: activePalette.swatches.secondary.hex, count: 1 },
+          { hex: activePalette.swatches.accent.hex, count: 1 },
+        ];
 
-  // --- 右上卡片：配色色票 ---
-  const swatchCardY = 160;
-  const swatchCardH = 428;
-  ctx.save();
-  ctx.shadowColor = 'rgba(42, 27, 46, 0.06)';
-  ctx.shadowBlur = 20;
-  ctx.shadowOffsetY = 8;
-  traceRoundedRect(ctx, rightX, swatchCardY, rightW, swatchCardH, 26);
-  ctx.fillStyle = '#FFFFFF';
-  ctx.fill();
-  ctx.restore();
-  traceRoundedRect(ctx, rightX, swatchCardY, rightW, swatchCardH, 26);
-  ctx.strokeStyle = '#EFE1DC';
-  ctx.lineWidth = 1.5;
-  ctx.stroke();
+  const chipW = 172;
+  const chipH = 58;
+  const chipGap = 16;
+  const totalRowW =
+    swatchesToRender.length * chipW +
+    Math.max(0, swatchesToRender.length - 1) * chipGap;
+  const rowStartX = Math.round((EXPORT_WIDTH - totalRowW) * 0.5);
+  const chipY = 1208;
 
-  ctx.fillStyle = '#18181B';
-  ctx.font = `700 22px ${fontSans}`;
-  ctx.textBaseline = 'alphabetic';
-  drawTruncatedText(ctx, em.canvasPaletteHeading, rightX + 26, swatchCardY + 46, rightW - 52);
-
-  // 60:30:10 比例條
-  const barX = rightX + 26;
-  const barY = swatchCardY + 64;
-  const barW = rightW - 52;
-  const barH = 22;
-  ctx.save();
-  traceRoundedRect(ctx, barX, barY, barW, barH, 11);
-  ctx.clip();
-  ctx.fillStyle = primaryHex;
-  ctx.fillRect(barX, barY, barW * 0.6, barH);
-  ctx.fillStyle = secondaryHex;
-  ctx.fillRect(barX + barW * 0.6, barY, barW * 0.3, barH);
-  ctx.fillStyle = accentHex;
-  ctx.fillRect(barX + barW * 0.9, barY, barW * 0.1, barH);
-  ctx.restore();
-  traceRoundedRect(ctx, barX, barY, barW, barH, 11);
-  ctx.strokeStyle = 'rgba(0,0,0,0.08)';
-  ctx.lineWidth = 1;
-  ctx.stroke();
-
-  // 3 個角色色票列
-  const roleSwatches = [
-    activePalette.swatches.primary,
-    activePalette.swatches.secondary,
-    activePalette.swatches.accent,
-  ];
-  roleSwatches.forEach((sw, idx) => {
-    const rowY = swatchCardY + 106 + idx * 84;
-    traceRoundedRect(ctx, rightX + 26, rowY, rightW - 52, 70, 16);
-    ctx.fillStyle = '#FAFAFA';
+  swatchesToRender.forEach((sw, idx) => {
+    const cx = rowStartX + idx * (chipW + chipGap);
+    ctx.save();
+    ctx.shadowColor = 'rgba(42, 27, 46, 0.05)';
+    ctx.shadowBlur = 12;
+    ctx.shadowOffsetY = 4;
+    traceRoundedRect(ctx, cx, chipY, chipW, chipH, chipH * 0.5);
+    ctx.fillStyle = '#FFFFFF';
     ctx.fill();
-    ctx.strokeStyle = '#ECECEC';
-    ctx.lineWidth = 1.2;
+    ctx.restore();
+
+    traceRoundedRect(ctx, cx, chipY, chipW, chipH, chipH * 0.5);
+    ctx.strokeStyle = '#ECDAD5';
+    ctx.lineWidth = 1.5;
     ctx.stroke();
 
-    // 色塊方圓
-    traceRoundedRect(ctx, rightX + 38, rowY + 11, 66, 48, 12);
+    // 色票圓點
+    const dotCx = cx + 28;
+    const dotCy = chipY + chipH * 0.5;
+    ctx.beginPath();
+    ctx.arc(dotCx, dotCy, 15, 0, Math.PI * 2);
     ctx.fillStyle = sw.hex;
     ctx.fill();
-    ctx.strokeStyle = 'rgba(0,0,0,0.12)';
-    ctx.lineWidth = 1;
+    ctx.strokeStyle = 'rgba(0,0,0,0.16)';
+    ctx.lineWidth = 1.4;
     ctx.stroke();
 
-    // 比例數字置於色塊中
-    ctx.fillStyle = sw.recommendedTextHex;
-    ctx.font = `700 16px ${FONT_MONO}`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(`${sw.ratio}%`, rightX + 71, rowY + 35);
-
-    // 右側 Hex 與材料色名
+    // 精簡 Hex 色碼
+    ctx.fillStyle = '#27272A';
+    ctx.font = `700 18px ${FONT_MONO}`;
     ctx.textAlign = 'left';
-    ctx.fillStyle = '#18181B';
-    ctx.font = `700 20px ${FONT_MONO}`;
-    ctx.textBaseline = 'alphabetic';
-    ctx.fillText(sw.hex, rightX + 118, rowY + 33);
-
-    ctx.fillStyle = '#52525B';
-    ctx.font = `500 16px ${fontSans}`;
-    const roleLabel =
-      sw.role === 'primary'
-        ? msg.palette.ratioPrimary.split(' ')[0]
-        : sw.role === 'secondary'
-          ? msg.palette.ratioSecondary.split(' ')[0]
-          : msg.palette.ratioAccent.split(' ')[0];
-    const localizedColorName =
-      locale === 'zh-TW'
-        ? sw.materialColorName
-        : classifyMaterialColor(sw.hex, locale).name;
-    drawTruncatedText(
-      ctx,
-      `${roleLabel} · ${localizedColorName}`,
-      rightX + 118,
-      rowY + 56,
-      210
-    );
+    ctx.textBaseline = 'middle';
+    ctx.fillText(sw.hex, cx + 54, dotCy + 1);
   });
 
-  // 補充：若使用者有手動微調額外畫板色碼，列出精簡小圓點
-  const extraHexes = collectExtraBoardHexes(
-    design,
-    [primaryHex, secondaryHex, accentHex],
-    3
-  );
-  if (extraHexes.length > 0) {
-    const extraY = swatchCardY + 382;
-    ctx.fillStyle = '#71717A';
-    ctx.font = `600 13px ${fontSans}`;
-    ctx.textBaseline = 'middle';
-    drawTruncatedText(ctx, em.canvasExtraColorsLabel, rightX + 28, extraY, 90);
-
-    extraHexes.forEach((hex, idx) => {
-      const chipX = rightX + 124 + idx * 84;
-      ctx.beginPath();
-      ctx.arc(chipX, extraY, 8, 0, Math.PI * 2);
-      ctx.fillStyle = hex;
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(0,0,0,0.18)';
-      ctx.lineWidth = 1;
-      ctx.stroke();
-
-      ctx.fillStyle = '#3F3F46';
-      ctx.font = `600 12px ${FONT_MONO}`;
-      ctx.fillText(hex, chipX + 13, extraY);
-    });
-  } else {
-    ctx.fillStyle = '#71717A';
-    ctx.font = `500 14px ${fontSans}`;
-    ctx.textBaseline = 'middle';
-    drawTruncatedText(ctx, paletteInfo.tagline, rightX + 28, swatchCardY + 388, 340);
-  }
-
-  // --- 右下卡片：構圖與製作規格筆記 ---
-  const specCardY = 608;
-  const specCardH = 220;
-  ctx.save();
-  ctx.shadowColor = 'rgba(42, 27, 46, 0.06)';
-  ctx.shadowBlur = 20;
-  ctx.shadowOffsetY = 8;
-  traceRoundedRect(ctx, rightX, specCardY, rightW, specCardH, 26);
-  ctx.fillStyle = '#FFFFFF';
-  ctx.fill();
-  ctx.restore();
-  traceRoundedRect(ctx, rightX, specCardY, rightW, specCardH, 26);
-  ctx.strokeStyle = '#EFE1DC';
-  ctx.lineWidth = 1.5;
-  ctx.stroke();
-
-  const carrierName = getLocalizedCarrierName(carrier.id, locale);
-  const safePct = Math.floor(getCarrierSafeZoneRatio(carrier) * 100);
-  ctx.fillStyle = '#18181B';
-  ctx.font = `700 20px ${fontSans}`;
-  ctx.textBaseline = 'alphabetic';
-  ctx.fillText(msg.inspector.borderSectionTitle, rightX + 26, specCardY + 44);
-
-  const specLines = [
-    `${templateInfo.name} · ${carrierName}`,
-    paletteInfo.name,
-    `${msg.inspector.activeBoardTitle}: ${design.decorItems.length}`,
-    customOverlay
-      ? `${msg.overlay.sectionTitle}: ${Math.round(customOverlay.opacity * 100)}%${
-          customOverlay.tintColor ? ` · ${customOverlay.tintColor}` : ''
-        }`
-      : formatMessage(msg.stage.safeZoneCanvasLabel, { pct: safePct }),
-  ];
-  ctx.fillStyle = '#52525B';
-  ctx.font = `500 16px ${fontSans}`;
-  specLines.forEach((line, idx) => {
-    const ly = specCardY + 84 + idx * 34;
-    ctx.beginPath();
-    ctx.arc(rightX + 34, ly - 5, 4, 0, Math.PI * 2);
-    ctx.fillStyle = '#F43F5E';
-    ctx.fill();
-    ctx.fillStyle = '#3F3F46';
-    drawTruncatedText(ctx, line, rightX + 48, ly, rightW - 72);
-  });
-
-  // =========================================================================
-  // 6. 底部全寬卡片：精簡材料清單（y = 852..1258）
-  // =========================================================================
-  const matCardX = 56;
-  const matCardY = 854;
-  const matCardW = 968;
-  const matCardH = 404;
-
-  ctx.save();
-  ctx.shadowColor = 'rgba(42, 27, 46, 0.06)';
-  ctx.shadowBlur = 22;
-  ctx.shadowOffsetY = 8;
-  traceRoundedRect(ctx, matCardX, matCardY, matCardW, matCardH, 28);
-  ctx.fillStyle = '#FFFFFF';
-  ctx.fill();
-  ctx.restore();
-  traceRoundedRect(ctx, matCardX, matCardY, matCardW, matCardH, 28);
-  ctx.strokeStyle = '#EFE1DC';
-  ctx.lineWidth = 1.5;
-  ctx.stroke();
-
-  ctx.fillStyle = '#18181B';
-  ctx.font = `700 24px ${fontSans}`;
-  ctx.textBaseline = 'alphabetic';
-  ctx.fillText(em.canvasMaterialsHeading, matCardX + 32, matCardY + 48);
-
-  // 右側數量小膠囊
-  ctx.save();
-  traceRoundedRect(ctx, matCardX + matCardW - 146, matCardY + 22, 114, 32, 16);
-  ctx.fillStyle = '#FFF1F2';
-  ctx.fill();
-  ctx.fillStyle = '#E11D48';
-  ctx.font = `700 15px ${fontSans}`;
+  // 極低調單行底端浮水印
+  ctx.fillStyle = '#A1A1AA';
+  ctx.font = `500 14px ${fontSans}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(
-    formatMessage(em.canvasMaterialsCount, { count: materials.length }),
-    matCardX + matCardW - 89,
-    matCardY + 39
-  );
-  ctx.restore();
+  ctx.fillText(`MiruDeck · ${watermarkSite}`, EXPORT_WIDTH * 0.5, 1308);
 
-  // 兩欄式材料項目（最多顯示 8 項，超過時於末格彙整）
-  const maxVisible = 8;
-  const visibleItems = materials.slice(0, maxVisible);
-  const colGap = 24;
-  const colW = (matCardW - 64 - colGap) / 2;
-  const rowH = 74;
-
-  visibleItems.forEach((item, idx) => {
-    const col = idx % 2;
-    const row = Math.floor(idx / 2);
-    const ix = matCardX + 32 + col * (colW + colGap);
-    const iy = matCardY + 72 + row * (rowH + 10);
-
-    traceRoundedRect(ctx, ix, iy, colW, rowH, 16);
-    ctx.fillStyle = '#FAF8F7';
-    ctx.fill();
-    ctx.strokeStyle = '#EFE6E3';
-    ctx.lineWidth = 1;
-    ctx.stroke();
-
-    // 材料建議色點
-    ctx.beginPath();
-    ctx.arc(ix + 26, iy + rowH * 0.5, 13, 0, Math.PI * 2);
-    ctx.fillStyle = item.suggestedHex ?? '#E4E4E7';
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(0,0,0,0.16)';
-    ctx.lineWidth = 1.2;
-    ctx.stroke();
-
-    // 材料名稱
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'alphabetic';
-    ctx.fillStyle = '#18181B';
-    ctx.font = `700 18px ${fontSans}`;
-    const displayName =
-      idx === maxVisible - 1 && materials.length > maxVisible
-        ? `${item.itemName} (+${materials.length - maxVisible})`
-        : item.itemName;
-    drawTruncatedText(ctx, displayName, ix + 52, iy + 32, colW - 68);
-
-    // 份量建議
-    ctx.fillStyle = '#71717A';
-    ctx.font = `500 15px ${fontSans}`;
-    drawTruncatedText(ctx, item.quantityHint, ix + 52, iy + 57, colW - 68);
-  });
-
-  // =========================================================================
-  // 7. 底部低調網站浮水印列（y = 1280..1332）
-  // =========================================================================
-  ctx.fillStyle = '#A1A1AA';
-  ctx.font = `500 15px ${fontSans}`;
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(em.canvasWatermarkSub, 56, 1304);
-
-  ctx.fillStyle = '#71717A';
-  ctx.font = `600 16px ${fontSans}`;
-  ctx.textAlign = 'right';
-  ctx.fillText(
-    `CraftStudio ${msg.meta.brandTitleFull} · ${watermarkSite}`,
-    EXPORT_WIDTH - 56,
-    1304
-  );
-
-  // 8. 輸出 Blob 與 DataURL
+  // 5. 輸出 Blob 與 DataURL
   const { blob, dataUrl } = await canvasToBlobAndDataUrl(canvas);
   const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-  const fileName = `b8-guka-recipe-${design.templateId}-${stamp}.png`;
+  const fileName = `b8-deco-design-${design.templateId}-${stamp}.png`;
 
   return {
     blob,

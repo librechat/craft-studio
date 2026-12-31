@@ -50,7 +50,7 @@ export const ABOUT_PAGE_CONTENT: Record<Locale, AboutPageContent> = {
     pageTitle: '關於與使用指南｜MiruDeck',
     eyebrow: 'ABOUT & GUIDE',
     title: '關於 MiruDeck｜推活 B8 硬卡套線上試妝工作室',
-    lead: 'MiruDeck 是一款免費的 B8 硬卡套線上試妝與配色工具。買緞帶與貼鑽前，先用自己的小卡在瀏覽器本機完成試色、排版，並直接輸出施工圖與 1:1 描圖底紙，減少買錯顏色或貼歪的困擾。',
+    lead: 'MiruDeck 是一款免費的 B8 硬卡套線上試妝與配色工具。買緞帶與貼鑽前，先用自己的小卡在瀏覽器本機完成試色、排版，並直接輸出精簡設計圖與附材料步驟的 1:1 描圖底紙，減少買錯顏色或貼歪的困擾。',
     ctaLabel: '立即開始試妝 B8 卡套',
     stepsHeading: '四步驟完成你的卡套配方',
     steps: [
@@ -68,7 +68,7 @@ export const ABOUT_PAGE_CONTENT: Record<Locale, AboutPageContent> = {
       },
       {
         title: '4. 匯出與分享',
-        body: '從頂欄「匯出」下載高畫質施工圖、列印 A4 1:1 描圖底紙輔助黏貼，或複製同款配方連結分享給同好。',
+        body: '從頂欄「匯出」下載精簡設計圖分享社群，或輸出含材料清單、開工步驟與找材料入口的 A4 1:1 描圖底紙（支援 PDF / PNG），也能複製同款配方連結。',
       },
     ],
     faqHeading: '常見問題（FAQ）',
@@ -80,7 +80,7 @@ export const ABOUT_PAGE_CONTENT: Record<Locale, AboutPageContent> = {
           '100% 瀏覽器本機處理，小卡照片絕不上傳到伺服器。',
           '自動從小卡抓出應援重點色，提供多款風格配方、靈感色票與對應手作材料色名。',
           '支援三層可組合緞帶蕾絲邊框、6 種布料花色、52 款向量配件與卡套內透明片。',
-          '一鍵匯出含色碼與材料表的施工圖，以及可印出來剪下對位的 1:1 描圖底紙。',
+          '一鍵匯出精簡設計圖，以及彙整色碼、材料清單、開工步驟與 1:1 裁剪線的 A4 描圖底紙（PDF / PNG）。',
         ],
       },
       {
@@ -354,7 +354,7 @@ export const PRIVACY_PAGE_CONTENT: Record<Locale, PrivacyPageContent> = {
         id: 'contact',
         title: '5. 外部連結、版權聲明與聯絡方式',
         paragraphs: [
-          '本站頁面可能包含指向外部網站的連結；點擊離開本站後，該網站之隱私權規範與內容將依各網站政策為準。',
+          '本站頁面可能包含指向外部網站與手作材料賣場的連結（其中部分可能為合作夥伴或聯盟連結，購買價格不變）；點擊離開本站後，該網站之隱私權規範與內容將依各網站政策為準。',
           '使用者上傳至本機瀏覽器預覽的小卡圖片、角色與素材之智慧財產權均歸原權利人所有，請僅於合法個人手作參考範圍內使用。',
           '本政策可能配合功能更新或法規需求適時修訂並公布於本頁。若對資料處理或網站運作有任何疑問，歡迎透過 GitHub 專案頁與我們聯繫：',
         ],
@@ -430,7 +430,7 @@ export const PRIVACY_PAGE_CONTENT: Record<Locale, PrivacyPageContent> = {
         id: 'contact',
         title: '5. 外部リンク・著作権およびお問い合わせ',
         paragraphs: [
-          '当サイトから外部サイトへ移動された場合、移動先サイトで提供される情報やプライバシー管理については各サイトのポリシーに従います。',
+          '当サイトから外部サイトや手芸資材ショップ（一部にPR・提携リンクを含む場合がありますが、購入価格は変わりません）へ移動された場合、移動先サイトで提供される情報やプライバシー管理については各サイトのポリシーに従います。',
           'ユーザーがご自身のブラウザ内でプレビューに使用する画像・キャラクター等の権利は各権利者に帰属します。個人で楽しむハンドメイド設計の範囲内でご利用ください。',
           '本ポリシーは必要に応じて改定され、本ページに掲載された時点で効力を生じます。お問い合わせや不具合報告は GitHub Issues よりご連絡ください。',
         ],
@@ -506,7 +506,7 @@ export const PRIVACY_PAGE_CONTENT: Record<Locale, PrivacyPageContent> = {
         id: 'contact',
         title: '5. 외부 링크, 저작권 및 문의',
         paragraphs: [
-          '본 사이트에 포함된 외부 링크를 통해 다른 웹사이트로 이동하는 경우, 해당 사이트의 개인정보 처리 및 이용 약관은 각 사이트의 정책을 따릅니다.',
+          '본 사이트에 포함된 외부 링크 및 재료 쇼핑몰 링크(일부 제휴 링크가 포함될 수 있으며 구매 가격은 동일합니다)를 통해 다른 웹사이트로 이동하는 경우, 해당 사이트의 개인정보 처리 및 이용 약관은 각 사이트의 정책을 따릅니다.',
           '사용자가 로컬 미리보기에 사용하는 포토카드 및 캐릭터 이미지의 저작권은 각 원저작권자에게 있으며, 개인 취미 및 수공예 참고 목적 범위 내에서 이용해 주세요.',
           '본 방침은 서비스 변경에 따라 업데이트될 수 있으며, 문의 사항이나 오류 제보는 아래 GitHub 저장소를 통해 전달해 주실 수 있습니다.',
         ],
@@ -582,7 +582,7 @@ export const PRIVACY_PAGE_CONTENT: Record<Locale, PrivacyPageContent> = {
         id: 'contact',
         title: '5. External Links, Copyright & Contact',
         paragraphs: [
-          'Pages on MiruDeck may link to external websites. Once you leave MiruDeck, external sites are governed by their own privacy policies and terms.',
+          'Pages on MiruDeck may link to external websites and craft supply retailers (some of which may be partner or affiliate links at no extra cost to you). Once you leave MiruDeck, external sites are governed by their own privacy policies and terms.',
           'All copyrights to photocards, artwork, or characters previewed locally remain with their respective owners. Please use MiruDeck strictly for personal DIY craft planning.',
           'This policy may be updated periodically as features evolve. For privacy inquiries, feedback, or bug reports, please reach out via our GitHub repository:',
         ],

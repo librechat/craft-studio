@@ -38,7 +38,7 @@ test.describe('URL 配方分享與跨環境還原（M7 + M8.7）', () => {
     await page.getByRole('button', { name: '匯出' }).click();
     await page.getByRole('menuitem', { name: /分享到社群/ }).click();
 
-    const dialog = page.getByRole('dialog', { name: '匯出施工圖與社群分享' });
+    const dialog = page.getByRole('dialog', { name: '匯出設計圖與社群分享' });
     await expect(dialog).toBeVisible();
 
     const recipeSwitch = dialog.getByRole('switch', {

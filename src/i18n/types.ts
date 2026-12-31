@@ -338,6 +338,14 @@ export interface Messages {
     ibonBtn: string;
     downloadPngBtn: string;
     directPrintBtn: string;
+    craftShortcutHeading: string;
+    findMaterialsBtn: string;
+    watchTutorialBtn: string;
+    watchTutorialTitle: string;
+    materialsDesignHeading: string;
+    materialsToolsHeading: string;
+    shopLinkBtn: string;
+    affiliateDisclosure: string;
     printTipTitle: string;
     printTipStep1: string;
     printTipStep2: string;
@@ -369,6 +377,9 @@ export interface Messages {
     canvasPlacementOverflow: string;
     canvasOriginalColor: string;
     canvasTintedPrefix: string;
+    canvasMaterialsHeading: string;
+    canvasToolsPrefix: string;
+    canvasCraftStepsHeading: string;
     canvasFooterNote: string;
   };
   share: {

@@ -22,17 +22,24 @@ import {
 } from '@/lib/carrierGeometry';
 import { classifyMaterialColor } from '@/lib/colorEngine';
 import {
+  buildCraftActionSteps,
+  getEssentialToolsPrintLine,
+} from '@/lib/craftGuide';
+import {
   computeAspectFitBox,
   CUSTOM_ACCESSORY_BASE_BOX,
   renderTintedImageCanvas,
 } from '@/lib/imageTint';
+import { resolveMaterialSummary } from '@/lib/materialResolver';
 import {
   buildSinglePageA4PdfBlob,
   jpegDataUrlToBytes,
 } from '@/lib/pdfBuilder';
+import { hoistSvgDefs } from '@/lib/ribbonPatterns';
 import { resolveWatermarkHost } from '@/lib/siteOrigin';
 import { buildTwoLayerSvgStrings } from '@/lib/svgRenderer';
 import type {
+  AccessoryTypeId,
   CardDesignState,
   CarrierGeometry,
   CustomAccessoryAsset,
@@ -88,9 +95,13 @@ export interface StencilExportInput {
 export interface StencilPlacementRow {
   index: number;
   instanceId: string;
+  typeId: AccessoryTypeId;
+  customAssetId?: string;
   label: string;
   accessoryName: string;
   hex: string;
+  /** 若為雙色配件（如雙層蝴蝶結／寶石花盤扣），提供第二色票圓點 */
+  accentHex?: string;
   colorName: string;
   /** 若為未套用偏色濾鏡之自定義上傳配件，標記為原圖原色 */
   isOriginalImage?: boolean;
@@ -153,9 +164,15 @@ export function buildStencilPlacementRows(
     return {
       index: idx + 1,
       instanceId: item.instanceId,
+      typeId: item.typeId,
+      customAssetId: item.customAssetId,
       label: item.label,
       accessoryName,
       hex: isOriginalImage ? '#D4D4D8' : item.color.toUpperCase(),
+      accentHex:
+        !isCustom && def.dualColor && item.accentColor
+          ? item.accentColor.toUpperCase()
+          : undefined,
       colorName: isOriginalImage
         ? sm.canvasOriginalColor
         : isCustom
@@ -210,6 +227,64 @@ function drawTruncatedText(
   ctx.fillText(trimmed + ellipsis, x, y);
 }
 
+/** 支援中日韓英四語自動換行（拉丁與韓文依詞斷行、中日字元依字寬斷行），超過 maxLines 自動省略號 */
+function drawWrappedLines(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  x: number,
+  y: number,
+  maxWidth: number,
+  lineHeight: number,
+  maxLines: number
+) {
+  const tokens =
+    text.match(/[A-Za-z0-9\uac00-\ud7af%°#.,:;!?()&/×–~+-]+\s*|\s+|./g) ?? [];
+  const lines: string[] = [];
+  let current = '';
+
+  const pushToken = (token: string) => {
+    const candidate = current + token;
+    if (ctx.measureText(candidate.trimEnd()).width <= maxWidth) {
+      current = candidate;
+      return;
+    }
+    if (current.trim().length > 0) {
+      lines.push(current.trimEnd());
+      current = token.trimStart();
+      return;
+    }
+    // 單一過長詞元退回逐字切分
+    let slice = '';
+    for (const ch of token) {
+      if (ctx.measureText(slice + ch).width <= maxWidth) {
+        slice += ch;
+      } else {
+        if (slice) lines.push(slice);
+        slice = ch;
+      }
+    }
+    current = slice;
+  };
+
+  for (const token of tokens) {
+    pushToken(token);
+  }
+  if (current.trim().length > 0) {
+    lines.push(current.trimEnd());
+  }
+
+  const totalToDraw = Math.min(lines.length, maxLines);
+  for (let i = 0; i < totalToDraw; i++) {
+    const ly = y + i * lineHeight;
+    if (i === maxLines - 1 && lines.length > maxLines) {
+      const merged = lines.slice(i).join(' ');
+      drawTruncatedText(ctx, merged, x, ly, maxWidth);
+    } else {
+      drawTruncatedText(ctx, lines[i], x, ly, maxWidth);
+    }
+  }
+}
+
 function loadImageElement(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();
@@ -233,6 +308,26 @@ function loadSvgStringAsImage(svgString: string): Promise<HTMLImageElement> {
   return loadImageElement(
     `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgString)}`
   );
+}
+
+/** 產出配件定位對照表用之精簡黑白漫畫線稿圖示 SVG（清晰辨識形狀，彩／黑白列印皆銳利） */
+function buildAccessoryLegendIconSvg(typeId: AccessoryTypeId): string | null {
+  if (typeId === 'custom_image') return null;
+  const def = ACCESSORY_REGISTRY[typeId];
+  if (!def) return null;
+  const raw = def.renderDecor({
+    instanceId: `legend-icon-${typeId}`,
+    typeId,
+    label: def.name,
+    color: '#FFFFFF',
+    accentColor: def.dualColor ? '#FFFFFF' : undefined,
+    x: 0,
+    y: 0,
+    scale: 1,
+    rotation: 0,
+  });
+  const hoisted = hoistSvgDefs(raw);
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="${def.previewViewBox}" preserveAspectRatio="xMidYMid meet">${hoisted.defsBlock}${hoisted.body}</svg>`;
 }
 
 /** 離屏灰階轉換（不依賴 ctx.filter，100% 相容所有 iOS Safari / LINE WebView） */
@@ -346,6 +441,14 @@ export async function renderB8StencilSheet(
     )
   );
 
+  const usedBuiltinIconTypes = Array.from(
+    new Set(
+      design.decorItems
+        .filter((i) => i.typeId !== 'custom_image')
+        .map((i) => i.typeId)
+    )
+  );
+
   const [
     decorImg,
     borderShadowImg,
@@ -355,6 +458,7 @@ export async function renderB8StencilSheet(
     photoImg,
     customAssetEntries,
     overlayImg,
+    builtinIconEntries,
   ] = await Promise.all([
     loadSvgStringAsImage(decorSvg),
     loadSvgStringAsImage(borderShadowSvg),
@@ -374,11 +478,23 @@ export async function renderB8StencilSheet(
     customOverlay
       ? loadImageElement(customOverlay.objectUrl).catch(() => null)
       : Promise.resolve(null),
+    Promise.all(
+      usedBuiltinIconTypes.map(async (typeId) => {
+        const svg = buildAccessoryLegendIconSvg(typeId);
+        if (!svg) return [typeId, null] as const;
+        const img = await loadSvgStringAsImage(svg).catch(() => null);
+        return [typeId, img] as const;
+      })
+    ),
   ]);
 
   const loadedCustomImages = new Map<string, HTMLImageElement>();
   for (const [assetId, img] of customAssetEntries) {
     if (img) loadedCustomImages.set(assetId, img);
+  }
+  const loadedLegendIcons = new Map<AccessoryTypeId, HTMLImageElement>();
+  for (const [typeId, img] of builtinIconEntries) {
+    if (img) loadedLegendIcons.set(typeId, img);
   }
 
   const canvas = document.createElement('canvas');
@@ -1039,10 +1155,10 @@ export async function renderB8StencilSheet(
   );
 
   // =========================================================================
-  // 4. 下半部：60:30:10 應援配色色票＋底層邊框色碼 ＋ 編號定位配件明細表（y = 182..282 mm）
+  // 4. 下半部：配色色票＋配件定位明細＋採買材料清單與開工步驟（y = 178..285 mm）
   // =========================================================================
-  // 4A. 應援色票與底層邊框施工條（y = 182..206 mm）
-  traceRoundedRect(ctx, marginX, mmToPxY(182), contentW, mmToPxY(24), mmToPxX(2.5));
+  // 4A. 應援色票與底層邊框施工條（y = 178..197 mm）
+  traceRoundedRect(ctx, marginX, mmToPxY(178), contentW, mmToPxY(19), mmToPxX(2.2));
   ctx.fillStyle = '#FAFAFA';
   ctx.fill();
   ctx.strokeStyle = '#E4E4E7';
@@ -1051,14 +1167,14 @@ export async function renderB8StencilSheet(
 
   // 第一行：60:30:10 應援配色色票
   ctx.fillStyle = '#18181B';
-  ctx.font = `700 ${Math.round(mmToPxY(2.8))}px ${fontSans}`;
+  ctx.font = `700 ${Math.round(mmToPxY(2.55))}px ${fontSans}`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   drawTruncatedText(
     ctx,
     sm.canvasPaletteSection,
-    marginX + mmToPxX(4),
-    mmToPxY(189.2),
+    marginX + mmToPxX(3.5),
+    mmToPxY(183.4),
     mmToPxX(27)
   );
 
@@ -1067,32 +1183,32 @@ export async function renderB8StencilSheet(
     activePalette.swatches.secondary,
     activePalette.swatches.accent,
   ];
-  const roleStartX = marginX + mmToPxX(32);
-  const roleColW = (contentW - mmToPxX(36)) / 3;
+  const roleStartX = marginX + mmToPxX(31.5);
+  const roleColW = (contentW - mmToPxX(35)) / 3;
   roles.forEach((sw, idx) => {
     const sx = roleStartX + idx * roleColW;
-    const sy = mmToPxY(189.2);
+    const sy = mmToPxY(183.4);
     const localizedColor =
       locale === 'zh-TW'
         ? sw.materialColorName
         : classifyMaterialColor(sw.hex, locale).name;
 
     ctx.beginPath();
-    ctx.arc(sx + mmToPxX(2), sy, mmToPxX(2.1), 0, Math.PI * 2);
+    ctx.arc(sx + mmToPxX(1.8), sy, mmToPxX(1.85), 0, Math.PI * 2);
     ctx.fillStyle = sw.hex;
     ctx.fill();
     ctx.strokeStyle = '#52525B';
-    ctx.lineWidth = 1.5;
+    ctx.lineWidth = 1.4;
     ctx.stroke();
 
     ctx.fillStyle = '#27272A';
-    ctx.font = `600 ${Math.round(mmToPxY(2.6))}px ${fontSans}`;
+    ctx.font = `600 ${Math.round(mmToPxY(2.45))}px ${fontSans}`;
     drawTruncatedText(
       ctx,
       `${sw.ratio}% ${localizedColor} ${sw.hex}`,
-      sx + mmToPxX(5.5),
+      sx + mmToPxX(4.8),
       sy,
-      roleColW - mmToPxX(7)
+      roleColW - mmToPxX(6)
     );
   });
 
@@ -1100,27 +1216,28 @@ export async function renderB8StencilSheet(
   ctx.strokeStyle = '#E4E4E7';
   ctx.lineWidth = 1.4;
   ctx.beginPath();
-  ctx.moveTo(marginX + mmToPxX(4), mmToPxY(194.6));
-  ctx.lineTo(canvas.width - marginX - mmToPxX(4), mmToPxY(194.6));
+  ctx.moveTo(marginX + mmToPxX(3.5), mmToPxY(187.8));
+  ctx.lineTo(canvas.width - marginX - mmToPxX(3.5), mmToPxY(187.8));
   ctx.stroke();
 
   // 第二行：底層固定邊框施工色碼
   ctx.fillStyle = '#18181B';
-  ctx.font = `700 ${Math.round(mmToPxY(2.8))}px ${fontSans}`;
+  ctx.font = `700 ${Math.round(mmToPxY(2.55))}px ${fontSans}`;
   drawTruncatedText(
     ctx,
     sm.canvasBordersSection,
-    marginX + mmToPxX(4),
-    mmToPxY(200.5),
+    marginX + mmToPxX(3.5),
+    mmToPxY(192.4),
     mmToPxX(27)
   );
 
-  const borderStartX = marginX + mmToPxX(32);
-  const borderColW =
-    (contentW - mmToPxX(36)) / Math.max(1, design.borderSegments.length);
+  const borderStartX = marginX + mmToPxX(31.5);
+  const segCount = Math.max(1, design.borderSegments.length);
+  const borderColW = (contentW - mmToPxX(35)) / segCount;
+  const isDenseBorderRow = segCount >= 4;
   design.borderSegments.forEach((seg, idx) => {
     const bx = borderStartX + idx * borderColW;
-    const by = mmToPxY(200.5);
+    const by = mmToPxY(192.4);
     const mat = classifyMaterialColor(seg.color, locale);
     const segLabel = getLocalizedBorderSegmentLabel(
       seg.id,
@@ -1129,26 +1246,59 @@ export async function renderB8StencilSheet(
     );
 
     ctx.beginPath();
-    ctx.arc(bx + mmToPxX(2), by, mmToPxX(2.1), 0, Math.PI * 2);
+    ctx.arc(bx + mmToPxX(1.6), by, mmToPxX(isDenseBorderRow ? 1.55 : 1.85), 0, Math.PI * 2);
     ctx.fillStyle = seg.color;
     ctx.fill();
     ctx.strokeStyle = '#52525B';
-    ctx.lineWidth = 1.5;
+    ctx.lineWidth = 1.4;
     ctx.stroke();
 
     ctx.fillStyle = '#27272A';
-    ctx.font = `600 ${Math.round(mmToPxY(2.55))}px ${fontSans}`;
+    ctx.font = `600 ${Math.round(mmToPxY(isDenseBorderRow ? 2.0 : 2.35))}px ${fontSans}`;
+    const borderText = isDenseBorderRow
+      ? `${segLabel} ${seg.color.toUpperCase()}`
+      : `${segLabel}: ${mat.name} (${seg.color.toUpperCase()})`;
     drawTruncatedText(
       ctx,
-      `${segLabel}: ${mat.name} (${seg.color.toUpperCase()})`,
-      bx + mmToPxX(5.5),
+      borderText,
+      bx + mmToPxX(isDenseBorderRow ? 4.0 : 4.8),
       by,
-      borderColW - mmToPxX(7)
+      borderColW - mmToPxX(isDenseBorderRow ? 4.8 : 6)
     );
   });
 
-  // 4B. 編號定位配件明細表（y = 210..282 mm，兩欄最多列出 14 件）
-  traceRoundedRect(ctx, marginX, mmToPxY(210), contentW, mmToPxY(72), mmToPxX(2.5));
+  // 4B. 精簡四欄式編號定位配件明細表（僅呈現：編號＋配件圖示＋色票圓點＋名稱，單頁最高可納 24 件）
+  const colsPerRow = 4;
+  const maxPlacementRows = 6;
+  const maxItemsListed = colsPerRow * maxPlacementRows; // 24 件
+  const hasOverflowPlacements = placements.length > maxItemsListed;
+  const shownPlacements = placements.slice(0, maxItemsListed);
+  const gridRowCount =
+    shownPlacements.length === 0
+      ? 1
+      : Math.ceil(shownPlacements.length / colsPerRow);
+  const placementRowStepMm = 4.85;
+  const placementBoxTopMm = 199.5;
+  const placementBoxHeightMm = Math.min(
+    41,
+    Math.max(
+      17.5,
+      9.2 +
+        gridRowCount * placementRowStepMm +
+        (hasOverflowPlacements ? 3.8 : 1.4)
+    )
+  );
+  const bottomBoxTopMm = placementBoxTopMm + placementBoxHeightMm + 2.5;
+  const bottomBoxHeightMm = 285 - bottomBoxTopMm;
+
+  traceRoundedRect(
+    ctx,
+    marginX,
+    mmToPxY(placementBoxTopMm),
+    contentW,
+    mmToPxY(placementBoxHeightMm),
+    mmToPxX(2.2)
+  );
   ctx.fillStyle = '#FFFFFF';
   ctx.fill();
   ctx.strokeStyle = '#E4E4E7';
@@ -1156,107 +1306,315 @@ export async function renderB8StencilSheet(
   ctx.stroke();
 
   ctx.fillStyle = '#18181B';
-  ctx.font = `700 ${Math.round(mmToPxY(3.0))}px ${fontSans}`;
+  ctx.font = `700 ${Math.round(mmToPxY(2.65))}px ${fontSans}`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
   const overlayHeadingSuffix = customOverlay
-    ? ` · ${msg.overlay.sectionTitle} ${Math.round(customOverlay.opacity * 100)}%${
-        customOverlay.tintColor ? ` (${customOverlay.tintColor})` : ''
-      }`
+    ? ` · ${msg.overlay.sectionTitle} ${Math.round(customOverlay.opacity * 100)}%`
     : '';
   drawTruncatedText(
     ctx,
     formatMessage(sm.canvasPlacementHeading, { count: placements.length }) +
       overlayHeadingSuffix,
-    marginX + mmToPxX(4),
-    mmToPxY(216.8),
-    contentW - mmToPxX(8)
+    marginX + mmToPxX(3.5),
+    mmToPxY(placementBoxTopMm + 5.1),
+    contentW - mmToPxX(7)
   );
 
-  if (placements.length === 0) {
+  if (shownPlacements.length === 0) {
     ctx.fillStyle = '#71717A';
-    ctx.font = `500 ${Math.round(mmToPxY(2.7))}px ${fontSans}`;
-    ctx.fillText(sm.canvasPlacementEmpty, marginX + mmToPxX(4), mmToPxY(226));
+    ctx.font = `500 ${Math.round(mmToPxY(2.4))}px ${fontSans}`;
+    ctx.fillText(
+      sm.canvasPlacementEmpty,
+      marginX + mmToPxX(3.5),
+      mmToPxY(placementBoxTopMm + 12.2)
+    );
   } else {
-    const maxRows = 14;
-    const shown = placements.slice(0, maxRows);
-    const colGap = mmToPxX(5);
-    const colW = (contentW - mmToPxX(8) - colGap) * 0.5;
-    const rowStepY = mmToPxY(8.4);
+    const colGap = mmToPxX(2.6);
+    const colW = (contentW - mmToPxX(7) - colGap * (colsPerRow - 1)) / colsPerRow;
+    const rowStepY = mmToPxY(placementRowStepMm);
 
-    shown.forEach((row, idx) => {
-      const col = idx % 2;
-      const r = Math.floor(idx / 2);
-      const rx = marginX + mmToPxX(4) + col * (colW + colGap);
-      const ry = mmToPxY(223.2) + r * rowStepY;
+    shownPlacements.forEach((row, idx) => {
+      const col = idx % colsPerRow;
+      const r = Math.floor(idx / colsPerRow);
+      const rx = marginX + mmToPxX(3.5) + col * (colW + colGap);
+      const ry = mmToPxY(placementBoxTopMm + 9.8) + r * rowStepY;
 
-      const badgeR = mmToPxX(2.35);
+      // 1) 編號圓標（對應右側 1:1 底紙標記點 ①②③）
+      const badgeR = mmToPxX(1.65);
       ctx.beginPath();
       ctx.arc(rx + badgeR, ry, badgeR, 0, Math.PI * 2);
       ctx.fillStyle = '#18181B';
       ctx.fill();
       ctx.fillStyle = '#FFFFFF';
-      ctx.font = `700 ${Math.round(mmToPxY(2.35))}px ${FONT_MONO}`;
+      ctx.font = `700 ${Math.round(mmToPxY(1.85))}px ${FONT_MONO}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(String(row.index), rx + badgeR, ry + 1);
+      ctx.fillText(String(row.index), rx + badgeR, ry + 0.5);
 
-      const dotX = rx + mmToPxX(7.2);
-      ctx.beginPath();
-      ctx.arc(dotX, ry, mmToPxX(1.65), 0, Math.PI * 2);
-      ctx.fillStyle = row.hex;
-      ctx.fill();
-      ctx.strokeStyle = '#71717A';
-      ctx.lineWidth = 1.4;
-      ctx.stroke();
+      // 2) 配件精簡向量圖示（或自訂上傳配件縮圖）
+      const iconBox = mmToPxX(3.9);
+      const iconX = rx + mmToPxX(4.1);
+      const iconY = ry - iconBox * 0.5;
+      const iconImg =
+        row.typeId === 'custom_image' && row.customAssetId
+          ? loadedCustomImages.get(row.customAssetId) ?? null
+          : loadedLegendIcons.get(row.typeId) ?? null;
 
+      if (iconImg) {
+        const iw = iconImg.naturalWidth || iconImg.width || 64;
+        const ih = iconImg.naturalHeight || iconImg.height || 64;
+        const fit = Math.min(iconBox / iw, iconBox / ih);
+        const dw = iw * fit;
+        const dh = ih * fit;
+        ctx.drawImage(
+          iconImg,
+          iconX + (iconBox - dw) * 0.5,
+          iconY + (iconBox - dh) * 0.5,
+          dw,
+          dh
+        );
+      }
+
+      // 3) 色票圓點（雙色配件並列雙圓點，單色呈現單圓點，原圖配件以虛線灰點標示）
+      const dotR = mmToPxX(1.25);
+      const dot1X = iconX + iconBox + mmToPxX(1.9);
+      if (row.isOriginalImage) {
+        ctx.save();
+        ctx.setLineDash([mmToPxX(0.6), mmToPxX(0.5)]);
+        ctx.beginPath();
+        ctx.arc(dot1X, ry, dotR, 0, Math.PI * 2);
+        ctx.fillStyle = '#F4F4F5';
+        ctx.fill();
+        ctx.strokeStyle = '#71717A';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+        ctx.restore();
+      } else {
+        ctx.beginPath();
+        ctx.arc(dot1X, ry, dotR, 0, Math.PI * 2);
+        ctx.fillStyle = row.hex;
+        ctx.fill();
+        ctx.strokeStyle = '#52525B';
+        ctx.lineWidth = 1.1;
+        ctx.stroke();
+
+        if (row.accentHex) {
+          const dot2X = dot1X + mmToPxX(1.75);
+          ctx.beginPath();
+          ctx.arc(dot2X, ry, dotR * 0.92, 0, Math.PI * 2);
+          ctx.fillStyle = row.accentHex;
+          ctx.fill();
+          ctx.strokeStyle = '#52525B';
+          ctx.lineWidth = 1.1;
+          ctx.stroke();
+        }
+      }
+
+      // 4) 精簡配件名稱（移除用不到的色碼與旋轉角度）
+      const textStartX =
+        dot1X + mmToPxX(row.accentHex ? 3.85 : 2.25);
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = '#18181B';
-      ctx.font = `600 ${Math.round(mmToPxY(2.55))}px ${fontSans}`;
-      const colorLabel = row.isOriginalImage
-        ? sm.canvasOriginalColor
-        : `${row.colorName} ${row.hex}`;
-      const detailText = `${row.accessoryName} | ${colorLabel} | ${row.scalePct}% · ${row.rotationDeg}°`;
-      drawTruncatedText(ctx, detailText, rx + mmToPxX(10.6), ry, colW - mmToPxX(11.6));
+      ctx.font = `600 ${Math.round(mmToPxY(2.2))}px ${fontSans}`;
+      drawTruncatedText(
+        ctx,
+        row.accessoryName,
+        textStartX,
+        ry,
+        rx + colW - textStartX - mmToPxX(0.5)
+      );
     });
 
-    if (placements.length > maxRows) {
+    if (hasOverflowPlacements) {
       ctx.fillStyle = '#71717A';
-      ctx.font = `500 ${Math.round(mmToPxY(2.35))}px ${fontSans}`;
+      ctx.font = `500 ${Math.round(mmToPxY(2.05))}px ${fontSans}`;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'alphabetic';
       ctx.fillText(
         formatMessage(sm.canvasPlacementOverflow, {
-          extra: placements.length - maxRows,
+          extra: placements.length - maxItemsListed,
         }),
-        marginX + mmToPxX(4),
-        mmToPxY(279.8)
+        marginX + mmToPxX(3.5),
+        mmToPxY(placementBoxTopMm + placementBoxHeightMm - 1.3)
       );
     }
   }
+
+  // 4C. 底部雙欄：左側「採買材料清單＆必備道具」＋ 右側「動手做開工步驟」
+  const bottomBoxY = mmToPxY(bottomBoxTopMm);
+  const bottomBoxH = mmToPxY(bottomBoxHeightMm);
+  const bottomGap = mmToPxX(3.5);
+  const matBoxW = Math.round((contentW - bottomGap) * 0.56);
+  const stepsBoxX = marginX + matBoxW + bottomGap;
+  const stepsBoxW = contentW - matBoxW - bottomGap;
+
+  // 左欄卡片：採買材料清單（附勾選框）＆必備道具
+  traceRoundedRect(ctx, marginX, bottomBoxY, matBoxW, bottomBoxH, mmToPxX(2.2));
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fill();
+  ctx.strokeStyle = '#E4E4E7';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  const materials = resolveMaterialSummary(design, customOverlay, locale);
+  ctx.fillStyle = '#18181B';
+  ctx.font = `700 ${Math.round(mmToPxY(2.65))}px ${fontSans}`;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+  drawTruncatedText(
+    ctx,
+    formatMessage(sm.canvasMaterialsHeading, { count: materials.length }),
+    marginX + mmToPxX(3.5),
+    mmToPxY(bottomBoxTopMm + 5.3),
+    matBoxW - mmToPxX(7)
+  );
+
+  // 動態計算可顯示材料列數（依 bottomBoxHeightMm 自動擴展 5～9 列，確保與底部必備道具不重疊）
+  const toolsDividerMm = 274.4;
+  const matStartMm = bottomBoxTopMm + 10.2;
+  const availMatHeightMm = Math.max(18, toolsDividerMm - 2.0 - matStartMm);
+  const matRowStepMm = availMatHeightMm >= 34 ? 4.65 : 4.35;
+  const maxMatRows = Math.min(9, Math.max(5, Math.floor(availMatHeightMm / matRowStepMm) + 1));
+  const visibleMaterials = materials.slice(0, maxMatRows);
+  visibleMaterials.forEach((mat, idx) => {
+    const my = mmToPxY(matStartMm + idx * matRowStepMm);
+    const cbSize = mmToPxX(2.45);
+    const cbX = marginX + mmToPxX(3.5);
+
+    // 可打勾方框 □（方便印出來帶去手作／緞帶店採買勾選）
+    traceRoundedRect(ctx, cbX, my - cbSize * 0.5, cbSize, cbSize, mmToPxX(0.4));
+    ctx.strokeStyle = '#71717A';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // 建議材料色點
+    const dotX = cbX + mmToPxX(5.0);
+    ctx.beginPath();
+    ctx.arc(dotX, my, mmToPxX(1.3), 0, Math.PI * 2);
+    ctx.fillStyle = mat.suggestedHex ?? '#E4E4E7';
+    ctx.fill();
+    ctx.strokeStyle = '#71717A';
+    ctx.lineWidth = 1.1;
+    ctx.stroke();
+
+    const suffixExtra =
+      idx === maxMatRows - 1 && materials.length > maxMatRows
+        ? ` (+${materials.length - maxMatRows})`
+        : '';
+    const lineText = `${mat.itemName} · ${mat.quantityHint}${suffixExtra}`;
+    ctx.fillStyle = '#27272A';
+    ctx.font = `600 ${Math.round(mmToPxY(2.2))}px ${fontSans}`;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    drawTruncatedText(
+      ctx,
+      lineText,
+      cbX + mmToPxX(7.7),
+      my,
+      matBoxW - mmToPxX(13.4)
+    );
+  });
+
+  // 左欄底部必備道具提醒條
+  ctx.strokeStyle = '#EFEFEF';
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(marginX + mmToPxX(3.5), mmToPxY(toolsDividerMm));
+  ctx.lineTo(marginX + matBoxW - mmToPxX(3.5), mmToPxY(toolsDividerMm));
+  ctx.stroke();
+
+  ctx.fillStyle = '#52525B';
+  ctx.font = `600 ${Math.round(mmToPxY(2.1))}px ${fontSans}`;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+  drawWrappedLines(
+    ctx,
+    `${sm.canvasToolsPrefix}${getEssentialToolsPrintLine(locale)}`,
+    marginX + mmToPxX(3.5),
+    mmToPxY(toolsDividerMm + 4.1),
+    matBoxW - mmToPxX(7),
+    mmToPxY(3.35),
+    2
+  );
+
+  // 右欄卡片：動手做開工步驟 1–4（依當前卡套結構動態生成）
+  traceRoundedRect(ctx, stepsBoxX, bottomBoxY, stepsBoxW, bottomBoxH, mmToPxX(2.2));
+  ctx.fillStyle = isGray ? '#FAFAFA' : '#FFF8F9';
+  ctx.fill();
+  ctx.strokeStyle = isGray ? '#D4D4D8' : '#F6D6DE';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.fillStyle = isGray ? '#18181B' : '#BE123C';
+  ctx.font = `700 ${Math.round(mmToPxY(2.65))}px ${fontSans}`;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+  drawTruncatedText(
+    ctx,
+    sm.canvasCraftStepsHeading,
+    stepsBoxX + mmToPxX(3.5),
+    mmToPxY(bottomBoxTopMm + 5.3),
+    stepsBoxW - mmToPxX(7)
+  );
+
+  const craftSteps = buildCraftActionSteps(design, customOverlay, locale);
+  const availStepsHeightMm = Math.max(30, bottomBoxHeightMm - 11.5);
+  const stepSpacingMm = Math.min(12.2, availStepsHeightMm / 4);
+  const isSpaciousSteps = stepSpacingMm >= 10.2;
+  craftSteps.forEach((stepText, idx) => {
+    const sy = mmToPxY(bottomBoxTopMm + 10.6 + idx * stepSpacingMm);
+    const numR = mmToPxX(1.8);
+    const numCx = stepsBoxX + mmToPxX(3.5) + numR;
+
+    ctx.beginPath();
+    ctx.arc(numCx, sy, numR, 0, Math.PI * 2);
+    ctx.fillStyle = isGray ? '#27272A' : '#E11D48';
+    ctx.fill();
+
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = `700 ${Math.round(mmToPxY(2.0))}px ${FONT_MONO}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(idx + 1), numCx, sy + 0.5);
+
+    ctx.fillStyle = '#27272A';
+    ctx.font = `500 ${Math.round(mmToPxY(isSpaciousSteps ? 2.25 : 2.1))}px ${fontSans}`;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    drawWrappedLines(
+      ctx,
+      stepText,
+      stepsBoxX + mmToPxX(8.3),
+      sy + mmToPxY(0.75),
+      stepsBoxW - mmToPxX(11.3),
+      mmToPxY(isSpaciousSteps ? 3.7 : 3.35),
+      2
+    );
+  });
 
   // =========================================================================
   // 5. 頁尾校準與網站浮水印（y = 287..292 mm）
   // =========================================================================
   ctx.fillStyle = '#71717A';
-  ctx.font = `500 ${Math.round(mmToPxY(2.4))}px ${fontSans}`;
+  ctx.font = `500 ${Math.round(mmToPxY(2.35))}px ${fontSans}`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   drawTruncatedText(
     ctx,
     sm.canvasFooterNote,
     marginX,
-    mmToPxY(288.5),
+    mmToPxY(289.8),
     contentW * 0.65
   );
 
   ctx.textAlign = 'right';
-  ctx.font = `600 ${Math.round(mmToPxY(2.4))}px ${fontSans}`;
+  ctx.font = `600 ${Math.round(mmToPxY(2.35))}px ${fontSans}`;
   ctx.fillText(
-    `CraftStudio ${msg.meta.brandTitleFull} · ${watermarkSite}`,
+    `MiruDeck ${msg.meta.brandTitleFull} · ${watermarkSite}`,
     canvas.width - marginX,
-    mmToPxY(288.5)
+    mmToPxY(289.8)
   );
 
   // =========================================================================

@@ -2976,7 +2976,7 @@ export function StudioWorkspace({
         onRetryRender={() => void handleOpenExportModal(exportModalFocus)}
       />
 
-      {/* Milestone 5：A4 一紙雙用 1:1 施工對照＋描圖輔助底紙彈窗（PDF / PNG / 7-11 ibon 導流） */}
+      {/* Milestone 5 & 11：A4 一紙雙用 1:1 描圖底紙＋材料清單／開工步驟＋找材料／看教學彈窗 */}
       <StencilExportModal
         isOpen={stencilModalOpen}
         isRendering={isRenderingStencil}
@@ -2984,6 +2984,8 @@ export function StudioWorkspace({
         result={stencilResult}
         colorMode={stencilColorMode}
         includePhotoInRef={stencilIncludePhoto}
+        design={design}
+        customOverlay={customOverlay}
         templateId={design.templateId}
         carrierId={design.carrierId}
         onChangeColorMode={(mode) => void generateStencil(mode, stencilIncludePhoto)}

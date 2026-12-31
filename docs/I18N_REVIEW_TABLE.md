@@ -37,11 +37,11 @@
 | Key | 繁中 (zh-TW) | 日本語 (ja) | 한국어 (ko) | English (en) |
 | :--- | :--- | :--- | :--- | :--- |
 | `meta.pageTitle` | 推活 B8 硬卡套裝飾配方產生器｜咕卡試妝工作室 | B8 硬質ケースデコ配色レシピメーカー｜推し活トレカデコ工房 | B8 탑꾸 배색 시뮬레이터｜포카 탑로더 꾸미기 스튜디오 | B8 Toploader Deco Studio \| Photocard Palette & Design Maker |
-| `meta.pageDescription` | 上傳偶像小卡即自動提取應援主色，線上即時試妝 B8 硬卡套（絲帶痛卡套／韓系咕卡），全程本機運算不上傳照片，一鍵匯出施工圖與 1:1 描圖底紙。 | 推しトレカ写真から自動でメンカラ抽出＆B8硬質ケース（リボンデコ・韓国風デコ）をオンライン試作。写真は端末内のみで処理し外部送信ゼロ、レシピ画像と1:1実寸台紙を保存できます。 | 최애 포토카드 사진에서 대표 색상을 자동 추출해 B8 탑로더(리본 탑꾸·키치 스티커 탑꾸)를 실시간으로 미리 꾸며 보세요! 서버 업로드 없이 기기 내에서 안전하게 도안 PNG와 1:1 실물 가이드를 저장할 수 있어요. | Pull matching colors from your photocard and preview B8 ribbon & sticker toploader designs live. 100% private in your browser with zero uploads — export PNG design cards & 1:1 printable guides. |
+| `meta.pageDescription` | 上傳偶像小卡即自動提取應援主色，線上即時試妝 B8 硬卡套（絲帶痛卡套／韓系咕卡），全程本機運算不上傳照片，一鍵匯出設計圖與 1:1 描圖底紙。 | 推しトレカ写真から自動でメンカラ抽出＆B8硬質ケース（リボンデコ・韓国風デコ）をオンライン試作。写真は端末内のみで処理し外部送信ゼロ、レシピ画像と1:1実寸台紙を保存できます。 | 최애 포토카드 사진에서 대표 색상을 자동 추출해 B8 탑로더(리본 탑꾸·키치 스티커 탑꾸)를 실시간으로 미리 꾸며 보세요! 서버 업로드 없이 기기 내에서 안전하게 도안 PNG와 1:1 실물 가이드를 저장할 수 있어요. | Pull matching colors from your photocard and preview B8 ribbon & sticker toploader designs live. 100% private in your browser with zero uploads — export PNG design cards & 1:1 printable guides. |
 | `meta.brandTitleFull` | 推活 B8 硬卡套試妝工作室 | B8 硬質ケースデコ | B8 탑꾸 스튜디오 | B8 Toploader Deco |
 | `meta.brandTitleCompact` | B8 卡套 | B8 デコ | B8 탑꾸 | B8 Deco |
 | `meta.privacyShort` | 純本機處理 · 零上傳 | 端末内処理 · 送信ゼロ | 기기 내 처리 · 업로드 없음 | 100% Local · Zero Uploads |
-| `meta.privacyDetail` | 隱私承諾：所有小卡照片、自訂素材、自動取色、施工圖與 1:1 描圖底紙皆在瀏覽器本機完成，絕不上傳至任何伺服器。 | プライバシー保護：トレカ画像・カスタム素材・配色抽出・レシピPNG・1:1台紙はすべてブラウザ内（ローカル）で完結し、外部サーバーへ送信されません。 | 개인정보 보호: 모든 포카 사진, 커스텀 파츠, 색상 추출, 도안 PNG 및 1:1 A4 가이드는 내 기기(브라우저)에서만 처리되며 외부 서버로 전송되지 않습니다. | Privacy Promise: Your photocards, custom charms, color palettes, PNG cards, and 1:1 printables stay 100% in your browser — nothing is ever uploaded to a server. |
+| `meta.privacyDetail` | 隱私承諾：所有小卡照片、自訂素材、自動取色、設計圖與 1:1 描圖底紙皆在瀏覽器本機完成，絕不上傳至任何伺服器。 | プライバシー保護：トレカ画像・カスタム素材・配色抽出・レシピPNG・1:1台紙はすべてブラウザ内（ローカル）で完結し、外部サーバーへ送信されません。 | 개인정보 보호: 모든 포카 사진, 커스텀 파츠, 색상 추출, 도안 PNG 및 1:1 A4 가이드는 내 기기(브라우저)에서만 처리되며 외부 서버로 전송되지 않습니다. | Privacy Promise: Your photocards, custom charms, color palettes, PNG cards, and 1:1 printables stay 100% in your browser — nothing is ever uploaded to a server. |
 | `meta.diyCtaSlogan` | 看做法與推薦材料道具，照這份草稿動手做吧！ | このレシピを参考に、必要な材料と道具で実際に作ってみよう！ | 이 도안과 추천 재료·도구로 나만의 탑로더를 직접 만들어 보세요! | Craft this exact design with our DIY guide & matching supplies! |
 
 ### 2.2 統一頂欄與匯出選單（header）
@@ -55,7 +55,7 @@
 | `header.undoEmptyTooltip` | 目前沒有可復原的操作（Ctrl+Z） | 戻せる操作がありません（Ctrl+Z） | 되돌릴 기록이 없습니다 (Ctrl+Z) | Nothing to undo (Ctrl+Z) |
 | `header.redoTooltip` | 反復原（Ctrl+Y，可反復原 {count} 步） | やり直す（Ctrl+Y・残り {count} 回） | 다시 실행 (Ctrl+Y · {count}회 가능) | Redo step (Ctrl+Y · {count} left) |
 | `header.redoEmptyTooltip` | 目前沒有可反復原的操作（Ctrl+Y） | やり直せる操作がありません（Ctrl+Y） | 다시 실행할 기록이 없습니다 (Ctrl+Y) | Nothing to redo (Ctrl+Y) |
-| `header.brandSubtitle` | 選邊框風格 → 上傳小卡 → 自由搭配件調色 → 一鍵匯出施工圖與 1:1 底紙 | 枠を選ぶ → トレカ選択 → パーツ＆配色 → レシピ画像＆1:1台紙を保存 | 테두리 선택 → 포카 업로드 → 파츠 배치·배색 → 도안 PNG & 1:1 실물 가이드 저장 | Pick frame → Upload photocard → Arrange charms & colors → Export PNG & 1:1 guide |
+| `header.brandSubtitle` | 選邊框風格 → 上傳小卡 → 自由搭配件調色 → 一鍵匯出設計圖與 1:1 底紙 | 枠を選ぶ → トレカ選択 → パーツ＆配色 → レシピ画像＆1:1台紙を保存 | 테두리 선택 → 포카 업로드 → 파츠 배치·배색 → 도안 PNG & 1:1 실물 가이드 저장 | Pick frame → Upload photocard → Arrange charms & colors → Export PNG & 1:1 guide |
 | `header.uploadCard` | 上傳小卡 | トレカ選択 | 포카 업로드 | Upload Card |
 | `header.uploadCardShort` | 上傳 | 画像 | 업로드 | Photo |
 | `header.changeCard` | 更換小卡 | 画像変更 | 포카 변경 | Change Card |
@@ -64,10 +64,10 @@
 | `header.uploadTooltip` | 上傳本機偶像小卡照片（全程僅於裝置本機處理，不上傳伺服器） | 推しトレカ写真を読み込む（端末内のみで処理し外部送信しません） | 포토카드 이미지 선택 (기기 내에서만 처리되며 서버로 전송되지 않습니다) | Choose a photocard from your device (stays 100% local, never uploaded) |
 | `header.exportBtn` | 匯出 | 保存・共有 | 내보내기 | Export |
 | `header.exportMenuAria` | 匯出與分享功能選單 | 保存・シェアメニュー | 내보내기 및 공유 메뉴 | Export and share menu |
-| `header.exportPngTitle` | 匯出施工圖 (PNG) | レシピ画像を保存 (PNG) | 도안 이미지 저장 (PNG) | Export Design Card (PNG) |
-| `header.exportPngSub` | 1080×1350 含色票與精簡材料表 | 1080×1350 カラーチップ＆材料メモ付き | 1080×1350 컬러칩 + 재료 리스트 포함 | 1080×1350 card with palette & supply list |
-| `header.exportStencilTitle` | 1:1 描圖底紙 (A4) | 1:1 実寸台紙 (A4) | 1:1 실물 가이드 (A4) | 1:1 Print Guide (A4) |
-| `header.exportStencilSub` | 對照施工圖＋{innerMm} 裁剪底紙 | 完成見本＋{innerMm} カット用ガイド | 완성 시안 + {innerMm} 오리기용 배치 도안 | Reference + {innerMm} cut-out guide |
+| `header.exportPngTitle` | 匯出設計圖 (PNG) | デザイン画像を保存 (PNG) | 디자인 이미지 저장 (PNG) | Export Design Card (PNG) |
+| `header.exportPngSub` | 1080×1350 精簡純淨畫布，適合社群曬圖 | 1080×1350 SNS投稿向けすっきり仕上げ | 1080×1350 깔끔한 캔버스 전용 카드 (SNS 공유용) | Clean 1080×1350 showcase card for sharing |
+| `header.exportStencilTitle` | 1:1 描圖底紙＆材料 (A4) | 1:1 実寸台紙＆材料 (A4) | 1:1 실물 가이드·재료 (A4) | 1:1 Print Guide & Supplies (A4) |
+| `header.exportStencilSub` | {innerMm} 底紙＋材料表、開工步驟與找材料 | {innerMm} ガイド＋材料メモ・手順・資材探し | {innerMm} 도안 + 재료·진행 순서·재료 찾기 | {innerMm} cut-out, supplies, steps & shops |
 | `header.copyRecipeTitle` | 複製配方連結 | レシピURLをコピー | 레시피 링크 복사 | Copy Recipe Link |
 | `header.copyRecipeCopied` | 已複製配方連結！ | レシピURLをコピーしました！ | 레시피 링크 복사 완료! | Recipe link copied! |
 | `header.copyRecipeSub` | 分享同款排版與配色（不含照片） | 同じ配置と配色を共有（写真は含まれません） | 같은 배치와 배색 공유 (사진 미포함) | Share layout & palette (no photo included) |
@@ -314,16 +314,16 @@
 
 | Key | 繁中 (zh-TW) | 日本語 (ja) | 한국어 (ko) | English (en) |
 | :--- | :--- | :--- | :--- | :--- |
-| `exportModal.dialogAria` | 匯出施工圖與社群分享 | レシピ画像の保存とSNSシェア | 도안 내보내기 및 SNS 공유 | Export design card and share |
-| `exportModal.title` | 施工圖匯出與社群分享 | レシピ画像保存＆SNSシェア | 도안 이미지 저장 & SNS 공유 | Export Design Card & Share |
-| `exportModal.subtitle` | 1080×1350 直式圖檔（純本機 Canvas 合成，無浮水印遮臉） | 1080×1350 縦長レシピカード（端末内で生成・お顔に透かしなし） | 1080×1350 세로 도안 카드 (기기 내 직접 합성 · 얼굴 가림 없음) | 1080×1350 vertical card (100% on-device · no watermark over faces) |
-| `exportModal.previewImgAlt` | {carrier}試妝施工圖 PNG | {carrier} デコレシピ画像 PNG | {carrier} 탑꾸 도안 PNG | {carrier} deco design PNG |
+| `exportModal.dialogAria` | 匯出設計圖與社群分享 | デザイン画像の保存とSNSシェア | 디자인 내보내기 및 SNS 공유 | Export design card and share |
+| `exportModal.title` | 設計圖匯出與社群分享 | デザイン画像保存＆SNSシェア | 디자인 이미지 저장 & SNS 공유 | Export Design Card & Share |
+| `exportModal.subtitle` | 1080×1350 無標題純畫布＋高頻色票（適配 IG / X / Threads 置中縮圖） | 1080×1350 タイトルなしシンプルカード（使用カラー5色・IG / X / Threads 対応） | 1080×1350 타이틀 없는 심플 카드 (주요 5색 포함 · IG / X / Threads 최적화) | 1080×1350 clean canvas + top 5 colors (centered for IG / X / Threads) |
+| `exportModal.previewImgAlt` | {carrier}試妝設計圖 PNG | {carrier} デコデザイン画像 PNG | {carrier} 탑꾸 디자인 PNG | {carrier} deco design PNG |
 | `exportModal.closeAria` | 關閉視窗 | 閉じる | 창 닫기 | Close modal |
-| `exportModal.renderingText` | 正在本機合成 1080×1350 高解析施工圖... | 1080×1350 高解像度レシピ画像を生成中... | 1080×1350 고화질 도안 이미지를 생성하는 중... | Creating 1080×1350 design card on your device... |
-| `exportModal.retryBtn` | 重新產生施工圖 | 画像を再生成 | 다시 생성 | Regenerate |
-| `exportModal.downloadPngBtn` | 下載 PNG 施工圖 | PNG画像を保存 | 도안 PNG 저장 | Download PNG |
+| `exportModal.renderingText` | 正在本機合成 1080×1350 高解析設計圖... | 1080×1350 高解像度レシピ画像を生成中... | 1080×1350 고화질 도안 이미지를 생성하는 중... | Creating 1080×1350 design card on your device... |
+| `exportModal.retryBtn` | 重新產生設計圖 | 画像を再生成 | 다시 생성 | Regenerate |
+| `exportModal.downloadPngBtn` | 下載 PNG 設計圖 | PNG画像を保存 | 도안 PNG 저장 | Download PNG |
 | `exportModal.systemShareBtn` | 系統分享（帶圖） | 画像付きでシェア | 이미지와 함께 공유 | Share with Image |
-| `exportModal.iosLongPressTip` | iPhone Safari / LINE 內建瀏覽器若點擊下載未反應，直接「長按上方施工圖 → 加入照片」即可儲存！ | iPhone Safari / LINE内ブラウザで保存できない場合は、上の画像を「長押し → 写真に保存」してください。 | iPhone Safari / 인앱 브라우저에서 다운로드가 안 될 경우 위 이미지를 길게 눌러 "사진에 저장"해 주세요! | On iOS Safari or in-app browsers, if download does not trigger, long-press the image above and choose "Save to Photos". |
+| `exportModal.iosLongPressTip` | iPhone Safari / LINE 內建瀏覽器若點擊下載未反應，直接「長按上方設計圖 → 加入照片」即可儲存！ | iPhone Safari / LINE内ブラウザで保存できない場合は、上の画像を「長押し → 写真に保存」してください。 | iPhone Safari / 인앱 브라우저에서 다운로드가 안 될 경우 위 이미지를 길게 눌러 "사진에 저장"해 주세요! | On iOS Safari or in-app browsers, if download does not trigger, long-press the image above and choose "Save to Photos". |
 | `exportModal.shareSectionTitle` | 一鍵分享到推活社群 | 推し活SNSへかんたん投稿 | 덕질 SNS 원클릭 공유 | Share Your Design |
 | `exportModal.includeRecipeToggleLabel` | 分享內文帶入同款配方網址 | 投稿文に同じレシピURLを含める | 공유 문구에 내 레시피 링크 포함 | Include shareable recipe link in caption |
 | `exportModal.includeRecipeSwitchAria` | 切換分享內文是否帶入同款配方網址 | 投稿文にレシピURLを含めるかを切り替え | 공유 문구에 레시피 링크 포함 여부 전환 | Toggle including shareable recipe link in caption |
@@ -343,16 +343,16 @@
 | `exportModal.platformIgNote` | 系統帶圖分享／存圖貼文 | 画像保存してInstagramへ | 이미지 저장 후 인스타그램 공유 | Save image to post on IG |
 | `exportModal.platformLineNote` | 開啟 LINE 分享傳給同擔 | LINEで推し仲間に共有 | LINE으로 친구에게 공유 | Share via LINE chat |
 | `exportModal.privacyFooter` | 所有圖片合成皆在你的裝置完成，小卡照片絕不外傳。 | 画像はすべてお使いの端末で生成され、トレカ写真は外部送信されません。 | 모든 이미지 합성은 기기 내에서 처리되며 포카 사진은 절대 전송되지 않습니다. | Rendered 100% on your device. Your photocard is never uploaded. |
-| `exportModal.statusDownloaded` | 已下載施工圖 PNG！ | レシピPNG画像を保存しました！ | 도안 PNG 이미지를 저장했습니다! | Design card PNG downloaded! |
+| `exportModal.statusDownloaded` | 已下載設計圖 PNG！ | レシピPNG画像を保存しました！ | 도안 PNG 이미지를 저장했습니다! | Design card PNG downloaded! |
 | `exportModal.statusTextCopied` | 已複製分享內文！ | 投稿文をコピーしました！ | 공유 문구를 복사했습니다! | Caption copied! |
 | `exportModal.statusRecipeCopied` | 已複製同款配方網址！ | レシピURLをコピーしました！ | 레시피 링크를 복사했습니다! | Recipe link copied! |
 | `exportModal.statusCopyFallback` | 請手動全選上方欄位複製。 | 上の入力欄から手動でコピーしてください。 | 위 입력창에서 직접 복사해 주세요. | Please copy the text manually from the field above. |
-| `exportModal.statusSharedWithImg` | 已透過系統分享送出施工圖與內文！ | 共有シートから画像と本文を送信しました！ | 시스템 공유로 이미지와 문구를 전달했습니다! | Shared image and caption via system share! |
-| `exportModal.statusClipboardAndOpen` | 已自動將施工圖複製到剪貼簿並開啟 {platform}，貼上（Ctrl+V）即可發文！ | 画像をクリップボードにコピーし {platform} を開きました。貼り付け(Ctrl+V)で投稿できます！ | 이미지를 클립보드에 복사하고 {platform}을(를) 열었습니다. Ctrl+V로 붙여넣어 주세요! | Copied image & opened {platform}. Paste (Ctrl+V / ⌘V) to post! |
-| `exportModal.statusDownloadedAndOpen` | 已下載施工圖並開啟 {platform} 發文頁，附加剛下載的圖片即可發文！ | 画像を保存し {platform} を開きました。保存画像を添付して投稿してください！ | 이미지를 저장하고 {platform}을(를) 열었습니다. 저장된 이미지를 첨부해 보세요! | Downloaded image & opened {platform}. Attach the PNG to post! |
-| `exportModal.statusIgCopied` | 已複製分享內文與施工圖，請打開 Instagram 貼文使用！ | 本文と画像をコピーしました。Instagramを開いて投稿してください！ | 문구와 이미지를 복사했습니다. 인스타그램에서 바로 게시해 보세요! | Copied caption & image — open Instagram to post! |
-| `exportModal.statusIgDownloaded` | 已複製內文並下載施工圖，請於 Instagram 貼文附加圖片！ | 本文をコピーし画像を保存しました。Instagram投稿に添付してください！ | 문구를 복사하고 이미지를 저장했습니다. 인스타그램에 첨부해 주세요! | Copied caption & saved PNG — attach it in Instagram! |
-| `exportModal.canvasEyebrow` | 推活硬卡套試妝 · 施工圖配方 | 推し活 硬質ケースデコ · 配色レシピ | TOPLOADER DECO STUDIO · RECIPE | TOPLOADER DECO STUDIO · DECO RECIPE |
+| `exportModal.statusSharedWithImg` | 已透過系統分享送出設計圖與內文！ | 共有シートから画像と本文を送信しました！ | 시스템 공유로 이미지와 문구를 전달했습니다! | Shared image and caption via system share! |
+| `exportModal.statusClipboardAndOpen` | 已自動將設計圖複製到剪貼簿並開啟 {platform}，貼上（Ctrl+V）即可發文！ | 画像をクリップボードにコピーし {platform} を開きました。貼り付け(Ctrl+V)で投稿できます！ | 이미지를 클립보드에 복사하고 {platform}을(를) 열었습니다. Ctrl+V로 붙여넣어 주세요! | Copied image & opened {platform}. Paste (Ctrl+V / ⌘V) to post! |
+| `exportModal.statusDownloadedAndOpen` | 已下載設計圖並開啟 {platform} 發文頁，附加剛下載的圖片即可發文！ | 画像を保存し {platform} を開きました。保存画像を添付して投稿してください！ | 이미지를 저장하고 {platform}을(를) 열었습니다. 저장된 이미지를 첨부해 보세요! | Downloaded image & opened {platform}. Attach the PNG to post! |
+| `exportModal.statusIgCopied` | 已複製分享內文與設計圖，請打開 Instagram 貼文使用！ | 本文と画像をコピーしました。Instagramを開いて投稿してください！ | 문구와 이미지를 복사했습니다. 인스타그램에서 바로 게시해 보세요! | Copied caption & image — open Instagram to post! |
+| `exportModal.statusIgDownloaded` | 已複製內文並下載設計圖，請於 Instagram 貼文附加圖片！ | 本文をコピーし画像を保存しました。Instagram投稿に添付してください！ | 문구를 복사하고 이미지를 저장했습니다. 인스타그램에 첨부해 주세요! | Copied caption & saved PNG — attach it in Instagram! |
+| `exportModal.canvasEyebrow` | 推活硬卡套試妝 · 設計圖 | 推し活 硬質ケースデコ · デザイン | TOPLOADER DECO STUDIO · DESIGN | TOPLOADER DECO STUDIO · DESIGN |
 | `exportModal.canvasMainTitle` | {template} × {palette} | {template} × {palette} | {template} × {palette} | {template} × {palette} |
 | `exportModal.canvasPaletteHeading` | 應援 60:30:10 配色配方 | 推し活 60:30:10 配色レシピ | 60:30:10 배색 레시피 | 60:30:10 Color Recipe |
 | `exportModal.canvasExtraColorsLabel` | 畫板額外用色 | その他の使用色 | 추가 사용 색상 | Extra Colors Used |
@@ -365,8 +365,8 @@
 | Key | 繁中 (zh-TW) | 日本語 (ja) | 한국어 (ko) | English (en) |
 | :--- | :--- | :--- | :--- | :--- |
 | `stencilModal.dialogAria` | 匯出 1:1 實體尺寸 {code} 描圖輔助底紙 | 1:1 実寸 {code} 配置ガイド台紙を保存 | 1:1 실물 크기 {code} 배치 가이드 내보내기 | Export 1:1 actual-size {code} placement guide |
-| `stencilModal.title` | A4 一紙雙用：1:1 施工對照＋描圖底紙（{innerMm}） | A4 実寸1:1 完成見本＋配置ガイド台紙（{innerMm}） | A4 1:1 완성 시안 + 오리기용 배치 도안 ({innerMm}) | 2-in-1 A4 Sheet: 1:1 Reference + Placement Guide ({innerMm}) |
-| `stencilModal.subtitle` | 左邊保留當 1:1 完整成品對照，右邊剪下塞進空硬卡套照著貼 · 附 5 cm 校準尺規 | 左は1:1完成見本、右は切り抜いて空ケースに入れる配置ガイド · 5cm実寸確認目盛り付き | 왼쪽은 1:1 완성 시안, 오른쪽은 오려서 빈 탑로더에 끼우는 가이드 · 5cm 눈금자 포함 | Left: 1:1 finished reference · Right: cut-out guide to slip inside an empty toploader · 5 cm ruler |
+| `stencilModal.title` | A4 一紙雙用：1:1 描圖底紙＋材料與步驟（{innerMm}） | A4 実寸1:1 配置ガイド＋材料＆手順シート（{innerMm}） | A4 1:1 실물 가이드 + 재료·진행 순서 ({innerMm}) | All-in-One A4 Guide: 1:1 Stencil, Supplies & Steps ({innerMm}) |
+| `stencilModal.subtitle` | 含 1:1 成品對照、剪下對位底紙、採買材料清單與開工步驟 · 支援 PDF / PNG | 完成見本・カット用配置台紙・購入材料リスト・制作ステップを1枚に集約 · PDF / PNG対応 | 완성 시안, 오리기용 배치 도안, 재료 목록과 만들기 순서까지 한 장에 · PDF / PNG 지원 | 1:1 reference, cut-out placement guide, shopping checklist & craft steps · PDF / PNG export |
 | `stencilModal.previewImgAlt` | A4 1:1 {code} 實體描圖輔助底紙預覽 | A4 1:1 {code} 実寸配置ガイド台紙プレビュー | A4 1:1 {code} 실물 배치 가이드 미리보기 | A4 1:1 {code} printable placement guide preview |
 | `stencilModal.closeAria` | 關閉視窗 | 閉じる | 창 닫기 | Close modal |
 | `stencilModal.renderingText` | 正在產生 A4 300 DPI 1:1 底紙... | A4 300 DPI 実寸1:1台紙を生成中... | A4 300 DPI 1:1 실물 도안을 생성하는 중... | Generating 300 DPI 1:1 A4 guide... |
@@ -384,8 +384,16 @@
 | `stencilModal.privacyShownSub` | 左側完整印出小卡與裝飾對位效果 | 左見本にトレカ写真とパーツ位置を合わせて印刷します | 왼쪽 시안에 포카 사진과 파츠 위치를 함께 인쇄 | Prints your photocard inside the left reference card |
 | `stencilModal.downloadPdfBtn` | 下載 A4 列印用 PDF（推薦 1:1） | 印刷用 A4 PDF を保存（推奨 1:1） | 인쇄용 A4 PDF 저장 (1:1 인쇄 권장) | Download A4 PDF (Best for 1:1) |
 | `stencilModal.ibonBtn` | 下載 PDF 並前往 7-11 ibon 雲端列印 | PDF保存＆印刷サービスを開く | PDF 저장 후 인쇄 | Download A4 PDF |
-| `stencilModal.downloadPngBtn` | 下載 A4 PNG | A4 PNG を保存 | A4 PNG 저장 | Download A4 PNG |
+| `stencilModal.downloadPngBtn` | 下載 A4 PNG 圖檔 | A4 PNG 画像を保存 | A4 PNG 이미지 저장 | Download A4 PNG |
 | `stencilModal.directPrintBtn` | 本機直接列印 | このまま印刷 | 바로 인쇄하기 | Print Directly |
+| `stencilModal.craftShortcutHeading` | 動手做捷徑 | 制作サポート | 만들기 도우미 | Craft Shortcuts |
+| `stencilModal.findMaterialsBtn` | 找材料 | 材料を探す | 재료 찾기 | Find Supplies |
+| `stencilModal.watchTutorialBtn` | 看教學 | 作り方動画 | 제작 영상 | Tutorials |
+| `stencilModal.watchTutorialTitle` | 在 YouTube 搜尋「{query}」 | YouTubeで「{query}」を検索 | YouTube에서 "{query}" 검색 | Search "{query}" on YouTube |
+| `stencilModal.materialsDesignHeading` | 這張草稿的精準材料（{count} 項） | このレシピの材料リスト（{count}点） | 이 도안의 재료 목록 ({count}종) | Supplies for This Design ({count}) |
+| `stencilModal.materialsToolsHeading` | 新手必備手作道具 | あると便利な基本道具 | 초보자 필수 도구 | Essential Craft Tools |
+| `stencilModal.shopLinkBtn` | 逛賣場 | 探す | 찾기 | Shop |
+| `stencilModal.affiliateDisclosure` | ※ 部分為合作賣場連結，購買價格不變 | ※ 一部にPR・提携リンクを含みます（購入価格は変わりません） | ※ 일부 제휴 링크가 포함될 수 있으며 구매 가격은 동일합니다 | ※ Some links are partner links; your price stays the same |
 | `stencilModal.printTipTitle` | 7-11 ibon 印出精準 1:1 小撇步 | A4 1:1 実寸でズレずに印刷するコツ | A4 1:1 실제 크기로 정확하게 인쇄하는 팁 | Tips for Accurate 1:1 Printing |
 | `stencilModal.printTipStep1` | 點上方綠色按鈕會先下載 A4 PDF 並開啟 print.ibon.com.tw，將 PDF 上傳即可拿取件碼。 | 上のボタンから A4 PDF を保存し、ご自宅プリンターまたはコンビニのネットプリント（ネップリ）へ登録します。 | 위 버튼으로 A4 PDF를 저장한 뒤 가정용 프린터 또는 무인 프린트기에서 열어 주세요. | Download the A4 PDF above to print at home or at a local print shop. |
 | `stencilModal.printTipStep2` | 到門市 ibon 機台列印時選擇 A4、原尺寸／實際大小（勿勾選自動符合紙張）。 | 印刷設定は必ず「A4・実際のサイズ（100%）」を選び、「用紙に合わせる」のチェックを外してください。 | 인쇄 옵션에서 반드시 "A4 · 실제 크기(100%)"를 선택하고 "용지에 맞춤"을 해제하세요. | Set paper to A4 and scale to "Actual Size / 100%" (turn OFF "Fit to Page"). |
@@ -417,13 +425,16 @@
 | `stencilModal.canvasPlacementOverflow` | ※ 尚有 {extra} 件配件未列出（所有標記點均已繪於右側底紙） | ※ 他 {extra} 点のパーツは省略（右ガイドには全点描画済み） | ※ 외 {extra}개 파츠 생략 (오른쪽 도안에는 전체 표기됨) | * {extra} more charm(s) not listed (all markers shown on guide) |
 | `stencilModal.canvasOriginalColor` | 原圖原色 | 元の色 | 원본 색상 | Original Image |
 | `stencilModal.canvasTintedPrefix` | 偏色 {name} | カラー {name} | {name} 톤 | Tint {name} |
+| `stencilModal.canvasMaterialsHeading` | 採買材料清單（共 {count} 項） | 購入材料リスト（全 {count} 点） | 재료 쇼핑 리스트 (총 {count}종) | Shopping Checklist ({count} items) |
+| `stencilModal.canvasToolsPrefix` | 必備道具： | 基本道具： | 필수 도구:  | Tools:  |
+| `stencilModal.canvasCraftStepsHeading` | 動手做開工步驟 | かんたん制作ステップ | 만들기 진행 순서 | Quick Craft Steps |
 | `stencilModal.canvasFooterNote` | 純本機產生 · 小卡照片零上傳 · 請以實際大小 100% 列印並實測 5cm 尺規 | 端末内生成・写真送信ゼロ · 100%原寸印刷後に 5cm 目盛りをご確認ください | 100% 로컬 생성 · 사진 업로드 없음 · 100% 실제 크기 인쇄 후 5cm 눈금 확인 | 100% Local · Zero Uploads · Print at 100% Actual Size & verify 5 cm ruler |
 
 ### 2.11 社群分享預填文案與 Hashtags（share）
 
 | Key | 繁中 (zh-TW) | 日本語 (ja) | 한국어 (ko) | English (en) |
 | :--- | :--- | :--- | :--- | :--- |
-| `share.lineIntro` | 剛幫本命配好一套【{template} × {palette}】{carrier}施工圖（共 {count} 件配件）✨ | 推し用に【{template} × {palette}】の{carrier}レシピを作ったよ（パーツ{count}点）✨ | 최애 포카 [{template} × {palette}] {carrier} 탑꾸 도안 완성 (파츠 {count}개) ✨ | Made a {template} × {palette} {carrier} design ({count} charms) ✨ |
+| `share.lineIntro` | 剛幫本命配好一套【{template} × {palette}】{carrier}設計圖（共 {count} 件配件）✨ | 推し用に【{template} × {palette}】の{carrier}レシピを作ったよ（パーツ{count}点）✨ | 최애 포카 [{template} × {palette}] {carrier} 탑꾸 도안 완성 (파츠 {count}개) ✨ | Made a {template} × {palette} {carrier} design ({count} charms) ✨ |
 | `share.linePalette` | 60:30:10 配色：{pName} {pHex} / {sName} {sHex} / {aName} {aHex} | 60:30:10 配色：{pName} {pHex} / {sName} {sHex} / {aName} {aHex} | 60:30:10 배색: {pName} {pHex} / {sName} {sHex} / {aName} {aHex} | 60:30:10 Palette: {pName} {pHex} / {sName} {sHex} / {aName} {aHex} |
 | `share.lineRecipeCta` | 點連結直接套用我的同款配方試妝 👉 {url} | このリンクから同じ配置＆配色を試せるよ 👉 {url} | 링크를 열면 똑같은 배치와 배색으로 바로 꾸며 볼 수 있어요 👉 {url} | Try my exact layout & palette 👉 {url} |
 | `share.lineSiteCta` | 免費本機試妝做自己的咕卡配方 👉 {url} | 写真送信なしで無料デコシミュレーション 👉 {url} | 사진 업로드 없는 무료 탑꾸 시뮬레이터 👉 {url} | Design your own toploader deco free (no uploads) 👉 {url} |
@@ -478,7 +489,7 @@
 | `errors.customAccessoryLoadFailed` | 自定義配件圖片讀取失敗，請確認檔案未損毀。 | カスタムパーツ画像の読み込みに失敗しました。 | 커스텀 파츠 이미지를 불러오지 못했습니다. | Couldn't load the custom charm image. Please check the file and try again. |
 | `errors.overlayLoadFailed` | 透明片圖片讀取失敗，請確認檔案未損毀。 | クリアシート画像の読み込みに失敗しました。 | 투명 필름 이미지를 불러오지 못했습니다. | Couldn't load the overlay image. Please check the file and try again. |
 | `errors.extractFailed` | 取色過程發生錯誤，已套用預設應援色票。 | 色抽出に失敗したため、デフォルト配色を適用しました。 | 색상 추출 중 오류가 발생해 기본 배색을 적용했습니다. | Couldn't pull colors from the image. Applied the default palette instead. |
-| `errors.exportFailed` | 施工圖合成失敗，請重新嘗試。 | レシピ画像の生成に失敗しました。もう一度お試しください。 | 도안 이미지 합성에 실패했습니다. 다시 시도해 주세요. | Failed to generate design card PNG. Please try again. |
+| `errors.exportFailed` | 設計圖合成失敗，請重新嘗試。 | レシピ画像の生成に失敗しました。もう一度お試しください。 | 도안 이미지 합성에 실패했습니다. 다시 시도해 주세요. | Failed to generate design card PNG. Please try again. |
 | `errors.stencilFailed` | 1:1 描圖底紙產生失敗，請重新嘗試。 | 1:1 配置ガイド台紙の生成に失敗しました。もう一度お試しください。 | 1:1 A4 가이드 생성에 실패했습니다. 다시 시도해 주세요. | Failed to generate the 1:1 A4 placement guide. Please try again. |
 
 ### 2.14 頁尾、關於與隱私導覽（footer）
