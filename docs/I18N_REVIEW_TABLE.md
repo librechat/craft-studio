@@ -75,6 +75,12 @@
 | `header.shareSub` | X / Threads / IG / LINE 帶圖文 | X / Threads / IG / LINE へ投稿 | X / Threads / IG / LINE 공유 | Post to X / Threads / IG / LINE |
 | `header.languageAria` | 切換介面語言 | 表示言語を切り替え | 언어 변경 | Switch language |
 | `header.demoCardLabel` | 示範無版權小卡 | サンプル用イラストカード | 샘플 포토카드 | Demo Photocard |
+| `header.resetWorkspaceAria` | 重置全部內容 | すべてリセット | 전체 초기화 | Reset everything |
+| `header.resetWorkspaceTooltip` | 重置所有小卡與畫布內容 | トレカとキャンバスの内容を初期状態に戻す | 포카와 캔버스 내용을 모두 초기화합니다 | Reset photocard and canvas to default |
+| `header.resetConfirmTitle` | 確定要重置全部內容？ | すべてリセットしますか？ | 모든 내용을 초기화할까요? | Reset all content? |
+| `header.resetConfirmBody` | 這會清除目前已上傳的小卡、自訂素材，並將畫布邊框與配件恢復為預設狀態。（「我的配方收藏」內的配方會保留） | 読み込み済みのトレカ画像・カスタムパーツ・現在のレイアウトをすべて初期状態に戻します。（「マイレシピ保存」の内容はそのまま残ります） | 업로드한 포카, 커스텀 파츠, 현재 테두리와 배치 작업이 모두 기본 상태로 돌아갑니다. (내 레시피 보관함은 유지됩니다) | This will clear your uploaded photocard, custom charms, and current layout back to default. Your Saved Recipes will be kept. |
+| `header.resetConfirmCancel` | 取消 | キャンセル | 취소 | Cancel |
+| `header.resetConfirmOk` | 確定重置 | リセットする | 초기화 | Reset All |
 
 ### 2.3 提示與還原通知條（banners）
 
@@ -151,6 +157,16 @@
 | `stage.deleteBtnAria` | 刪除 {label} | {label} を削除 | {label} 삭제 | Delete {label} |
 | `stage.scaleHandleAria` | 拖拉縮放 {label} | {label} を拡大・縮小 | {label} 크기 조절 | Resize {label} |
 | `stage.rotateHandleAria` | 拖拉旋轉 {label} | {label} を回転 | {label} 회전 | Rotate {label} |
+| `stage.canvasBgGroupAria` | 切換畫布與匯出背景 | キャンバスと画像保存の背景切替 | 캔버스 및 이미지 저장 배경 전환 | Canvas & export background |
+| `stage.canvasBgMenuTitle` | 畫布背景 | キャンバス背景 | 캔버스 배경 | Canvas Background |
+| `stage.canvasBgLabels` | [object Object] | [object Object] | [object Object] | [object Object] |
+| `stage.duplicateHandleAria` | 複製此配件 | パーツを複製 | 파츠 복제 | Duplicate charm |
+| `stage.duplicateHandleTitle` | 複製同款配件 | 同じパーツを複製 | 같은 파츠 복제 | Duplicate this charm |
+| `stage.duplicateLimitTitle` | 已達此款上限 | このパーツは上限です | 최대 수량에 도달했습니다 | Max limit reached |
+| `stage.removeHandleAria` | 刪除此配件 | パーツを削除 | 파츠 삭제 | Remove charm |
+| `stage.flipHandleAria` | 水平翻轉配件 | 左右反転 | 좌우 반전 | Flip horizontally |
+| `stage.scaleRotateHandleAria` | 拖拉縮放與旋轉配件 | ドラッグで拡大縮小・回転 | 드래그하여 크기 조절 및 회전 | Drag to scale & rotate |
+| `stage.scaleRotateHandleTitle` | 按住拖拉縮放與旋轉（支援直角磁吸） | ドラッグでサイズ変更＆回転（90°吸着） | 드래그하여 크기 조절·회전 (90° 스냅) | Drag to scale & rotate (snaps at 90°) |
 | `stage.zoomOverlayLabel` | 透明片 | シート | 필름 | Overlay |
 | `stage.zoomPhotoLabel` | 底圖縮放 | 写真倍率 | 포카 확대 | Photo Zoom |
 | `stage.zoomOverlayAria` | 調整透明片縮放比例 | クリアシートの拡大率を調整 | 투명 필름 확대/축소 조절 | Adjust clear overlay zoom |
@@ -215,6 +231,21 @@
 | `palette.tabPart` | 單件換色 | パーツ別 | 개별 색상 | Single Part |
 | `palette.mobileSubRecipes` | 主色與 5 風格 | メンカラ＆5種 | 최애색·5종 | Base & 5 Styles |
 | `palette.mobileSubCurated` | 靈感配色庫 | 配色カタログ | 추천 배색 | Inspiration |
+| `palette.mobileSubSaved` | 收藏 | 保存 | 보관 | Saved |
+| `palette.savedRecipesTitle` | 我的配方收藏 | マイレシピ保存 | 내 레시피 보관함 | Saved Recipes |
+| `palette.savedRecipePlaceholder` | 輸入配方名稱... | レシピ名を入力... | 레시피 이름 입력... | Recipe name... |
+| `palette.savedRecipeFullHint` | 已達上限 5 組 | 上限 5 件に達しました | 최대 5개까지 저장 가능 | Limit 5/5 reached |
+| `palette.savedRecipeNameAria` | 輸入要收藏的配方名稱 | 保存するレシピ名 | 저장할 레시피 이름 | Name for saved recipe |
+| `palette.savedRecipeSaveBtn` | 儲存 | 保存 | 저장 | Save |
+| `palette.savedRecipeMediaNote` | 僅存邊框與排版（不含私人小卡與自訂上傳圖） | 枠・配置のみ保存（マイ画像・カスタム画像は含みません） | 프레임·배치만 저장 (내 포카·커스텀 이미지 제외) | Saves frame & layout only (no local photos) |
+| `palette.savedRecipeEmpty` | 尚未收藏任何配方（最多 5 組） | 保存されたレシピはありません（最大 5 件） | 저장된 레시피가 없습니다 (최대 5개) | No saved recipes yet (up to 5) |
+| `palette.savedRecipeDeleteBtn` | 刪除 | 削除 | 삭제 | Delete |
+| `palette.savedRecipeDeleteAria` | 刪除收藏配方 {name} | {name} を削除 | {name} 삭제 | Delete saved recipe {name} |
+| `palette.bringToFrontBtn` | 置頂圖層 | 最前面へ | 맨 앞으로 | Bring to Front |
+| `palette.flipHorizontalBtn` | 水平翻轉 | 左右反転 | 좌우 반전 | Flip Horizontally |
+| `palette.customTextInputAria` | 輸入自訂文字貼紙內容 | 文字シールのテキストを入力 | 커스텀 글자 스티커 입력 | Edit custom text sticker |
+| `palette.customTextFontGroupAria` | 選擇文字貼紙字型 | フォントスタイル | 글꼴 스타일 | Text sticker font style |
+| `palette.customTextFonts` | [object Object] | [object Object] | [object Object] | [object Object] |
 | `palette.reExtractShort` | 抓色 | 再抽出 | 재추출 | Extract |
 | `palette.reExtractBtn` | 重新抓色 | 色を再抽出 | 색상 재추출 | Pull Colors |
 | `palette.reExtractTooltip` | 依目前小卡的可視範圍重新提取 3 個主要色票 | 現在表示中のトリミング範囲から3色を抽出 | 현재 보이는 포카 영역에서 대표 3색 다시 추출 | Re-extract 3 colors from the current visible crop |
@@ -247,18 +278,18 @@
 | `palette.targetKindBorder` | 固定邊框 | 固定枠 | 고정 테두리 | Frame |
 | `palette.targetKindOverlay` | 卡套透明片 | クリアシート | 투명 필름 | Clear Overlay |
 | `palette.targetKindDecor` | 裝飾配件 | パーツ | 데코 파츠 | Charm |
-| `palette.tintStatusActive` | 偏色濾鏡 {hex} · 點色塊替換 | カラーフィルター {hex} · 色をタップで変更 | 색감 보정 {hex} · 색상을 눌러 변경 | Tint {hex} · tap a color to swap |
-| `palette.tintStatusOriginal` | 目前為原圖色彩 · 點色塊套用偏色濾鏡 | 元の色 · 色をタップでカラーフィルター適用 | 원본 색상 · 색상을 누르면 색감이 적용돼요 | Original colors · tap any swatch to tint |
-| `palette.colorStatusNormal` | 目前顏色 {hex} · 點下方色塊立即替換 | 現在の色 {hex} · 下の色チップをタップで変更 | 현재 색상 {hex} · 아래 색상을 눌러 즉시 변경 | Current {hex} · tap any swatch below to recolor |
+| `palette.tintStatusActive` | 偏色 {hex} | フィルター {hex} | 색감 {hex} | Tint {hex} |
+| `palette.tintStatusOriginal` | 原圖色彩 | 元の色 | 원본 색상 | Original |
+| `palette.colorStatusNormal` | {hex} | {hex} | {hex} | {hex} |
 | `palette.dualChannelGroupAria` | 雙色配件選色部位切換 | 2色パーツの色変更部位を切替 | 투톤 파츠 색상 부위 전환 | Switch two-tone charm part |
 | `palette.tintStrengthLabel` | 偏色強度 | 色の濃さ | 색감 강도 | Tint Strength |
 | `palette.tintStrengthShort` | 強度 | 濃さ | 강도 | Tint |
 | `palette.tintStrengthAria` | 調整偏色濾鏡強度 | カラーフィルターの濃さを調整 | 색감 강도 조절 | Adjust color tint strength |
-| `palette.restoreOriginalBtn` | 恢復原色 | 元の色に戻す | 원본 복원 | Original |
+| `palette.restoreOriginalBtn` | 原色 | 元の色 | 원본 | Reset |
 | `palette.restoreOriginalShort` | 原色 | 元の色 | 원본 | Reset |
-| `palette.noTargetMobileHint` | 直接點畫布上的邊框或小配件，再點下方色點即可換色。 | キャンバス上の枠やパーツをタップしてから下の色を選んでください。 | 캔버스의 테두리나 파츠를 먼저 탭한 뒤 아래 색을 고르세요. | Tap any frame layer or charm on the card, then pick a color below. |
-| `palette.noTargetDesktopTitle` | 尚未選取單一部件 | パーツが未選択です | 선택된 파츠가 없습니다 | No part selected |
-| `palette.noTargetDesktopSub` | 請直接點擊中央畫布上的「底層邊框」或「裝飾配件」（或切至透明片模式），即可針對該部件單獨換色。 | 中央のキャンバスで「固定枠」や「パーツ」をクリック（またはシート操作モード）すると個別に色・柄を変えられます。 | 가운데 캔버스에서 '고정 테두리'나 '데코 파츠'를 클릭하면 해당 부분만 따로 색상을 바꿀 수 있어요. | Click any frame layer or charm on the canvas (or switch to Overlay mode) to edit its color and ribbon pattern. |
+| `palette.noTargetMobileHint` | 點畫布邊框或配件即可換色 | 枠やパーツをタップして色を選択 | 테두리나 파츠를 탭한 뒤 색을 고르세요 | Tap a frame or charm on canvas to color |
+| `palette.noTargetDesktopTitle` | 未選取物件 | パーツ未選択 | 파츠 미선택 | No part selected |
+| `palette.noTargetDesktopSub` | 點畫布上的邊框或配件即可單獨換色 | キャンバス上の枠やパーツをクリックして個別に色変更 | 캔버스의 테두리나 파츠를 클릭해 개별 색상 변경 | Click any frame or charm on canvas to recolor |
 | `palette.ribbonPatternTitle` | 緞帶花色／紋理 | リボン柄・素材感 | 리본 패턴 / 원단 | Ribbon Pattern & Fabric |
 | `palette.ribbonPatternHint` | 即時預覽並同步匯出 | リアルタイム反映＆画像保存対応 | 실시간 미리보기 및 내보내기 연동 | Shown in live preview & exports |
 | `palette.ribbonPatternChannelHint` | 目前套用於「{channel}」 | 適用先：「{channel}」 | 적용 부위: "{channel}" | Editing "{channel}" |
@@ -271,7 +302,7 @@
 | `palette.applyCardColorTitle` | 套用小卡主色 {index} ({hex}) | トレカ抽出色 {index} ({hex}) を適用 | 포카 추출색 {index} ({hex}) 적용 | Apply card color {index} ({hex}) |
 | `palette.customPartToggleBtn` | 自訂 | カスタム | 직접 | Custom |
 | `palette.customPartToggleTitle` | 開啟自訂色盤與最近自訂色 | カラーピッカーと履歴を開く | 직접 색상 선택 및 최근 색상 열기 | Open custom hex picker and recent colors |
-| `palette.customPartTitle` | 自訂色盤／Hex（僅改此部件） | カスタムカラー／HEX（このパーツのみ） | 직접 색상 / HEX (선택 파츠만) | Custom Color / Hex (This Part) |
+| `palette.customPartTitle` | 自訂色碼 | カスタム HEX | 직접 HEX | Custom Hex |
 | `palette.customPartPickerAria` | 選擇此部件自訂顏色 | パーツの色を選択 | 선택 파츠 색상 선택 | Pick custom color for this part |
 | `palette.customPartHexAria` | 手動輸入此部件 Hex 色碼 | パーツの HEX コードを入力 | 선택 파츠 HEX 코드 입력 | Enter hex code for this part |
 | `palette.applyBtn` | 套用 | 適用 | 적용 | Apply |
@@ -550,7 +581,7 @@
 | `charms_metals` | 愛心、星星與金屬吊飾 / `吊飾金屬` | ハート・星・メタル / `チャーム` | 하트 · 별 · 메탈 참 / `참·메탈` | Hearts, Stars & Charms / `Charms` |
 | `stickers_deco` | 貼紙與應援文字 / `貼紙文字` | シール・文字タグ / `シール` | 스티커 & 레터링 / `스티커` | Stickers & Text / `Stickers` |
 
-### 3.5 全部 54 款配件（含雙色通道名稱）
+### 3.5 全部 55 款配件（含雙色通道名稱）
 
 | Accessory ID | 繁中 | 日本語 | 한국어 | English |
 | :--- | :--- | :--- | :--- | :--- |
@@ -607,6 +638,7 @@
 | `sticker_washi_tape` | 紙膠帶 / `紙膠帶` | マスキングテープ / `マステ` | 마스킹 테이프 / `마테` | Washi Tape / `Washi` |
 | `sticker_word_cute` | 短字貼 CUTE / `CUTE貼` | 文字シール CUTE / `CUTE` | 레터링 CUTE / `CUTE` | CUTE Sticker / `CUTE` |
 | `sticker_word_angel` | 短字貼 ANGEL / `ANGEL貼` | 文字シール ANGEL / `ANGEL` | 레터링 ANGEL / `ANGEL` | ANGEL Sticker / `ANGEL` |
+| `sticker_custom_text` | 自訂文字貼紙 / `自訂字`<br>*(字色 / 描邊色)* | カスタム文字シール / `文字入力`<br>*(文字色 / ふち色)* | 커스텀 레터링 / `글자입력`<br>*(글자색 / 테두리)* | Custom Text / `Text`<br>*(Text / Outline)* |
 | `custom_image` | 自定義配件 / `自訂圖` | カスタムパーツ / `カスタム` | 커스텀 파츠 / `커스텀` | Custom Charm / `Custom` |
 
 ### 3.6 5 套 OKLCH 應援配色風格 ＋ 5 大靈感分類

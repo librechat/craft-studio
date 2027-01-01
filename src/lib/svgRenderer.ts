@@ -50,9 +50,14 @@ export interface TwoLayerSvgStrings {
 /** 預設出血邊（90px）：確保位於卡緣且放大至 300% 的表層配件於 PNG 匯出時不被裁切 */
 export const DEFAULT_EXPORT_BLEED = DEFAULT_CARRIER_GEOMETRY.exportBleed;
 
-/** 計算單一配件的標準 SVG transform 字串 */
+/** 計算單一配件的標準 SVG transform 字串（支援水平鏡像翻轉，文字貼紙強制不翻轉） */
 export function buildDecorTransform(item: DecorItemInstance): string {
-  return `translate(${item.x.toFixed(1)} ${item.y.toFixed(1)}) rotate(${item.rotation.toFixed(1)}) scale(${item.scale.toFixed(2)})`;
+  const def = ACCESSORY_REGISTRY[item.typeId];
+  const flipX = Boolean(item.flipX) && !def?.disableFlip;
+  const scaleExpr = flipX
+    ? `scale(${(-item.scale).toFixed(2)} ${item.scale.toFixed(2)})`
+    : `scale(${item.scale.toFixed(2)})`;
+  return `translate(${item.x.toFixed(1)} ${item.y.toFixed(1)}) rotate(${item.rotation.toFixed(1)}) ${scaleExpr}`;
 }
 
 /**
@@ -149,4 +154,58 @@ export function buildTwoLayerSvgStrings(
     width,
     height,
   };
+}
+
+export type CanvasDecorChunk =
+  | { kind: 'svg'; svg: string }
+  | { kind: 'custom_image'; item: DecorItemInstance };
+
+/**
+ * 依 design.decorItems 統一陣列順序切分「純向量 SVG 區塊」與「自定義圖片節點」，
+ * 供 Native Canvas 2D 匯出（exportCard / stencilExport）以 100% 統一圖層 Z-Index 交錯繪製，
+ * 且不在 SVG 字串中嵌入 blob: URL，確保 iOS Safari / LINE WebView 穩定匯出。
+ */
+export function buildOrderedCanvasItemChunks(
+  design: CardDesignState,
+  bleed?: number,
+  carrierOverride?: CarrierGeometry
+): CanvasDecorChunk[] {
+  const carrier = carrierOverride ?? resolveCarrierGeometry(design.carrierId);
+  const { items } = buildTwoLayerRenderModel(design, carrier);
+  const safeBleed = Math.max(0, Math.round(bleed ?? carrier.exportBleed));
+  const width = carrier.viewBoxWidth + safeBleed * 2;
+  const height = carrier.viewBoxHeight + safeBleed * 2;
+  const viewBox =
+    safeBleed === 0
+      ? getCarrierViewBox(carrier)
+      : `${-safeBleed} ${-safeBleed} ${width} ${height}`;
+  const svgOpen = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}" width="${width}" height="${height}">`;
+
+  const chunks: CanvasDecorChunk[] = [];
+  let svgBuffer: string[] = [];
+
+  const flush = () => {
+    if (svgBuffer.length === 0) return;
+    const rawBody = svgBuffer.join('\n');
+    const hoisted = hoistSvgDefs(rawBody);
+    const svg = hoisted.defsBlock
+      ? `${svgOpen}\n${hoisted.defsBlock}\n${hoisted.body}\n</svg>`
+      : `${svgOpen}\n${hoisted.body}\n</svg>`;
+    chunks.push({ kind: 'svg', svg });
+    svgBuffer = [];
+  };
+
+  for (const entry of items) {
+    if (entry.item.typeId === 'custom_image') {
+      flush();
+      chunks.push({ kind: 'custom_image', item: entry.item });
+    } else {
+      svgBuffer.push(
+        `<g data-decor-item="${entry.item.instanceId}" transform="${entry.transform}">${entry.decorMarkup}</g>`
+      );
+    }
+  }
+  flush();
+
+  return chunks;
 }

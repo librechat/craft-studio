@@ -8,10 +8,13 @@ import {
   type KeyboardEvent,
 } from 'react';
 import {
+  ArrowUpToLine,
+  Bookmark,
   Check,
   ChevronDown,
   ChevronUp,
   Copy,
+  FlipHorizontal2,
   History,
   MousePointerClick,
   Paintbrush,
@@ -21,6 +24,7 @@ import {
   RotateCcw,
   Sparkles,
   Tag,
+  Trash2,
   Wand2,
 } from 'lucide-react';
 import {
@@ -46,8 +50,15 @@ import {
   buildRibbonPatternPreviewSvg,
   RIBBON_PATTERN_LIST,
 } from '@/lib/ribbonPatterns';
+import {
+  MAX_SAVED_RECIPE_NAME_LENGTH,
+  MAX_SAVED_RECIPES,
+  type SavedRecipeEntry,
+} from '@/lib/savedRecipes';
+import { CustomTextStickerEditor } from './CustomTextStickerEditor';
 import { HorizontalScrollStrip } from './HorizontalScrollStrip';
 import type {
+  CustomTextFontId,
   DecorColorChannel,
   RibbonPatternId,
   SelectedTarget,
@@ -128,11 +139,26 @@ interface SwatchPanelProps {
   onActivateCustomRecipe: () => void;
   onChangeCustomRecipeColor: (roleIndex: 0 | 1 | 2, hex: string) => void;
   onSelectCuratedPalette: (palette: ColorPalette) => void;
+  // --- CP4：本機「我的配方收藏」（最多 5 組命名草稿） ---
+  savedRecipes: SavedRecipeEntry[];
+  hasCustomMediaOnBoard: boolean;
+  onSaveNamedRecipe: (name: string) => boolean;
+  onApplySavedRecipe: (entry: SavedRecipeEntry) => void;
+  onDeleteSavedRecipe: (id: string) => void;
   // --- Tab 2：單件換色（局部上色，色塊不做高亮；僅由「正在上色」卡片提示目標，不顯示獨立底層邊框分區列） ---
   selectedTarget: SelectedTarget;
   selectedTargetLabel: string | null;
   selectedTargetColor: string | null;
-  /** 當選取對象為雙色配件（如雙層蝴蝶結／皇冠）時，支援主色與輔色分開選色 */
+  /** CP2：目前選取表層配件之置頂與水平翻轉控制資訊 */
+  selectedDecorActions?: {
+    instanceId: string;
+    isTopLayer: boolean;
+    canFlip: boolean;
+    flipX: boolean;
+  };
+  onBringDecorToFront?: (instanceId: string) => void;
+  onToggleDecorFlipX?: (instanceId: string) => void;
+  /** 當選取對象為雙色配件（如雙層蝴蝶結／皇冠／文字貼紙）時，支援主色與輔色分開選色 */
   selectedTargetDualColor?: {
     primaryLabel: string;
     accentLabel: string;
@@ -144,12 +170,18 @@ interface SwatchPanelProps {
   /** 當選取對象支援緞帶花色（絲帶邊框緞帶分區／緞帶類配件）時，提供目前花色與切換回呼 */
   selectedTargetPattern?: RibbonPatternId | null;
   onChangeTargetPattern?: (pattern: RibbonPatternId) => void;
-  /** 當選取對象為自定義配件或全版透明片時，提供偏色濾鏡狀態與強度控制 */
+  /** 自定義上傳配件（custom_image）與全版透明片（customOverlay）共用偏色濾鏡狀態與強度控制 */
   selectedTargetTintInfo?: {
     isTintable: boolean;
     tintEnabled: boolean;
     tintStrength: number;
   };
+  /** CP5：自訂短字貼紙編輯器（1..12 字元 ＋ 4 款字型） */
+  selectedTargetTextInfo?: {
+    text: string;
+    fontStyle: CustomTextFontId;
+  };
+  onChangeTargetCustomText?: (text: string, fontStyle?: CustomTextFontId) => void;
   recentCustomColors: string[];
   onPaintTargetColor: (hex: string) => void;
   onClearTargetTint?: () => void;
@@ -184,14 +216,24 @@ export function SwatchPanel({
   onActivateCustomRecipe,
   onChangeCustomRecipeColor,
   onSelectCuratedPalette,
+  savedRecipes,
+  hasCustomMediaOnBoard,
+  onSaveNamedRecipe,
+  onApplySavedRecipe,
+  onDeleteSavedRecipe,
   selectedTarget,
   selectedTargetLabel,
   selectedTargetColor,
+  selectedDecorActions,
+  onBringDecorToFront,
+  onToggleDecorFlipX,
   selectedTargetDualColor,
   onChangeColorChannel,
   selectedTargetPattern,
   onChangeTargetPattern,
   selectedTargetTintInfo,
+  selectedTargetTextInfo,
+  onChangeTargetCustomText,
   recentCustomColors,
   onPaintTargetColor,
   onClearTargetTint,
@@ -222,9 +264,12 @@ export function SwatchPanel({
   const [showMobilePartCustomPicker, setShowMobilePartCustomPicker] =
     useState<boolean>(false);
   const [mobileGlobalSubTab, setMobileGlobalSubTab] = useState<
-    'recipes' | 'curated'
+    'recipes' | 'curated' | 'saved'
   >('recipes');
   const [showCuratedDrawer, setShowCuratedDrawer] = useState<boolean>(false);
+  const [showSavedDrawer, setShowSavedDrawer] = useState<boolean>(false);
+  const [savedNameDraft, setSavedNameDraft] = useState<string>('');
+  const [appliedSavedId, setAppliedSavedId] = useState<string | null>(null);
   const [curatedMood, setCuratedMood] = useState<CuratedPaletteMood>('sweet');
 
   // 自訂配方 3 格 Hex 輸入草稿（與 activePalette 同步）
@@ -275,6 +320,143 @@ export function SwatchPanel({
     onApplyActiveRecipe();
     setAppliedRecipeFlash(true);
     window.setTimeout(() => setAppliedRecipeFlash(false), 1200);
+  };
+
+  const defaultSavedRecipeName = useMemo(() => {
+    const base = (
+      activePaletteInfo?.name ?? pm.savedRecipesTitle
+    ).trim();
+    const existingNames = new Set(savedRecipes.map((r) => r.name.trim()));
+    if (!existingNames.has(base)) {
+      return base.slice(0, MAX_SAVED_RECIPE_NAME_LENGTH);
+    }
+    for (let n = 2; n <= MAX_SAVED_RECIPES + 1; n += 1) {
+      const candidate = `${base} ${n}`;
+      if (!existingNames.has(candidate)) {
+        return candidate.slice(0, MAX_SAVED_RECIPE_NAME_LENGTH);
+      }
+    }
+    return base.slice(0, MAX_SAVED_RECIPE_NAME_LENGTH);
+  }, [activePaletteInfo?.name, pm.savedRecipesTitle, savedRecipes]);
+
+  const handleSaveRecipeSubmit = () => {
+    if (savedRecipes.length >= MAX_SAVED_RECIPES) return;
+    const ok = onSaveNamedRecipe(
+      savedNameDraft.trim() || defaultSavedRecipeName
+    );
+    if (ok) {
+      setSavedNameDraft('');
+    }
+  };
+
+  const handleApplySavedClick = (entry: SavedRecipeEntry) => {
+    onApplySavedRecipe(entry);
+    setAppliedSavedId(entry.id);
+    window.setTimeout(() => {
+      setAppliedSavedId((curr) => (curr === entry.id ? null : curr));
+    }, 1100);
+  };
+
+  const renderSavedRecipesBody = () => {
+    const isFull = savedRecipes.length >= MAX_SAVED_RECIPES;
+    return (
+      <div className="flex flex-col gap-2">
+        <div className="flex items-center gap-1.5">
+          <input
+            type="text"
+            value={savedNameDraft}
+            disabled={isFull}
+            maxLength={MAX_SAVED_RECIPE_NAME_LENGTH}
+            onChange={(e) => setSavedNameDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                handleSaveRecipeSubmit();
+              }
+            }}
+            aria-label={pm.savedRecipeNameAria}
+            placeholder={isFull ? pm.savedRecipeFullHint : defaultSavedRecipeName}
+            className="h-7.5 min-w-0 flex-1 rounded-lg border border-zinc-200 bg-white px-2 text-[11px] font-medium text-zinc-800 placeholder:text-zinc-400 focus:border-rose-400 focus:outline-none disabled:bg-zinc-100 disabled:text-zinc-400"
+          />
+          <button
+            type="button"
+            disabled={isFull}
+            onClick={handleSaveRecipeSubmit}
+            className="inline-flex h-7.5 shrink-0 cursor-pointer items-center gap-1 rounded-lg bg-rose-500 px-2.5 text-[11px] font-bold text-white transition hover:bg-rose-600 disabled:cursor-not-allowed disabled:bg-zinc-200 disabled:text-zinc-400"
+          >
+            <Bookmark className="h-3 w-3" />
+            {pm.savedRecipeSaveBtn}
+          </button>
+        </div>
+
+        {hasCustomMediaOnBoard && (
+          <p className="text-[10px] leading-tight text-zinc-500">
+            {pm.savedRecipeMediaNote}
+          </p>
+        )}
+
+        {savedRecipes.length > 0 ? (
+          <div className="flex flex-col gap-1.5">
+            {savedRecipes.map((entry) => {
+              const isJustApplied = appliedSavedId === entry.id;
+              return (
+                <div
+                  key={entry.id}
+                  data-saved-recipe-id={entry.id}
+                  className="flex items-center justify-between gap-1.5 rounded-xl border border-zinc-200/80 bg-white px-2 py-1.5 transition hover:border-rose-300"
+                >
+                  <button
+                    type="button"
+                    onClick={() => handleApplySavedClick(entry)}
+                    className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-left"
+                  >
+                    <span className="flex shrink-0 items-center -space-x-1">
+                      {entry.previewColors.slice(0, 4).map((hex, i) => (
+                        <span
+                          key={`${entry.id}-c-${i}`}
+                          className="h-3.5 w-3.5 rounded-full border border-white ring-1 ring-black/15"
+                          style={{ backgroundColor: hex }}
+                        />
+                      ))}
+                    </span>
+                    <span className="truncate text-[11px] font-bold text-zinc-800">
+                      {entry.name}
+                    </span>
+                    {isJustApplied && (
+                      <Check className="h-3 w-3 shrink-0 text-emerald-600" />
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onDeleteSavedRecipe(entry.id)}
+                    aria-label={format(pm.savedRecipeDeleteAria, { name: entry.name })}
+                    title={pm.savedRecipeDeleteBtn}
+                    className="shrink-0 cursor-pointer rounded-md p-1 text-zinc-400 transition hover:bg-red-50 hover:text-red-600"
+                  >
+                    <Trash2 className="h-3 w-3" />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <p className="rounded-lg border border-dashed border-zinc-200 bg-white/60 py-2 text-center text-[10.5px] text-zinc-400">
+            {pm.savedRecipeEmpty}
+          </p>
+        )}
+      </div>
+    );
+  };
+
+  const renderCustomTextEditor = () => {
+    if (!selectedTargetTextInfo || !onChangeTargetCustomText) return null;
+    return (
+      <CustomTextStickerEditor
+        text={selectedTargetTextInfo.text}
+        fontStyle={selectedTargetTextInfo.fontStyle}
+        onChange={onChangeTargetCustomText}
+      />
+    );
   };
 
   // 全域自訂主色輸入框草稿
@@ -442,14 +624,14 @@ export function SwatchPanel({
          ===================================================================== */}
       {activeTab === 'global_recipe' && mobileCompact ? (
         <div className="flex flex-col gap-2">
-          {/* 緊湊子切頁 ＋ 重新抓色／一鍵套色快捷鈕 */}
-          <div className="flex items-center justify-between gap-1.5">
-            <div className="inline-flex rounded-lg bg-zinc-100 p-0.5 text-[11px]">
+          {/* 緊湊子切頁 ＋ 重新抓色／一鍵套色快捷鈕（4 語彈性換行零擠壓） */}
+          <div className="flex flex-wrap items-center justify-between gap-1.5">
+            <div className="inline-flex shrink-0 rounded-lg bg-zinc-100 p-0.5 text-[10.5px]">
               <button
                 type="button"
                 onClick={() => setMobileGlobalSubTab('recipes')}
                 aria-pressed={mobileGlobalSubTab === 'recipes'}
-                className={`cursor-pointer rounded-md px-2 py-1 font-bold transition ${
+                className={`cursor-pointer rounded-md px-1.5 py-1 font-bold whitespace-nowrap transition ${
                   mobileGlobalSubTab === 'recipes'
                     ? 'bg-white text-rose-600 shadow-2xs'
                     : 'text-zinc-500 hover:text-zinc-800'
@@ -464,7 +646,7 @@ export function SwatchPanel({
                   setMobileGlobalSubTab('curated');
                 }}
                 aria-pressed={mobileGlobalSubTab === 'curated'}
-                className={`cursor-pointer rounded-md px-2 py-1 font-bold transition ${
+                className={`cursor-pointer rounded-md px-1.5 py-1 font-bold whitespace-nowrap transition ${
                   mobileGlobalSubTab === 'curated'
                     ? 'bg-white text-indigo-600 shadow-2xs'
                     : 'text-zinc-500 hover:text-zinc-800'
@@ -472,48 +654,65 @@ export function SwatchPanel({
               >
                 {pm.mobileSubCurated}
               </button>
+              <button
+                type="button"
+                onClick={() => setMobileGlobalSubTab('saved')}
+                aria-pressed={mobileGlobalSubTab === 'saved'}
+                className={`inline-flex cursor-pointer items-center gap-0.5 rounded-md px-1.5 py-1 font-bold whitespace-nowrap transition ${
+                  mobileGlobalSubTab === 'saved'
+                    ? 'bg-white text-rose-600 shadow-2xs'
+                    : 'text-zinc-500 hover:text-zinc-800'
+                }`}
+              >
+                <span>{pm.mobileSubSaved}</span>
+                <span className="font-mono text-[9.5px] opacity-75">
+                  {savedRecipes.length}/{MAX_SAVED_RECIPES}
+                </span>
+              </button>
             </div>
 
-            <div className="flex shrink-0 items-center gap-1">
-              <button
-                type="button"
-                disabled={isExtracting}
-                onClick={onReExtractColors}
-                title={pm.reExtractTooltip}
-                className={`inline-flex cursor-pointer items-center gap-0.5 rounded-lg border px-1.5 py-1 text-[10.5px] font-semibold transition disabled:opacity-50 ${
-                  isPhotoCropDirty
-                    ? 'border-rose-300 bg-rose-50 text-rose-700'
-                    : 'border-zinc-200 bg-zinc-50 text-zinc-600'
-                }`}
-              >
-                <RefreshCw
-                  className={`h-3 w-3 ${isExtracting ? 'animate-spin' : ''}`}
-                />
-                {pm.reExtractShort}
-              </button>
-              <button
-                type="button"
-                onClick={handleApplyActiveRecipeClick}
-                title={pm.applyAllTooltip}
-                className={`inline-flex cursor-pointer items-center gap-0.5 rounded-lg border px-2 py-1 text-[10.5px] font-bold transition ${
-                  appliedRecipeFlash
-                    ? 'border-emerald-300 bg-emerald-50 text-emerald-700'
-                    : 'border-rose-200 bg-rose-50 text-rose-700'
-                }`}
-              >
-                {appliedRecipeFlash ? (
-                  <>
-                    <Check className="h-3 w-3" />
-                    {pm.applyAllDone}
-                  </>
-                ) : (
-                  <>
-                    <Wand2 className="h-3 w-3" />
-                    {pm.applyAllBtn}
-                  </>
-                )}
-              </button>
-            </div>
+            {mobileGlobalSubTab !== 'saved' && (
+              <div className="flex shrink-0 items-center gap-1">
+                <button
+                  type="button"
+                  disabled={isExtracting}
+                  onClick={onReExtractColors}
+                  title={pm.reExtractTooltip}
+                  className={`inline-flex cursor-pointer items-center gap-0.5 rounded-lg border px-1.5 py-1 text-[10.5px] font-semibold whitespace-nowrap transition disabled:opacity-50 ${
+                    isPhotoCropDirty
+                      ? 'border-rose-300 bg-rose-50 text-rose-700'
+                      : 'border-zinc-200 bg-zinc-50 text-zinc-600'
+                  }`}
+                >
+                  <RefreshCw
+                    className={`h-3 w-3 ${isExtracting ? 'animate-spin' : ''}`}
+                  />
+                  {pm.reExtractShort}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleApplyActiveRecipeClick}
+                  title={pm.applyAllTooltip}
+                  className={`inline-flex cursor-pointer items-center gap-0.5 rounded-lg border px-2 py-1 text-[10.5px] font-bold whitespace-nowrap transition ${
+                    appliedRecipeFlash
+                      ? 'border-emerald-300 bg-emerald-50 text-emerald-700'
+                      : 'border-rose-200 bg-rose-50 text-rose-700'
+                  }`}
+                >
+                  {appliedRecipeFlash ? (
+                    <>
+                      <Check className="h-3 w-3" />
+                      {pm.applyAllDone}
+                    </>
+                  ) : (
+                    <>
+                      <Wand2 className="h-3 w-3" />
+                      {pm.applyAllBtn}
+                    </>
+                  )}
+                </button>
+              </div>
+            )}
           </div>
 
           {mobileGlobalSubTab === 'recipes' ? (
@@ -703,6 +902,10 @@ export function SwatchPanel({
                   </div>
                 </button>
               </div>
+            </div>
+          ) : mobileGlobalSubTab === 'saved' ? (
+            <div className="rounded-xl border border-rose-200/70 bg-rose-50/25 p-2">
+              {renderSavedRecipesBody()}
             </div>
           ) : (
             /* 子分頁 2：120 組靈感庫（橫滑分類膠囊 ＋ 3×2 精選 6 組） */
@@ -984,10 +1187,17 @@ export function SwatchPanel({
                 }`}
               >
                 <div className="mb-2 flex items-center justify-between gap-2 text-[10px]">
-                  <span className="truncate font-semibold text-zinc-700">
+                  <span
+                    title={
+                      isCustomRecipeActive
+                        ? pm.customRecipeHint
+                        : activePaletteInfo.tagline
+                    }
+                    className="truncate font-semibold text-zinc-700"
+                  >
                     {isCustomRecipeActive
-                      ? pm.customRecipeHint
-                      : `${activePaletteInfo.name} · ${activePaletteInfo.tagline}`}
+                      ? pm.customRecipeName
+                      : activePaletteInfo.name}
                   </span>
                 </div>
 
@@ -1322,23 +1532,37 @@ export function SwatchPanel({
                   </div>
                 )}
               </div>
+
+              {/* CP4：本機「我的配方收藏」（上限 5 組，可摺疊不壓縮主版面） */}
+              <div className="mt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowSavedDrawer((prev) => !prev)}
+                  aria-expanded={showSavedDrawer}
+                  className="flex w-full cursor-pointer items-center justify-between rounded-xl border border-zinc-200/80 bg-zinc-50/70 px-2.5 py-2 text-[11px] font-semibold text-zinc-700 transition hover:border-rose-300 hover:bg-rose-50/40 hover:text-rose-700"
+                >
+                  <span className="inline-flex items-center gap-1.5">
+                    <Bookmark className="h-3.5 w-3.5 text-rose-500" />
+                    <span>{pm.savedRecipesTitle}</span>
+                    <span className="rounded-full bg-zinc-200/80 px-1.5 py-0.2 font-mono text-[9.5px] font-bold text-zinc-700">
+                      {savedRecipes.length}/{MAX_SAVED_RECIPES}
+                    </span>
+                  </span>
+                  {showSavedDrawer ? (
+                    <ChevronUp className="h-3.5 w-3.5 shrink-0" />
+                  ) : (
+                    <ChevronDown className="h-3.5 w-3.5 shrink-0" />
+                  )}
+                </button>
+
+                {showSavedDrawer && (
+                  <div className="mt-2 rounded-xl border border-rose-200/70 bg-rose-50/25 p-2.5">
+                    {renderSavedRecipesBody()}
+                  </div>
+                )}
+              </div>
             </div>
           )}
-
-          {/* 引導進入局部換色模式 */}
-          <button
-            type="button"
-            onClick={() => onTabChange('part_color')}
-            className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border border-dashed border-zinc-200 bg-zinc-50/50 px-3 py-2 text-left text-[11px] font-medium text-zinc-600 transition hover:border-rose-300 hover:bg-rose-50/40 hover:text-rose-700"
-          >
-            <span className="inline-flex items-center gap-1.5 leading-snug">
-              <Paintbrush className="h-3.5 w-3.5 shrink-0 text-rose-500" />
-              <span>{pm.goPartColorPrompt}</span>
-            </span>
-            <span className="shrink-0 whitespace-nowrap font-bold text-rose-600">
-              {pm.goPartColorCta}
-            </span>
-          </button>
         </div>
       ) : mobileCompact ? (
         /* ===================================================================
@@ -1365,39 +1589,79 @@ export function SwatchPanel({
                   </p>
                 </div>
 
-                {selectedTargetDualColor && onChangeColorChannel && (
-                  <div
-                    role="group"
-                    aria-label={pm.dualChannelGroupAria}
-                    className="inline-flex shrink-0 rounded-lg bg-white/90 p-0.5 ring-1 ring-rose-200"
-                  >
+                <div className="flex shrink-0 items-center gap-1">
+                  {selectedDecorActions && onBringDecorToFront && (
                     <button
                       type="button"
-                      onClick={() => onChangeColorChannel('primary')}
-                      aria-pressed={selectedTargetDualColor.activeChannel === 'primary'}
-                      className={`cursor-pointer rounded-md px-1.5 py-0.5 text-[10px] font-bold transition ${
-                        selectedTargetDualColor.activeChannel === 'primary'
-                          ? 'bg-rose-500 text-white'
-                          : 'text-zinc-600'
-                      }`}
+                      disabled={selectedDecorActions.isTopLayer}
+                      onClick={() =>
+                        onBringDecorToFront(selectedDecorActions.instanceId)
+                      }
+                      aria-label={pm.bringToFrontBtn}
+                      title={pm.bringToFrontBtn}
+                      className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md border border-rose-200 bg-white text-zinc-600 transition hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-35"
                     >
-                      {selectedTargetDualColor.primaryLabel}
+                      <ArrowUpToLine className="h-3 w-3" />
                     </button>
+                  )}
+                  {selectedDecorActions?.canFlip && onToggleDecorFlipX && (
                     <button
                       type="button"
-                      onClick={() => onChangeColorChannel('accent')}
-                      aria-pressed={selectedTargetDualColor.activeChannel === 'accent'}
-                      className={`cursor-pointer rounded-md px-1.5 py-0.5 text-[10px] font-bold transition ${
-                        selectedTargetDualColor.activeChannel === 'accent'
-                          ? 'bg-rose-500 text-white'
-                          : 'text-zinc-600'
+                      onClick={() =>
+                        onToggleDecorFlipX(selectedDecorActions.instanceId)
+                      }
+                      aria-pressed={selectedDecorActions.flipX}
+                      aria-label={pm.flipHorizontalBtn}
+                      title={pm.flipHorizontalBtn}
+                      className={`inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md border transition ${
+                        selectedDecorActions.flipX
+                          ? 'border-rose-500 bg-rose-500 text-white'
+                          : 'border-rose-200 bg-white text-zinc-600 hover:text-rose-600'
                       }`}
                     >
-                      {selectedTargetDualColor.accentLabel}
+                      <FlipHorizontal2 className="h-3 w-3" />
                     </button>
-                  </div>
-                )}
+                  )}
+                  {selectedTargetDualColor && onChangeColorChannel && (
+                    <div
+                      role="group"
+                      aria-label={pm.dualChannelGroupAria}
+                      className="inline-flex shrink-0 rounded-lg bg-white/90 p-0.5 ring-1 ring-rose-200"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => onChangeColorChannel('primary')}
+                        aria-pressed={
+                          selectedTargetDualColor.activeChannel === 'primary'
+                        }
+                        className={`cursor-pointer rounded-md px-1.5 py-0.5 text-[10px] font-bold transition ${
+                          selectedTargetDualColor.activeChannel === 'primary'
+                            ? 'bg-rose-500 text-white'
+                            : 'text-zinc-600'
+                        }`}
+                      >
+                        {selectedTargetDualColor.primaryLabel}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onChangeColorChannel('accent')}
+                        aria-pressed={
+                          selectedTargetDualColor.activeChannel === 'accent'
+                        }
+                        className={`cursor-pointer rounded-md px-1.5 py-0.5 text-[10px] font-bold transition ${
+                          selectedTargetDualColor.activeChannel === 'accent'
+                            ? 'bg-rose-500 text-white'
+                            : 'text-zinc-600'
+                        }`}
+                      >
+                        {selectedTargetDualColor.accentLabel}
+                      </button>
+                    </div>
+                  )}
+                </div>
               </div>
+
+              {renderCustomTextEditor()}
 
               {selectedTargetTintInfo?.isTintable &&
                 selectedTargetTintInfo.tintEnabled && (
@@ -1716,14 +1980,43 @@ export function SwatchPanel({
                     </p>
                   </div>
                 </div>
-                <span className="shrink-0 rounded-md bg-white px-1.5 py-0.5 text-[10px] font-semibold text-rose-600 ring-1 ring-rose-200">
-                  {selectedTarget?.kind === 'border_segment'
-                    ? pm.targetKindBorder
-                    : selectedTarget?.kind === 'custom_overlay'
-                      ? pm.targetKindOverlay
-                      : pm.targetKindDecor}
-                </span>
+                <div className="flex shrink-0 items-center gap-1">
+                  {selectedDecorActions && onBringDecorToFront && (
+                    <button
+                      type="button"
+                      disabled={selectedDecorActions.isTopLayer}
+                      onClick={() =>
+                        onBringDecorToFront(selectedDecorActions.instanceId)
+                      }
+                      aria-label={pm.bringToFrontBtn}
+                      title={pm.bringToFrontBtn}
+                      className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md border border-rose-200 bg-white text-zinc-600 transition hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-35"
+                    >
+                      <ArrowUpToLine className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                  {selectedDecorActions?.canFlip && onToggleDecorFlipX && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onToggleDecorFlipX(selectedDecorActions.instanceId)
+                      }
+                      aria-pressed={selectedDecorActions.flipX}
+                      aria-label={pm.flipHorizontalBtn}
+                      title={pm.flipHorizontalBtn}
+                      className={`inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md border transition ${
+                        selectedDecorActions.flipX
+                          ? 'border-rose-500 bg-rose-500 text-white'
+                          : 'border-rose-200 bg-white text-zinc-600 hover:text-rose-600'
+                      }`}
+                    >
+                      <FlipHorizontal2 className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
               </div>
+
+              {renderCustomTextEditor()}
 
               {selectedTargetDualColor && onChangeColorChannel && (
                 <div
@@ -1820,7 +2113,10 @@ export function SwatchPanel({
             {selectedTargetPattern && onChangeTargetPattern && (
               <div>
                 <div className="mb-1.5 flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-semibold text-zinc-600">
+                  <span
+                    title={pm.ribbonPatternHint}
+                    className="text-[11px] font-semibold text-zinc-600"
+                  >
                     {pm.ribbonPatternTitle}
                     {selectedTargetDualColor
                       ? ` (${
@@ -1829,9 +2125,6 @@ export function SwatchPanel({
                             : selectedTargetDualColor.primaryLabel
                         })`
                       : ''}
-                  </span>
-                  <span className="text-[10px] text-zinc-400">
-                    {pm.ribbonPatternHint}
                   </span>
                 </div>
                 <div className="grid grid-cols-3 gap-1.5">
@@ -1957,11 +2250,11 @@ export function SwatchPanel({
             {/* 顏料 3：常用色（6 色） */}
             <div>
               <div className="mb-1 flex items-center justify-between gap-2">
-                <span className="text-[11px] font-semibold text-zinc-600">
+                <span
+                  title={pm.commonColorsHint}
+                  className="text-[11px] font-semibold text-zinc-600"
+                >
                   {pm.commonColorsTitle}
-                </span>
-                <span className="text-[10px] text-zinc-400">
-                  {pm.commonColorsHint}
                 </span>
               </div>
               <div className="grid grid-cols-6 gap-1">

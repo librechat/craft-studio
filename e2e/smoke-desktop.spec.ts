@@ -17,7 +17,7 @@ test.describe('桌機核心主線：免上傳試玩、三層絲帶邊框、6 款
     await waitForStudioReady(page);
 
     // 1. 初始狀態確認：示範小卡載入、復原／反復原停用、僅顯示 2 種主流風格（暫時隱藏奶油膠）
-    await expect(page.getByText('示範小卡').first()).toBeVisible();
+    await expect(page.locator('img[alt="示範無版權小卡"]')).toBeVisible();
     await expect(page.getByRole('button', { name: '復原上一步' })).toBeDisabled();
     await expect(page.getByRole('button', { name: '反復原下一步' })).toBeDisabled();
     await expect(visibleOf(page.getByRole('button', { name: /絲帶痛卡套/ }))).toBeVisible();

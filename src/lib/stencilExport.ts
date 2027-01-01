@@ -25,6 +25,7 @@ import {
   buildCraftActionSteps,
   getEssentialToolsPrintLine,
 } from '@/lib/craftGuide';
+import { sanitizeCustomStickerText } from '@/lib/customTextSticker';
 import {
   computeAspectFitBox,
   CUSTOM_ACCESSORY_BASE_BOX,
@@ -37,7 +38,10 @@ import {
 } from '@/lib/pdfBuilder';
 import { hoistSvgDefs } from '@/lib/ribbonPatterns';
 import { resolveWatermarkHost } from '@/lib/siteOrigin';
-import { buildTwoLayerSvgStrings } from '@/lib/svgRenderer';
+import {
+  buildOrderedCanvasItemChunks,
+  buildTwoLayerSvgStrings,
+} from '@/lib/svgRenderer';
 import type {
   AccessoryTypeId,
   CardDesignState,
@@ -159,7 +163,9 @@ export function buildStencilPlacementRows(
 
     const accessoryName = isCustom
       ? customAsset?.name || item.label.replace(/\s+#\d+$/, '') || localizedAcc.name
-      : localizedAcc.name;
+      : item.typeId === 'sticker_custom_text'
+        ? `${localizedAcc.shortName}「${sanitizeCustomStickerText(item.customText)}」`
+        : localizedAcc.name;
 
     return {
       index: idx + 1,
@@ -422,15 +428,14 @@ export async function renderB8StencilSheet(
   const paletteInfo = getLocalizedPaletteInfo(activePalette, locale);
   const placements = buildStencilPlacementRows(design, customAssets, carrier, locale);
 
-  // 平行載入：分層純淨 SVG（含出血邊）、（選用）本機小卡圖、自定義配件圖與全版透明片
-  const {
-    decorSvg,
-    borderDecorSvg,
-    borderShadowSvg,
-    itemDecorSvg,
-    itemShadowSvg,
-    bleed,
-  } = buildTwoLayerSvgStrings(design, carrier.exportBleed, carrier);
+  // 平行載入：分層純淨 SVG + 統一 Z-Index 交錯區塊（含出血邊）、（選用）本機小卡圖、自定義配件圖與全版透明片
+  const { borderDecorSvg, borderShadowSvg, itemShadowSvg, bleed } =
+    buildTwoLayerSvgStrings(design, carrier.exportBleed, carrier);
+  const orderedChunks = buildOrderedCanvasItemChunks(
+    design,
+    carrier.exportBleed,
+    carrier
+  );
 
   const usedCustomAssetIds = Array.from(
     new Set(
@@ -450,21 +455,23 @@ export async function renderB8StencilSheet(
   );
 
   const [
-    decorImg,
     borderShadowImg,
     borderDecorImg,
     itemShadowImg,
-    itemDecorImg,
+    chunkSvgImages,
     photoImg,
     customAssetEntries,
     overlayImg,
     builtinIconEntries,
   ] = await Promise.all([
-    loadSvgStringAsImage(decorSvg),
     loadSvgStringAsImage(borderShadowSvg),
     loadSvgStringAsImage(borderDecorSvg),
     loadSvgStringAsImage(itemShadowSvg),
-    loadSvgStringAsImage(itemDecorSvg),
+    Promise.all(
+      orderedChunks.map((chunk) =>
+        chunk.kind === 'svg' ? loadSvgStringAsImage(chunk.svg) : Promise.resolve(null)
+      )
+    ),
     includePhotoInReference && imageUrl
       ? loadImageElement(imageUrl).catch(() => null)
       : Promise.resolve(null),
@@ -851,21 +858,27 @@ export async function renderB8StencilSheet(
   ctx.drawImage(itemShadowImg, leftSvgX, leftSvgY, svgW, svgH);
   ctx.restore();
 
-  if (isGray) {
-    const grayItemDecor = rasterizeGrayscaleCanvas(itemDecorImg, svgW, svgH, {
-      softenForTrace: false,
-    });
-    ctx.drawImage(grayItemDecor, leftSvgX, leftSvgY, svgW, svgH);
-  } else {
-    ctx.drawImage(itemDecorImg, leftSvgX, leftSvgY, svgW, svgH);
-  }
+  // 左側：依 design.decorItems 統一 Z-Index 交錯繪製向量與自定義上傳配件（CP2+CP3）
+  orderedChunks.forEach((chunk, chunkIdx) => {
+    if (chunk.kind === 'svg') {
+      const img = chunkSvgImages[chunkIdx];
+      if (!img) return;
+      if (isGray) {
+        const grayChunk = rasterizeGrayscaleCanvas(img, svgW, svgH, {
+          softenForTrace: false,
+        });
+        ctx.drawImage(grayChunk, leftSvgX, leftSvgY, svgW, svgH);
+      } else {
+        ctx.drawImage(img, leftSvgX, leftSvgY, svgW, svgH);
+      }
+      return;
+    }
 
-  // 左側：繪製自定義上傳配件（置於 Multiply 陰影層之上，維持原始圖片透明度與銳利度）
-  for (const item of design.decorItems) {
-    if (item.typeId !== 'custom_image' || !item.customAssetId) continue;
+    const item = chunk.item;
+    if (!item.customAssetId) return;
     const asset = customAssets[item.customAssetId];
     const srcImg = loadedCustomImages.get(item.customAssetId);
-    if (!asset || !srcImg) continue;
+    if (!asset || !srcImg) return;
 
     const box = computeAspectFitBox(
       asset.naturalWidth,
@@ -885,14 +898,15 @@ export async function renderB8StencilSheet(
           { softenForTrace: false }
         )
       : baseDrawable;
+    const sx = item.flipX ? -item.scale : item.scale;
 
     ctx.save();
     ctx.translate(leftOuterX + item.x * scaleX, cardsY + item.y * scaleY);
     ctx.rotate((item.rotation * Math.PI) / 180);
-    ctx.scale(item.scale, item.scale);
+    ctx.scale(sx, item.scale);
     ctx.drawImage(finalDrawable, -drawW / 2, -drawH / 2, drawW, drawH);
     ctx.restore();
-  }
+  });
 
   ctx.restore(); // 結束左半欄 clip
 
@@ -966,27 +980,41 @@ export async function renderB8StencilSheet(
     ctx.restore();
   }
 
-  // 淡化描圖裝飾層（純白底上透出清晰輪廓，利於隔著硬卡套描繪／貼合）
+  // 淡化描圖裝飾層（純白底上透出清晰輪廓，利於隔著硬卡套描繪／貼合；與左側一致之統一 Z-Index）
   const rightSvgX = rightOuterX - bleedPxX;
   const rightSvgY = cardsY - bleedPxY;
 
   ctx.save();
   ctx.globalAlpha = isGray ? 0.34 : 0.38;
   if (isGray) {
-    const grayTrace = rasterizeGrayscaleCanvas(decorImg, svgW, svgH, {
+    const grayBorderTrace = rasterizeGrayscaleCanvas(borderDecorImg, svgW, svgH, {
       softenForTrace: true,
     });
-    ctx.drawImage(grayTrace, rightSvgX, rightSvgY, svgW, svgH);
+    ctx.drawImage(grayBorderTrace, rightSvgX, rightSvgY, svgW, svgH);
   } else {
-    ctx.drawImage(decorImg, rightSvgX, rightSvgY, svgW, svgH);
+    ctx.drawImage(borderDecorImg, rightSvgX, rightSvgY, svgW, svgH);
   }
 
-  // 右側淡化描圖層：同步繪出自定義上傳配件輪廓（利於隔著硬卡套精準對位黏貼）
-  for (const item of design.decorItems) {
-    if (item.typeId !== 'custom_image' || !item.customAssetId) continue;
+  orderedChunks.forEach((chunk, chunkIdx) => {
+    if (chunk.kind === 'svg') {
+      const img = chunkSvgImages[chunkIdx];
+      if (!img) return;
+      if (isGray) {
+        const grayChunk = rasterizeGrayscaleCanvas(img, svgW, svgH, {
+          softenForTrace: true,
+        });
+        ctx.drawImage(grayChunk, rightSvgX, rightSvgY, svgW, svgH);
+      } else {
+        ctx.drawImage(img, rightSvgX, rightSvgY, svgW, svgH);
+      }
+      return;
+    }
+
+    const item = chunk.item;
+    if (!item.customAssetId) return;
     const asset = customAssets[item.customAssetId];
     const srcImg = loadedCustomImages.get(item.customAssetId);
-    if (!asset || !srcImg) continue;
+    if (!asset || !srcImg) return;
 
     const box = computeAspectFitBox(
       asset.naturalWidth,
@@ -1006,14 +1034,15 @@ export async function renderB8StencilSheet(
           { softenForTrace: true }
         )
       : baseDrawable;
+    const sx = item.flipX ? -item.scale : item.scale;
 
     ctx.save();
     ctx.translate(rightOuterX + item.x * scaleX, cardsY + item.y * scaleY);
     ctx.rotate((item.rotation * Math.PI) / 180);
-    ctx.scale(item.scale, item.scale);
+    ctx.scale(sx, item.scale);
     ctx.drawImage(traceDrawable, -drawW / 2, -drawH / 2, drawW, drawH);
     ctx.restore();
-  }
+  });
   ctx.restore();
 
   // 外框 76×101mm 硬卡套外緣參考點線

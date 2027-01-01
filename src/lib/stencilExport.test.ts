@@ -67,22 +67,22 @@ describe('stencilExport (M5 1:1 physical B8 A4 stencil geometry)', () => {
       ...step2.design,
       decorItems: step2.design.decorItems.map((i) =>
         i.instanceId === step2.addedItem?.instanceId
-          ? { ...i, tintEnabled: true, color: '#2563EB' }
+          ? { ...i, tintEnabled: true, tintStrength: 0.8, color: '#2563EB' }
           : i
       ),
     };
 
     const rows = buildStencilPlacementRows(design, { [asset.assetId]: asset });
-    const untintedRow = rows.find((r) => r.instanceId === step1.addedItem?.instanceId)!;
+    const plainRow = rows.find((r) => r.instanceId === step1.addedItem?.instanceId)!;
     const tintedRow = rows.find((r) => r.instanceId === step2.addedItem?.instanceId)!;
 
-    expect(untintedRow.accessoryName).toBe('手作愛心羽翼');
-    expect(untintedRow.isOriginalImage).toBe(true);
-    expect(untintedRow.colorName).toBe('原圖原色');
+    expect(plainRow.accessoryName).toBe('手作愛心羽翼');
+    expect(plainRow.isOriginalImage).toBe(true);
+    expect(plainRow.colorName).toBe('原圖原色');
 
     expect(tintedRow.accessoryName).toBe('手作愛心羽翼');
     expect(tintedRow.isOriginalImage).toBe(false);
-    expect(tintedRow.colorName).toContain('偏色');
     expect(tintedRow.hex).toBe('#2563EB');
+    expect(tintedRow.colorName).toContain('偏色');
   });
 });

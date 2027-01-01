@@ -42,16 +42,17 @@ test.describe('本機上傳、隱私零外傳契約、自定義素材與 Indexed
       page.getByRole('alert').filter({ hasText: '請選擇圖片檔案' })
     ).toBeVisible();
 
-    // 2. 上傳本機小卡 PNG → 確認顯示「本機小卡」與「示範圖」切換鈕
+    // 2. 上傳本機小卡 PNG → 確認頂欄「上傳小卡」切換為「更換小卡」，且畫布無多餘示範標籤或安全區按鈕
     await photoInput.setInputFiles({
       name: 'idol-card.png',
       mimeType: 'image/png',
       buffer: createDemoPhotocardPng(),
     });
-    await expect(page.getByText('本機小卡', { exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: '示範圖' })).toBeVisible();
+    await expect(page.locator('header').getByRole('button', { name: /^(更換小卡|換圖)$/ })).toBeVisible();
+    await expect(page.getByText('本機小卡', { exact: true })).toHaveCount(0);
+    await expect(page.getByText(/臉部安全區/)).toHaveCount(0);
 
-    // 3. 上傳自定義去背 PNG 配件 → 自動放到畫板（保留原透明度）並可加入配件列
+    // 3. 上傳自定義去背 PNG 配件 → 自動放到畫板（保留原透明度、無額外描邊，預設原圖色彩）
     const customStickerInput = page
       .locator('input[aria-label="上傳自定義透明去背配件圖"]')
       .first();
@@ -61,7 +62,7 @@ test.describe('本機上傳、隱私零外傳契約、自定義素材與 Indexed
       buffer: createTransparentStickerPng(),
     });
     await expect(visibleOf(page.getByText('正在上色：oshi-badge #1'))).toBeVisible();
-    await expect(visibleOf(page.getByText('目前為原圖色彩'))).toBeVisible();
+    await expect(visibleOf(page.getByText('原圖色彩'))).toBeVisible();
 
     // 4. 上傳自定義全版透明片 PNG → 顯示於卡套內層且出現「底圖 / 透明片」切換
     const customOverlayInput = page
@@ -83,21 +84,30 @@ test.describe('本機上傳、隱私零外傳契約、自定義素材與 Indexed
     await waitForStudioReady(page);
 
     await expect(page.getByText(/已自動還原你上次編輯/)).toBeVisible();
-    await expect(page.getByText('本機小卡', { exact: true })).toBeVisible();
+    await expect(page.locator('header').getByRole('button', { name: /^(更換小卡|換圖)$/ })).toBeVisible();
     await expect(page.locator('img[alt="卡套內自定義透明片"]')).toBeVisible();
     await expect(
-      page.locator('svg[aria-label="自定義上傳裝飾配件圖層"] image')
+      page.locator('svg[aria-label="B8 硬卡套裝飾圖層"] g[data-custom-decor="true"] image')
     ).toHaveCount(1);
 
-    // 6. 點擊「恢復預設」清空所有本機暫存 → 再次重整確認維持全新預設
-    await page.getByRole('button', { name: '恢復預設' }).click();
-    await expect(page.getByText('示範小卡', { exact: true })).toBeVisible();
+    // 6. 點擊頂欄「重置全部內容」圖示 → 先彈出二次確認視窗（按取消不會清空，按確定重置才清空）
+    await page.getByRole('button', { name: '重置全部內容' }).click();
+    const resetDialog = page.getByRole('dialog', { name: '確定要重置全部內容？' });
+    await expect(resetDialog).toBeVisible();
+    await resetDialog.getByRole('button', { name: '取消' }).click();
+    await expect(resetDialog).toHaveCount(0);
+    await expect(page.locator('img[alt="卡套內自定義透明片"]')).toBeVisible();
+
+    await page.getByRole('button', { name: '重置全部內容' }).click();
+    await expect(resetDialog).toBeVisible();
+    await resetDialog.getByRole('button', { name: '確定重置' }).click();
+    await expect(page.locator('header').getByRole('button', { name: /^(上傳小卡|上傳)$/ })).toBeVisible();
     await expect(page.locator('img[alt="卡套內自定義透明片"]')).toHaveCount(0);
 
     await page.waitForTimeout(450);
     await page.reload();
     await waitForStudioReady(page);
-    await expect(page.getByText('示範小卡', { exact: true })).toBeVisible();
+    await expect(page.locator('header').getByRole('button', { name: /^(上傳小卡|上傳)$/ })).toBeVisible();
     await expect(page.locator('img[alt="卡套內自定義透明片"]')).toHaveCount(0);
 
     // 強制隱私斷言：整個流程絕無任何圖片外傳封包

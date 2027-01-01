@@ -87,17 +87,17 @@ describe('materialResolver', () => {
       '#00FF00'
     );
 
-    // 未偏色的自定義配件不應把預設 hex 洩漏為額外自訂色
+    // 未開偏色的自定義配件不應把預設 hex 洩漏為額外自訂色
     expect(
       collectExtraBoardHexes(withCustom, ['#E87996', '#5B3A82', '#F3C969'])
     ).not.toContain('#00FF00');
 
-    // 開啟偏色並加上全版透明片
+    // 開啟偏色濾鏡（tintEnabled: true）並加上全版透明片
     const tintedDesign = {
       ...withCustom,
       decorItems: withCustom.decorItems.map((i) =>
         i.instanceId === addedItem?.instanceId
-          ? { ...i, tintEnabled: true, color: '#2288EE' }
+          ? { ...i, tintEnabled: true, tintStrength: 0.85, color: '#2288EE' }
           : i
       ),
     };
@@ -115,7 +115,7 @@ describe('materialResolver', () => {
     const list = resolveMaterialSummary(tintedDesign, overlay);
     const customMat = list.find((m) => m.id === 'mat-decor-custom_image');
     expect(customMat?.itemName).toContain('應援小兔');
-    expect(customMat?.itemName).toContain('偏色');
+    expect(customMat?.suggestedHex).toBe('#2288EE');
     expect(customMat?.quantityHint).toBe('共 1 件');
 
     const overlayMat = list.find((m) => m.id === 'mat-custom-overlay');

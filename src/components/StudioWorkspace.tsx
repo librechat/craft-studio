@@ -41,6 +41,7 @@ import { createBuiltinOverlayState } from '@/data/overlayPresets';
 import {
   addAccessoryInstance,
   addCustomAccessoryInstance,
+  bringDecorItemToFront,
   clampDecorPosition,
   clampDecorScale,
   createTemplateDesign,
@@ -48,6 +49,8 @@ import {
   pushRecentCustomColor,
   recolorDesignPreservingLayout,
   recolorDesignWithPalette,
+  toggleDecorFlipX,
+  updateDecorCustomText,
   updateRibbonBorderConfig,
 } from '@/data/templates';
 import { resolveStaticRoute } from '@/lib/adsense';
@@ -69,16 +72,27 @@ import {
   type ExportBlueprintResult,
 } from '@/lib/exportCard';
 import {
+  DEFAULT_CUSTOM_STICKER_TEXT,
+  normalizeCustomTextFont,
+} from '@/lib/customTextSticker';
+import {
   clampOverlayOpacity,
   clampTintStrength,
   loadLocalImageElement,
   purgeTintCacheForUrl,
 } from '@/lib/imageTint';
+import { collectTopDesignSwatches } from '@/lib/materialResolver';
+import {
+  decodeSavedRecipeEntry,
+  deleteSavedRecipe,
+  loadSavedRecipes,
+  saveRecipeToCollection,
+  type SavedRecipeEntry,
+} from '@/lib/savedRecipes';
 import {
   buildCustomAssetMediaKey,
   clearAllLocalCacheIdb,
   computeNextCustomAssetSeq,
-  deleteCachedMediaBlob,
   loadWorkspaceFromIdb,
   MEDIA_KEY_OVERLAY,
   MEDIA_KEY_PHOTOCARD,
@@ -119,9 +133,11 @@ import {
 import type {
   AccessoryTypeId,
   BuiltinOverlayPresetId,
+  CanvasBackgroundId,
   CardDesignState,
   CustomAccessoryAsset,
   CustomOverlayState,
+  CustomTextFontId,
   DecorColorChannel,
   InnerLayerControlMode,
   PhotoTransform,
@@ -234,6 +250,10 @@ export function StudioWorkspace({
   const [recentCustomColors, setRecentCustomColors] = useState<string[]>([]);
   const [paintedColorHistory, setPaintedColorHistory] =
     useState<PaintedColorHistory>(EMPTY_PAINTED_COLOR_HISTORY);
+  // CP7：畫布背景切換（直接同步至 PNG 設計圖匯出底色，獨立偏好狀態不干擾 Undo）
+  const [canvasBg, setCanvasBg] = useState<CanvasBackgroundId>('craft_mat');
+  // CP4：本機「我的配方收藏」（最多 5 組命名草稿，獨立儲存不隨恢復預設刪除）
+  const [savedRecipes, setSavedRecipes] = useState<SavedRecipeEntry[]>([]);
 
   // 右側面板分頁（全域整卡配方 vs. 單件換色）與手機／窄版 4 格三段高度抽屜狀態（收合 0% / 標準 35% / 加高 62%）
   const [colorPanelTab, setColorPanelTab] =
@@ -253,7 +273,7 @@ export function StudioWorkspace({
 
   const [isExtracting, setIsExtracting] = useState<boolean>(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [showSafeZone, setShowSafeZone] = useState<boolean>(false);
+  const [resetConfirmOpen, setResetConfirmOpen] = useState<boolean>(false);
 
   // Milestone 4：PNG 施工圖匯出與社群分享彈窗狀態
   const [exportModalOpen, setExportModalOpen] = useState<boolean>(false);
@@ -286,7 +306,10 @@ export function StudioWorkspace({
   } = useUndoHistory<WorkspaceSnapshot>(createDefaultWorkspaceSnapshot, {
     limit: DEFAULT_HISTORY_LIMIT,
     shortcutsEnabled:
-      !exportModalOpen && !stencilModalOpen && activeInfoModal === null,
+      !exportModalOpen &&
+      !stencilModalOpen &&
+      !resetConfirmOpen &&
+      activeInfoModal === null,
   });
 
   const {
@@ -382,6 +405,22 @@ export function StudioWorkspace({
     const cleanOriginPath = `${window.location.origin}${window.location.pathname}`;
     setShareBaseUrl(cleanOriginPath);
     setPublicSiteUrl(resolvePublicSiteUrl());
+    setSavedRecipes(loadSavedRecipes());
+    try {
+      const storedBg = window.localStorage.getItem('mirudeck:canvas-bg:v1');
+      if (
+        storedBg === 'craft_mat' ||
+        storedBg === 'navy_velvet' ||
+        storedBg === 'forest_velvet' ||
+        storedBg === 'pure_white'
+      ) {
+        setCanvasBg(storedBg);
+      } else if (storedBg === 'dark_velvet') {
+        setCanvasBg('navy_velvet');
+      }
+    } catch {
+      // ignore storage restriction
+    }
 
     const rawParam = extractRecipeParamFromSearch(window.location.search);
     if (rawParam) {
@@ -502,6 +541,7 @@ export function StudioWorkspace({
           customAssets: restoredMap,
           customOverlay: restoredOverlay,
         });
+        setCanvasBg(restored.canvasBg);
         if (restored.recentCustomColors.length > 0) {
           setRecentCustomColors(restored.recentCustomColors);
           setPaintedColorHistory(
@@ -583,6 +623,7 @@ export function StudioWorkspace({
         activeCuratedPaletteId,
         customRecipeHexes,
         isCustomRecipeActive,
+        canvasBg,
         recentCustomColors,
         photoMeta: {
           hasUploadedPhoto: cardSource.source === 'file',
@@ -614,6 +655,7 @@ export function StudioWorkspace({
   }, [
     activeCuratedPaletteId,
     activePaletteStyleId,
+    canvasBg,
     cardSource.fileName,
     cardSource.source,
     customAssets,
@@ -763,9 +805,11 @@ export function StudioWorkspace({
       return {
         label: null,
         color: null,
+        decorActions: undefined,
         dualColor: undefined,
         ribbonPattern: undefined,
         tintInfo: undefined,
+        textInfo: undefined,
       };
     }
     if (effectiveTarget.kind === 'custom_overlay') {
@@ -779,6 +823,7 @@ export function StudioWorkspace({
           ? `${messages.overlay.sectionTitle}（${overlayName}）`
           : null,
         color: customOverlay?.tintColor ?? null,
+        decorActions: undefined,
         dualColor: undefined,
         ribbonPattern: undefined,
         tintInfo: customOverlay
@@ -788,6 +833,7 @@ export function StudioWorkspace({
               tintStrength: customOverlay.tintStrength,
             }
           : undefined,
+        textInfo: undefined,
       };
     }
     if (effectiveTarget.kind === 'border_segment') {
@@ -807,17 +853,21 @@ export function StudioWorkspace({
             )
           : null,
         color: seg?.color ?? null,
+        decorActions: undefined,
         dualColor: undefined,
         ribbonPattern: supportsPattern
           ? normalizeRibbonPattern(seg?.pattern)
           : undefined,
         tintInfo: undefined,
+        textInfo: undefined,
       };
     }
-    const item = design.decorItems.find(
+    const itemIndex = design.decorItems.findIndex(
       (i) => i.instanceId === effectiveTarget.instanceId
     );
+    const item = itemIndex >= 0 ? design.decorItems[itemIndex] : undefined;
     const isCustom = item?.typeId === 'custom_image';
+    const isCustomText = item?.typeId === 'sticker_custom_text';
     const def = item ? ACCESSORY_REGISTRY[item.typeId] : undefined;
     const localizedAcc = item
       ? getLocalizedAccessory(item.typeId, locale)
@@ -841,6 +891,14 @@ export function StudioWorkspace({
     return {
       label: item ? getLocalizedDecorItemLabel(item, locale) : null,
       color: activeColor,
+      decorActions: item
+        ? {
+            instanceId: item.instanceId,
+            isTopLayer: itemIndex === design.decorItems.length - 1,
+            canFlip: !def?.disableFlip,
+            flipX: Boolean(item.flipX) && !def?.disableFlip,
+          }
+        : undefined,
       dualColor:
         item && dualSpec
           ? {
@@ -854,13 +912,21 @@ export function StudioWorkspace({
             }
           : undefined,
       ribbonPattern,
-      tintInfo: isCustom
-        ? {
-            isTintable: true,
-            tintEnabled: Boolean(item.tintEnabled),
-            tintStrength: item.tintStrength ?? 0.8,
-          }
-        : undefined,
+      tintInfo:
+        isCustom && item
+          ? {
+              isTintable: true,
+              tintEnabled: Boolean(item.tintEnabled),
+              tintStrength: item.tintStrength ?? 0.8,
+            }
+          : undefined,
+      textInfo:
+        isCustomText && item
+          ? {
+              text: item.customText ?? DEFAULT_CUSTOM_STICKER_TEXT,
+              fontStyle: normalizeCustomTextFont(item.textFontStyle),
+            }
+          : undefined,
     };
   }, [
     customOverlay,
@@ -941,7 +1007,7 @@ export function StudioWorkspace({
     return true;
   };
 
-  /** 關閉目前選取之自定義配件或全版透明片的偏色濾鏡（恢復原圖色彩） */
+  /** 關閉目前選取之自定義配件／全版透明片的偏色濾鏡（恢復原圖色彩） */
   const handleClearTargetTint = () => {
     pendingAppliedCustomHexRef.current = null;
     if (!effectiveTarget) return;
@@ -955,6 +1021,7 @@ export function StudioWorkspace({
       }));
       return;
     }
+
     if (effectiveTarget.kind === 'decor_item') {
       commitWorkspace((prev) => ({
         ...prev,
@@ -971,7 +1038,7 @@ export function StudioWorkspace({
     }
   };
 
-  /** 調整目前選取之自定義配件或全版透明片的偏色強度 */
+  /** 調整目前選取之自定義配件／全版透明片的偏色強度 */
   const handleChangeTargetTintStrength = (strength: number) => {
     const safe = clampTintStrength(strength);
     if (!effectiveTarget) return;
@@ -988,6 +1055,7 @@ export function StudioWorkspace({
       );
       return;
     }
+
     if (effectiveTarget.kind === 'decor_item') {
       commitWorkspace(
         (prev) => ({
@@ -1002,9 +1070,102 @@ export function StudioWorkspace({
             ),
           },
         }),
-        { coalesceKey: `slider:decor-tint-strength:${effectiveTarget.instanceId}` }
+        { coalesceKey: `slider:decor-tint:${effectiveTarget.instanceId}` }
       );
     }
+  };
+
+  /** CP5：更新自訂短字貼紙文字與字型 */
+  const handleChangeTargetCustomText = (
+    text: string,
+    fontStyle?: CustomTextFontId
+  ) => {
+    if (!effectiveTarget || effectiveTarget.kind !== 'decor_item') return;
+    commitWorkspace(
+      (prev) => ({
+        ...prev,
+        design: updateDecorCustomText(
+          prev.design,
+          effectiveTarget.instanceId,
+          text,
+          fontStyle
+        ),
+      }),
+      { coalesceKey: `decor:custom-text:${effectiveTarget.instanceId}` }
+    );
+  };
+
+  /** CP7：切換畫布背景並保存偏好（同步控制 PNG 匯出底色） */
+  const handleChangeCanvasBg = (nextBg: CanvasBackgroundId) => {
+    setCanvasBg(nextBg);
+    try {
+      window.localStorage.setItem('mirudeck:canvas-bg:v1', nextBg);
+    } catch {
+      // ignore storage restriction
+    }
+  };
+
+  /** CP4：儲存命名配方至本機收藏（最多 5 組，不含私人小卡與自訂上傳圖） */
+  const handleSaveNamedRecipe = (name: string): boolean => {
+    flushPendingCustomColor();
+    const previewColors = collectTopDesignSwatches(design, 5).map((s) => s.hex);
+    const res = saveRecipeToCollection({
+      name,
+      payload: {
+        design,
+        supportSeedHex,
+        supportSeedSource,
+        activePaletteStyleId,
+        builtinOverlay: customOverlay?.presetId
+          ? {
+              presetId: customOverlay.presetId,
+              opacity: customOverlay.opacity,
+              tintColor: customOverlay.tintColor,
+              tintStrength: customOverlay.tintStrength,
+            }
+          : null,
+      },
+      previewColors,
+      customRecipeHexes,
+      isCustomRecipeActive,
+      activeCuratedPaletteId,
+      canvasBg,
+    });
+    setSavedRecipes(res.list);
+    return res.ok;
+  };
+
+  /** CP4：套用已收藏配方（保留目前小卡底圖，且納入 Undo 歷史） */
+  const handleApplySavedRecipe = (entry: SavedRecipeEntry) => {
+    flushPendingCustomColor();
+    const decoded = decodeSavedRecipeEntry(entry);
+    if (!decoded) return;
+    const restoredBuiltinOverlay = hydrateSharedBuiltinOverlay(
+      decoded.builtinOverlay
+    );
+    commitWorkspace((prev) => ({
+      ...prev,
+      design: decoded.design,
+      supportSeedHex: decoded.supportSeedHex,
+      supportSeedSource: decoded.supportSeedSource,
+      activePaletteStyleId: decoded.activePaletteStyleId,
+      activeCuratedPaletteId: entry.activeCuratedPaletteId ?? null,
+      customRecipeHexes: entry.customRecipeHexes ?? null,
+      isCustomRecipeActive: Boolean(
+        entry.isCustomRecipeActive && entry.customRecipeHexes
+      ),
+      customOverlay: restoredBuiltinOverlay ?? null,
+    }));
+    if (entry.canvasBg) {
+      handleChangeCanvasBg(entry.canvasBg);
+    }
+    setSelectedTarget(null);
+    snapMobileDrawerFromTall();
+  };
+
+  /** CP4：刪除已收藏配方 */
+  const handleDeleteSavedRecipe = (id: string) => {
+    setSavedRecipes(deleteSavedRecipe(id));
   };
 
   /** 切換絲帶痛卡套三層邊框結構（底層大蕾絲／中層單雙層緞帶／內圈滾邊），開啟新層時自動選中該分區以便即時換色 */
@@ -1131,6 +1292,20 @@ export function StudioWorkspace({
     };
   }, [exportMenuOpen]);
 
+  // 按 Esc 關閉重置全部內容確認彈窗
+  useEffect(() => {
+    if (!resetConfirmOpen) return;
+    const handleKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setResetConfirmOpen(false);
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [resetConfirmOpen]);
+
   const handleHeaderPhotoChange = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (file) {
@@ -1152,12 +1327,19 @@ export function StudioWorkspace({
       setSelectedColorChannel('primary');
     }
     setSelectedTarget(target);
-    // 桌機右側自動切到「單件換色」；手機端點擊畫布「邊框」保留跳轉調色盤（方便換色與選緞帶花色），
-    // 點擊畫布「配件」則停留在目前分頁，改以情境快選色條免切頁換色
+    // 桌機右側自動切到「單件換色」；手機端點擊畫布「邊框」或「自訂文字貼紙」自動跳轉調色盤（方便換色、改字與切字型），
+    // 其餘畫布配件則停留在目前分頁，改以情境快選色條免切頁換色
     if (target || (customOverlay && innerControlMode === 'overlay')) {
       setColorPanelTab('part_color');
       if (target && options?.source === 'canvas' && !isMobileToolsCollapsed) {
-        if (target.kind === 'border_segment') {
+        const isCanvasCustomText =
+          target.kind === 'decor_item' &&
+          design.decorItems.some(
+            (item) =>
+              item.instanceId === target.instanceId &&
+              item.typeId === 'sticker_custom_text'
+          );
+        if (target.kind === 'border_segment' || isCanvasCustomText) {
           setMobileToolTab('palette');
         }
         snapMobileDrawerFromTall();
@@ -1278,27 +1460,6 @@ export function StudioWorkspace({
     trackEvent({
       name: 'upload_image',
       params: { source: 'file', extractedCount: 3 },
-    });
-  };
-
-  const handleResetToDemo = () => {
-    if (objectUrlRef.current) {
-      URL.revokeObjectURL(objectUrlRef.current);
-      objectUrlRef.current = null;
-    }
-    restoredPhotoUrlRef.current = null;
-    void deleteCachedMediaBlob(MEDIA_KEY_PHOTOCARD);
-    setErrorMessage(null);
-    photoTransformRef.current = DEFAULT_PHOTO_TRANSFORM;
-    replaceWorkspace((prev) => ({
-      ...prev,
-      photoTransform: DEFAULT_PHOTO_TRANSFORM,
-    }));
-    setInnerControlMode('photo');
-    setIsPhotoCropDirty(false);
-    setCardSource({
-      url: DEMO_CARD_URL,
-      source: 'demo',
     });
   };
 
@@ -1567,35 +1728,45 @@ export function StudioWorkspace({
     );
   };
 
-  const handleSetDecorScale = (instanceId: string, scale: number) => {
-    const clamped = clampDecorScale(scale);
+  /** CP1：單一縮放＋旋轉原子更新（整個拖拉手勢合併為 1 步 Undo 歷史） */
+  const handleTransformDecorItem = (
+    instanceId: string,
+    scale: number,
+    rotation: number
+  ) => {
+    const clampedScale = clampDecorScale(scale);
     commitWorkspace(
       (prev) => ({
         ...prev,
         design: {
           ...prev.design,
           decorItems: prev.design.decorItems.map((item) =>
-            item.instanceId === instanceId ? { ...item, scale: clamped } : item
+            item.instanceId === instanceId
+              ? { ...item, scale: clampedScale, rotation }
+              : item
           ),
         },
       }),
-      { coalesceKey: `decor:scale:${instanceId}` }
+      { coalesceKey: `decor:transform:${instanceId}` }
     );
   };
 
-  const handleSetDecorRotation = (instanceId: string, rotation: number) => {
-    commitWorkspace(
-      (prev) => ({
-        ...prev,
-        design: {
-          ...prev.design,
-          decorItems: prev.design.decorItems.map((item) =>
-            item.instanceId === instanceId ? { ...item, rotation } : item
-          ),
-        },
-      }),
-      { coalesceKey: `decor:rotate:${instanceId}` }
-    );
+  /** CP2：切換單一配件水平鏡像翻轉（文字貼紙自動忽略） */
+  const handleToggleDecorFlipX = (instanceId: string) => {
+    flushPendingCustomColor();
+    commitWorkspace((prev) => ({
+      ...prev,
+      design: toggleDecorFlipX(prev.design, instanceId),
+    }));
+  };
+
+  /** CP2：將單一配件置頂（移至陣列尾端，跨內建與自定義圖片統一 Z-Index） */
+  const handleBringDecorToFront = (instanceId: string) => {
+    flushPendingCustomColor();
+    commitWorkspace((prev) => ({
+      ...prev,
+      design: bringDecorItemToFront(prev.design, instanceId),
+    }));
   };
 
   const handleAddAccessory = (typeId: AccessoryTypeId) => {
@@ -1670,6 +1841,7 @@ export function StudioWorkspace({
                 ...item,
                 scale: sourceItem.scale,
                 rotation: sourceItem.rotation,
+                ...(sourceItem.flipX ? { flipX: true } : {}),
                 tintEnabled: sourceItem.tintEnabled,
                 tintStrength: sourceItem.tintStrength,
               }
@@ -1695,12 +1867,19 @@ export function StudioWorkspace({
               ...item,
               scale: sourceItem.scale,
               rotation: sourceItem.rotation,
+              ...(sourceItem.flipX ? { flipX: true } : {}),
               ...(sourceItem.accentColor
                 ? { accentColor: sourceItem.accentColor }
                 : {}),
               ...(sourceItem.pattern ? { pattern: sourceItem.pattern } : {}),
               ...(sourceItem.accentPattern
                 ? { accentPattern: sourceItem.accentPattern }
+                : {}),
+              ...(sourceItem.customText
+                ? { customText: sourceItem.customText }
+                : {}),
+              ...(sourceItem.textFontStyle
+                ? { textFontStyle: sourceItem.textFontStyle }
                 : {}),
             }
           : item
@@ -1994,6 +2173,7 @@ export function StudioWorkspace({
         activePalette,
         customAssets,
         customOverlay,
+        canvasBg,
         locale,
       });
       setExportResult(generated);
@@ -2251,14 +2431,24 @@ export function StudioWorkspace({
     onActivateCustomRecipe: handleActivateCustomRecipe,
     onChangeCustomRecipeColor: handleChangeCustomRecipeColor,
     onSelectCuratedPalette: handleSelectCuratedPalette,
+    savedRecipes,
+    hasCustomMediaOnBoard: nonShareableSummary.hasAny,
+    onSaveNamedRecipe: handleSaveNamedRecipe,
+    onApplySavedRecipe: handleApplySavedRecipe,
+    onDeleteSavedRecipe: handleDeleteSavedRecipe,
     selectedTarget: effectiveTarget,
     selectedTargetLabel: selectedTargetInfo.label,
     selectedTargetColor: selectedTargetInfo.color,
+    selectedDecorActions: selectedTargetInfo.decorActions,
+    onBringDecorToFront: handleBringDecorToFront,
+    onToggleDecorFlipX: handleToggleDecorFlipX,
     selectedTargetDualColor: selectedTargetInfo.dualColor,
     onChangeColorChannel: setSelectedColorChannel,
     selectedTargetPattern: selectedTargetInfo.ribbonPattern,
     onChangeTargetPattern: handleChangeTargetPattern,
     selectedTargetTintInfo: selectedTargetInfo.tintInfo,
+    selectedTargetTextInfo: selectedTargetInfo.textInfo,
+    onChangeTargetCustomText: handleChangeTargetCustomText,
     recentCustomColors,
     onPaintTargetColor: handlePaintTargetColor,
     onClearTargetTint: handleClearTargetTint,
@@ -2294,6 +2484,9 @@ export function StudioWorkspace({
     onToggleCreamGlueMode: handleToggleCreamGlueMode,
     onCycleSelectAccessoryType: handleCycleSelectAccessoryType,
     onAddAccessory: handleAddAccessory,
+    onBringDecorToFront: handleBringDecorToFront,
+    onToggleDecorFlipX: handleToggleDecorFlipX,
+    onChangeTargetCustomText: handleChangeTargetCustomText,
     onUploadCustomAccessory: (file: File) => {
       void handleUploadCustomAccessory(file);
     },
@@ -2304,20 +2497,20 @@ export function StudioWorkspace({
 
   return (
     <div className="mx-auto flex h-dvh max-w-6xl flex-col overflow-hidden lg:h-auto lg:min-h-dvh lg:overflow-visible lg:px-6 lg:py-5">
-      {/* 精簡統一頂欄（桌機＆手機一致：左側品牌＋隱私標章；右側說明按鈕＋語系切換＋復原／反復原＋上傳小卡＋匯出選單） */}
-      <header className="relative z-40 flex shrink-0 items-center justify-between gap-1 border-b border-[#efe2de] bg-white/95 px-2 py-2 backdrop-blur-xs sm:gap-2 sm:px-3 lg:mb-4 lg:rounded-2xl lg:border lg:px-4 lg:py-2.5 lg:shadow-2xs">
-        <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
-          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-rose-500 text-white shadow-2xs sm:h-8 sm:w-8 lg:h-9 lg:w-9">
+      {/* 精簡統一頂欄（桌機＆手機一致：左側品牌＋隱私標章；右側說明按鈕＋語系切換＋復原／反復原＋重置確認＋上傳小卡＋匯出選單） */}
+      <header className="relative z-40 flex shrink-0 items-center justify-between gap-1 border-b border-[#efe2de] bg-white/95 px-1.5 py-2 backdrop-blur-xs sm:gap-2 sm:px-3 lg:mb-4 lg:rounded-2xl lg:border lg:px-4 lg:py-2.5 lg:shadow-2xs">
+        <div className="flex min-w-0 items-center gap-1 sm:gap-2">
+          <div className="flex h-6.5 w-6.5 shrink-0 items-center justify-center rounded-xl bg-rose-500 text-white shadow-2xs sm:h-8 sm:w-8 lg:h-9 lg:w-9">
             <Sparkles className="h-3.5 w-3.5 sm:h-4 sm:w-4 lg:h-4.5 lg:w-4.5" />
           </div>
           <div className="min-w-0">
-            <h1 className="truncate text-[12px] font-bold tracking-tight text-zinc-900 sm:text-sm lg:text-base">
+            <h1
+              title={messages.header.brandSubtitle}
+              className="truncate text-[11.5px] font-bold tracking-tight text-zinc-900 sm:text-sm lg:text-base"
+            >
               <span className="sm:hidden">{messages.meta.brandTitleCompact}</span>
               <span className="hidden sm:inline">{messages.meta.brandTitleFull}</span>
             </h1>
-            <p className="hidden truncate text-[11px] text-zinc-500 lg:block">
-              {messages.header.brandSubtitle}
-            </p>
           </div>
           <span
             title={messages.meta.privacyDetail}
@@ -2328,8 +2521,8 @@ export function StudioWorkspace({
           </span>
         </div>
 
-        {/* 右側精簡動作鈕列：? 簡易說明 ＋ 語系切換 ＋ 復原／反復原 ＋ 上傳小卡 ＋ 匯出 */}
-        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+        {/* 右側精簡動作鈕列：? 簡易說明 ＋ 語系切換 ＋ 復原／反復原 ＋ 重置按鈕 ＋ 上傳小卡 ＋ 匯出 */}
+        <div className="flex shrink-0 items-center gap-0.5 sm:gap-1.5">
           <button
             type="button"
             onClick={() => {
@@ -2360,7 +2553,7 @@ export function StudioWorkspace({
                   : messages.header.undoEmptyTooltip
               }
               aria-label={messages.header.undo}
-              className="inline-flex h-7 w-7 cursor-pointer items-center justify-center text-zinc-700 transition hover:bg-rose-50 hover:text-rose-600 active:scale-95 disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-zinc-700 sm:h-8 sm:w-8"
+              className="inline-flex h-7 w-6.5 cursor-pointer items-center justify-center text-zinc-700 transition hover:bg-rose-50 hover:text-rose-600 active:scale-95 disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-zinc-700 sm:h-8 sm:w-8"
             >
               <Undo2 className="h-3.5 w-3.5" />
             </button>
@@ -2375,11 +2568,24 @@ export function StudioWorkspace({
                   : messages.header.redoEmptyTooltip
               }
               aria-label={messages.header.redo}
-              className="inline-flex h-7 w-7 cursor-pointer items-center justify-center text-zinc-700 transition hover:bg-rose-50 hover:text-rose-600 active:scale-95 disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-zinc-700 sm:h-8 sm:w-8"
+              className="inline-flex h-7 w-6.5 cursor-pointer items-center justify-center text-zinc-700 transition hover:bg-rose-50 hover:text-rose-600 active:scale-95 disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-zinc-700 sm:h-8 sm:w-8"
             >
               <Redo2 className="h-3.5 w-3.5" />
             </button>
           </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              setExportMenuOpen(false);
+              setResetConfirmOpen(true);
+            }}
+            aria-label={messages.header.resetWorkspaceAria}
+            title={messages.header.resetWorkspaceTooltip}
+            className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-xl border border-zinc-200 bg-zinc-50 text-zinc-600 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-600 active:scale-95 sm:h-8 sm:w-8"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+          </button>
 
           <input
             ref={headerPhotoInputRef}
@@ -2633,8 +2839,8 @@ export function StudioWorkspace({
                 ? messages.header.demoCardLabel
                 : `${messages.stage.localBadge}: ${cardSource.fileName ?? ''}`
             }
-            isDemo={cardSource.source === 'demo'}
             isToolsCollapsed={isMobileToolsCollapsed}
+            canvasBg={canvasBg}
             activeColorHex={ambientGlowHex}
             design={design}
             customAssets={customAssets}
@@ -2643,9 +2849,7 @@ export function StudioWorkspace({
             photoTransform={photoTransform}
             photoNaturalSize={photoNaturalSize}
             selectedTarget={selectedTarget}
-            showSafeZone={showSafeZone}
-            onToggleSafeZone={() => setShowSafeZone((prev) => !prev)}
-            onResetToDemo={handleResetToDemo}
+            onChangeCanvasBg={handleChangeCanvasBg}
             onChangeInnerControlMode={handleChangeInnerControlMode}
             onPhotoTransformChange={handlePhotoTransformChange}
             onPhotoZoomChange={handlePhotoZoomChange}
@@ -2658,8 +2862,8 @@ export function StudioWorkspace({
               handleSelectTarget(target, { source: 'canvas' })
             }
             onMoveDecorItem={handleMoveDecorItem}
-            onSetDecorScale={handleSetDecorScale}
-            onSetDecorRotation={handleSetDecorRotation}
+            onTransformDecorItem={handleTransformDecorItem}
+            onToggleDecorFlipX={handleToggleDecorFlipX}
             onDuplicateDecorItem={handleDuplicateDecorItem}
             onRemoveDecorItem={handleRemoveDecorItem}
             onFileDrop={handleSelectFile}
@@ -3003,6 +3207,55 @@ export function StudioWorkspace({
         mode={activeInfoModal}
         onClose={() => setActiveInfoModal(null)}
       />
+
+      {/* 頂欄重整按鈕二次確認彈窗：避免誤觸清除小卡與畫布設計（保留我的配方收藏） */}
+      {resetConfirmOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={messages.header.resetConfirmTitle}
+          onClick={() => setResetConfirmOpen(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/55 p-4 backdrop-blur-xs"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm overflow-hidden rounded-2xl border border-[#efe2dd] bg-white shadow-2xl"
+          >
+            <div className="flex items-start gap-3 p-5">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-600">
+                <RotateCcw className="h-5 w-5" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <h2 className="text-sm font-bold text-zinc-900">
+                  {messages.header.resetConfirmTitle}
+                </h2>
+                <p className="mt-1.5 text-xs leading-relaxed text-zinc-600">
+                  {messages.header.resetConfirmBody}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center justify-end gap-2 border-t border-zinc-100 bg-zinc-50/80 px-5 py-3">
+              <button
+                type="button"
+                onClick={() => setResetConfirmOpen(false)}
+                className="cursor-pointer rounded-xl border border-zinc-200 bg-white px-3.5 py-2 text-xs font-semibold text-zinc-700 transition hover:bg-zinc-100"
+              >
+                {messages.header.resetConfirmCancel}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setResetConfirmOpen(false);
+                  handleClearRestoredRecipe();
+                }}
+                className="cursor-pointer rounded-xl bg-rose-500 px-3.5 py-2 text-xs font-bold text-white shadow-2xs transition hover:bg-rose-600"
+              >
+                {messages.header.resetConfirmOk}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

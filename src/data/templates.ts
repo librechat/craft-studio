@@ -1,6 +1,12 @@
 import { ACCESSORY_REGISTRY, sanitizeHex } from '@/data/accessories';
 import { DEFAULT_CARRIER_GEOMETRY } from '@/lib/carrierGeometry';
 import {
+  DEFAULT_CUSTOM_STICKER_TEXT,
+  DEFAULT_CUSTOM_TEXT_FONT,
+  normalizeCustomTextFont,
+  sanitizeCustomStickerText,
+} from '@/lib/customTextSticker';
+import {
   DEFAULT_RIBBON_BORDER_CONFIG,
   normalizeRibbonBorderConfig,
 } from '@/lib/ribbonPatterns';
@@ -10,6 +16,7 @@ import type {
   CardDesignState,
   CarrierGeometry,
   CustomAccessoryAsset,
+  CustomTextFontId,
   DecorItemInstance,
   RibbonBorderConfig,
   TemplateDefinition,
@@ -443,6 +450,8 @@ export function recolorDesignPreservingLayout(
         return { ...item, color: accent };
       case 'sticker_letter_tag':
         return { ...item, color: primary };
+      case 'sticker_custom_text':
+        return { ...item, color: primary, accentColor: '#FFFFFF' };
       case 'custom_image':
         // 自定義上傳配件維持原色，僅在已主動開啟偏色濾鏡時才跟著更新偏色
         return item.tintEnabled
@@ -624,6 +633,12 @@ export function recolorDesignWithPalette(
         return { ...item, color: accent };
       case 'sticker_letter_tag':
         return { ...item, color: isDark || isY2k ? secondary : primary };
+      case 'sticker_custom_text':
+        return {
+          ...item,
+          color: isDark || isY2k ? secondary : primary,
+          accentColor: '#FFFFFF',
+        };
       case 'custom_image':
         // 自定義配件若使用者未開啟偏色濾鏡則保留原圖色彩，避免套 OKLCH 風格時誤蓋原圖
         return item.tintEnabled
@@ -809,6 +824,12 @@ export function addAccessoryInstance(
           ),
         }
       : {}),
+    ...(typeId === 'sticker_custom_text'
+      ? {
+          customText: DEFAULT_CUSTOM_STICKER_TEXT,
+          textFontStyle: DEFAULT_CUSTOM_TEXT_FONT,
+        }
+      : {}),
   };
 
   return {
@@ -855,4 +876,68 @@ export function removeAccessoryByType(
   }
 
   return { design, removedId: null };
+}
+
+/** 切換單一配件之水平鏡像翻轉狀態（文字貼紙等標記 disableFlip 者不變） */
+export function toggleDecorFlipX(
+  design: CardDesignState,
+  instanceId: string
+): CardDesignState {
+  let changed = false;
+  const nextItems = design.decorItems.map((item) => {
+    if (item.instanceId !== instanceId) return item;
+    if (ACCESSORY_REGISTRY[item.typeId]?.disableFlip) return item;
+    changed = true;
+    return {
+      ...item,
+      flipX: !item.flipX,
+    };
+  });
+  return changed ? { ...design, decorItems: nextItems } : design;
+}
+
+/** 將單一配件移至表層最上層（陣列尾端），已位於最上層時回傳原參考 */
+export function bringDecorItemToFront(
+  design: CardDesignState,
+  instanceId: string
+): CardDesignState {
+  const idx = design.decorItems.findIndex((i) => i.instanceId === instanceId);
+  if (idx === -1 || idx === design.decorItems.length - 1) return design;
+  const target = design.decorItems[idx];
+  const nextItems = [
+    ...design.decorItems.slice(0, idx),
+    ...design.decorItems.slice(idx + 1),
+    target,
+  ];
+  return { ...design, decorItems: nextItems };
+}
+
+/** 更新自訂文字貼紙之文字內容與／或字型風格 */
+export function updateDecorCustomText(
+  design: CardDesignState,
+  instanceId: string,
+  customText: string,
+  textFontStyle?: CustomTextFontId
+): CardDesignState {
+  let changed = false;
+  const nextItems = design.decorItems.map((item) => {
+    if (item.instanceId !== instanceId || item.typeId !== 'sticker_custom_text') {
+      return item;
+    }
+    const nextText = sanitizeCustomStickerText(customText, { allowEmpty: true });
+    const nextFont =
+      textFontStyle !== undefined
+        ? normalizeCustomTextFont(textFontStyle)
+        : normalizeCustomTextFont(item.textFontStyle);
+    if (item.customText === nextText && item.textFontStyle === nextFont) {
+      return item;
+    }
+    changed = true;
+    return {
+      ...item,
+      customText: nextText,
+      textFontStyle: nextFont,
+    };
+  });
+  return changed ? { ...design, decorItems: nextItems } : design;
 }

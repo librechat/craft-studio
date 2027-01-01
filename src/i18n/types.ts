@@ -51,6 +51,12 @@ export interface Messages {
     shareSub: string;
     languageAria: string;
     demoCardLabel: string;
+    resetWorkspaceAria: string;
+    resetWorkspaceTooltip: string;
+    resetConfirmTitle: string;
+    resetConfirmBody: string;
+    resetConfirmCancel: string;
+    resetConfirmOk: string;
   };
   banners: {
     dismissAria: string;
@@ -118,6 +124,21 @@ export interface Messages {
     deleteBtnAria: string;
     scaleHandleAria: string;
     rotateHandleAria: string;
+    canvasBgGroupAria: string;
+    canvasBgMenuTitle: string;
+    canvasBgLabels: {
+      craft_mat: string;
+      navy_velvet: string;
+      forest_velvet: string;
+      pure_white: string;
+    };
+    duplicateHandleAria: string;
+    duplicateHandleTitle: string;
+    duplicateLimitTitle: string;
+    removeHandleAria: string;
+    flipHandleAria: string;
+    scaleRotateHandleAria: string;
+    scaleRotateHandleTitle: string;
     zoomOverlayLabel: string;
     zoomPhotoLabel: string;
     zoomOverlayAria: string;
@@ -176,6 +197,25 @@ export interface Messages {
     tabPart: string;
     mobileSubRecipes: string;
     mobileSubCurated: string;
+    mobileSubSaved: string;
+    savedRecipesTitle: string;
+    savedRecipePlaceholder: string;
+    savedRecipeFullHint: string;
+    savedRecipeNameAria: string;
+    savedRecipeSaveBtn: string;
+    savedRecipeMediaNote: string;
+    savedRecipeEmpty: string;
+    savedRecipeDeleteBtn: string;
+    savedRecipeDeleteAria: string;
+    bringToFrontBtn: string;
+    flipHorizontalBtn: string;
+    customTextInputAria: string;
+    customTextFontGroupAria: string;
+    customTextFonts: {
+      rounded: string;
+      block: string;
+      serif: string;
+    };
     reExtractShort: string;
     reExtractBtn: string;
     reExtractTooltip: string;

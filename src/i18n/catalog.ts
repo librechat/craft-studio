@@ -284,6 +284,28 @@ const OVERLAY_PRESET_CATALOG: Record<
       description: 'Starlight holographic shimmer & diagonal sheen',
     },
   },
+  holo_prism: {
+    'zh-TW': {
+      name: '雷射全息膜',
+      shortName: '雷射膜',
+      description: '斜向霓虹稜鏡光束與細緻十字高光',
+    },
+    ja: {
+      name: 'プリズムシート',
+      shortName: 'プリズム',
+      description: '虹色の斜めプリズム＆細かなホロ反射',
+    },
+    ko: {
+      name: '레이저 프리즘',
+      shortName: '프리즘',
+      description: '사선 레인보우 프리즘 광택과 미세 반짝이',
+    },
+    en: {
+      name: 'Holo Prism',
+      shortName: 'Prism',
+      description: 'Diagonal rainbow prism beam with fine glints',
+    },
+  },
 };
 
 export function getLocalizedOverlayPreset(
@@ -701,6 +723,12 @@ const ACCESSORY_CATALOG: Record<
     ko: { name: '레터링 ANGEL', shortName: 'ANGEL' },
     en: { name: 'ANGEL Sticker', shortName: 'ANGEL' },
   },
+  sticker_custom_text: {
+    'zh-TW': { name: '自訂文字貼紙', shortName: '自訂字' },
+    ja: { name: 'カスタム文字シール', shortName: '文字入力' },
+    ko: { name: '커스텀 레터링', shortName: '글자입력' },
+    en: { name: 'Custom Text', shortName: 'Text' },
+  },
   custom_image: {
     'zh-TW': { name: '自定義配件', shortName: '自訂圖' },
     ja: { name: 'カスタムパーツ', shortName: 'カスタム' },
@@ -712,6 +740,13 @@ const ACCESSORY_CATALOG: Record<
 export const LOCALIZED_ACCESSORY_IDS = Object.keys(
   ACCESSORY_CATALOG
 ) as AccessoryTypeId[];
+
+const DUAL_TEXT_LABELS: LocalizedRecord<{ primary: string; accent: string }> = {
+  'zh-TW': { primary: '字色', accent: '描邊色' },
+  ja: { primary: '文字色', accent: 'ふち色' },
+  ko: { primary: '글자색', accent: '테두리' },
+  en: { primary: 'Text', accent: 'Outline' },
+};
 
 export function getLocalizedAccessory(
   typeId: AccessoryTypeId,
@@ -726,6 +761,9 @@ export function getLocalizedAccessory(
   }
   if (typeId === 'cream_crown') {
     return { ...base, dualColor: DUAL_CROWN_LABELS[locale] };
+  }
+  if (typeId === 'sticker_custom_text') {
+    return { ...base, dualColor: DUAL_TEXT_LABELS[locale] };
   }
   return base;
 }

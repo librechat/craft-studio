@@ -153,13 +153,25 @@ export type AccessoryTypeId =
   | 'sticker_washi_tape'
   | 'sticker_word_cute'
   | 'sticker_word_angel'
+  | 'sticker_custom_text'
   | 'custom_image';
 
-/** 內建卡套透明片預設款式（拍立得白邊／蕾絲窗框／閃膜） */
+/** 內建卡套透明片預設款式（拍立得白邊／蕾絲窗框／星幻閃膜／雷射全息膜） */
 export type BuiltinOverlayPresetId =
   | 'polaroid_frame'
   | 'lace_window'
-  | 'holo_sparkle';
+  | 'holo_sparkle'
+  | 'holo_prism';
+
+/** 畫布與匯出設計圖共用的背景主題（單一來源連動） */
+export type CanvasBackgroundId =
+  | 'craft_mat'
+  | 'navy_velvet'
+  | 'forest_velvet'
+  | 'pure_white';
+
+/** 輕量自訂短字貼紙字體風格（跨平台安全字型：圓體／黑體／明體，零外部下載） */
+export type CustomTextFontId = 'rounded' | 'block' | 'serif';
 
 /** 雙色配件之目前選色通道（主色／輔色） */
 export type DecorColorChannel = 'primary' | 'accent';
@@ -218,12 +230,18 @@ export interface DecorItemInstance {
   pattern?: RibbonPatternId;
   /** 雙色緞帶類配件（如雙層蝴蝶結）內層輔色花色（未指定視為 'solid'） */
   accentPattern?: RibbonPatternId;
+  /** 水平鏡像翻轉（自訂文字配件禁用，避免文字左右顛倒） */
+  flipX?: boolean;
   /** 當 typeId === 'custom_image' 時指向對應 CustomAccessoryAsset.assetId */
   customAssetId?: string;
-  /** 自定義配件是否啟用偏色濾鏡（預設 false 保留原色；點擊色票時自動啟用） */
+  /** 當 typeId === 'custom_image' 時：false 保留原圖色彩，true 時套用偏色濾鏡（無額外邊框） */
   tintEnabled?: boolean;
-  /** 自定義配件偏色濾鏡強度 0..1（預設 0.8） */
+  /** 當 typeId === 'custom_image' 時之偏色濾鏡強度（0.2..1，預設 0.8） */
   tintStrength?: number;
+  /** 當 typeId === 'sticker_custom_text' 時之自訂短字內容（1..12 字） */
+  customText?: string;
+  /** 當 typeId === 'sticker_custom_text' 時之貼紙字體風格 */
+  textFontStyle?: CustomTextFontId;
 }
 
 export interface AccessoryDefinition {
@@ -248,6 +266,8 @@ export interface AccessoryDefinition {
   };
   /** 是否支援緞帶花色／紋理（素色／滾金線／學院格／棋盤格／條紋／微透雪紡） */
   supportsRibbonPattern?: boolean;
+  /** 是否禁用水平翻轉（如自訂文字貼紙避免左右鏡像顛倒） */
+  disableFlip?: boolean;
   /** 舊版相容停用標記（仍可渲染舊連結／舊快取，但不於新配件庫顯示） */
   deprecated?: boolean;
   /** 新增同款配件時預設的邊緣安全落點（避開中央 65% 臉部區） */

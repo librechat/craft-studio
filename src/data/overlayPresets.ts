@@ -227,9 +227,93 @@ function buildHoloSparkleSvg(): string {
 </svg>`;
 }
 
+/** 4. 雷射全息膜（斜向虹彩霓虹棱鏡折射光帶＋邊緣幾何閃片，中央臉部區域維持低透明度不擋臉） */
+function buildHoloPrismSvg(): string {
+  const edgePrisms = [
+    { x: 34, y: 46, s: 1.0, rot: -15, fill: '#F9A8D4' },
+    { x: 308, y: 62, s: 0.95, rot: 20, fill: '#93C5FD' },
+    { x: 28, y: 170, s: 0.72, rot: 12, fill: '#A7F3D0' },
+    { x: 316, y: 196, s: 0.8, rot: -22, fill: '#FDE68A' },
+    { x: 32, y: 332, s: 0.85, rot: 18, fill: '#C4B5FD' },
+    { x: 314, y: 356, s: 0.78, rot: -14, fill: '#F9A8D4' },
+    { x: 52, y: 444, s: 1.05, rot: 8, fill: '#7DD3FC' },
+    { x: 292, y: 442, s: 1.0, rot: -18, fill: '#A7F3D0' },
+    { x: 144, y: 26, s: 0.7, rot: 0, fill: '#FDE68A' },
+    { x: 214, y: 464, s: 0.72, rot: 15, fill: '#C4B5FD' },
+  ]
+    .map(
+      (p) => `<g transform="translate(${p.x} ${p.y}) rotate(${p.rot}) scale(${p.s})">
+        <polygon points="0,-13 9,0 0,13 -9,0" fill="${p.fill}" fill-opacity="0.46" stroke="#FFFFFF" stroke-opacity="0.88" stroke-width="1.15" stroke-linejoin="round"/>
+        <polygon points="0,-7 4.6,0 0,7 -4.6,0" fill="#FFFFFF" fill-opacity="0.72"/>
+      </g>`
+    )
+    .join('');
+
+  const microGlints = [
+    [66, 34, 5.5],
+    [276, 40, 5.2],
+    [22, 110, 4.8],
+    [324, 124, 5.0],
+    [24, 268, 4.5],
+    [322, 276, 5.2],
+    [30, 406, 5.0],
+    [316, 412, 4.8],
+    [110, 466, 5.5],
+    [252, 460, 5.0],
+  ]
+    .map(
+      ([cx, cy, r]) =>
+        `<path d="M ${cx} ${(cy - r).toFixed(1)} L ${(cx + r * 0.25).toFixed(1)} ${(cy - r * 0.25).toFixed(1)} L ${(cx + r).toFixed(1)} ${cy} L ${(cx + r * 0.25).toFixed(1)} ${(cy + r * 0.25).toFixed(1)} L ${cx} ${(cy + r).toFixed(1)} L ${(cx - r * 0.25).toFixed(1)} ${(cy + r * 0.25).toFixed(1)} L ${(cx - r).toFixed(1)} ${cy} L ${(cx - r * 0.25).toFixed(1)} ${(cy - r * 0.25).toFixed(1)} Z" fill="#FFFFFF" fill-opacity="0.92"/>`
+    )
+    .join('');
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W * 2}" height="${H * 2}">
+  <defs>
+    <linearGradient id="prism_rainbow_a" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F472B6" stop-opacity="0.28"/>
+      <stop offset="16%" stop-color="#FBBF24" stop-opacity="0.22"/>
+      <stop offset="30%" stop-color="#34D399" stop-opacity="0.1"/>
+      <stop offset="48%" stop-color="#FFFFFF" stop-opacity="0"/>
+      <stop offset="66%" stop-color="#38BDF8" stop-opacity="0.12"/>
+      <stop offset="82%" stop-color="#A78BFA" stop-opacity="0.24"/>
+      <stop offset="100%" stop-color="#F472B6" stop-opacity="0.3"/>
+    </linearGradient>
+    <linearGradient id="prism_rainbow_b" x1="100%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#60A5FA" stop-opacity="0.24"/>
+      <stop offset="20%" stop-color="#FFFFFF" stop-opacity="0.26"/>
+      <stop offset="38%" stop-color="#FFFFFF" stop-opacity="0"/>
+      <stop offset="62%" stop-color="#FFFFFF" stop-opacity="0"/>
+      <stop offset="80%" stop-color="#FDE047" stop-opacity="0.2"/>
+      <stop offset="100%" stop-color="#C084FC" stop-opacity="0.26"/>
+    </linearGradient>
+    <linearGradient id="prism_beam" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F9A8D4" stop-opacity="0.45"/>
+      <stop offset="34%" stop-color="#FDE68A" stop-opacity="0.35"/>
+      <stop offset="68%" stop-color="#67E8F9" stop-opacity="0.4"/>
+      <stop offset="100%" stop-color="#C4B5FD" stop-opacity="0.45"/>
+    </linearGradient>
+  </defs>
+  <!-- 柔和虹彩雙向折射底膜（中央區域保持通透零霧化） -->
+  <rect x="0" y="0" width="${W}" height="${H}" fill="url(#prism_rainbow_a)"/>
+  <rect x="0" y="0" width="${W}" height="${H}" fill="url(#prism_rainbow_b)"/>
+  <!-- 斜向雷射棱鏡光束（避開臉部中央） -->
+  <g stroke="url(#prism_beam)" stroke-linecap="round">
+    <line x1="-24" y1="112" x2="152" y2="-24" stroke-width="14"/>
+    <line x1="-16" y1="142" x2="184" y2="-16" stroke-width="4.5" stroke-opacity="0.8"/>
+    <line x1="178" y1="514" x2="368" y2="352" stroke-width="14"/>
+    <line x1="148" y1="514" x2="368" y2="324" stroke-width="4.5" stroke-opacity="0.8"/>
+  </g>
+  <!-- 細緻棱鏡彩虹外框線 -->
+  <rect x="6" y="6" width="${W - 12}" height="${H - 12}" rx="8" fill="none" stroke="url(#prism_beam)" stroke-width="2.4" stroke-opacity="0.72"/>
+  ${edgePrisms}
+  ${microGlints}
+</svg>`;
+}
+
 const polaroidSvg = buildPolaroidFrameSvg();
 const laceSvg = buildLaceWindowSvg();
 const holoSvg = buildHoloSparkleSvg();
+const prismSvg = buildHoloPrismSvg();
 
 export const BUILTIN_OVERLAY_PRESETS: Record<
   BuiltinOverlayPresetId,
@@ -268,12 +352,24 @@ export const BUILTIN_OVERLAY_PRESETS: Record<
     svgString: holoSvg,
     dataUrl: toSvgDataUrl(holoSvg),
   },
+  holo_prism: {
+    id: 'holo_prism',
+    name: '雷射全息膜',
+    shortName: '雷射膜',
+    description: '虹彩斜向雷射折射光帶＋邊緣幾何棱鏡閃片，中央通透不遮臉',
+    defaultOpacity: 0.9,
+    naturalWidth: W * 2,
+    naturalHeight: H * 2,
+    svgString: prismSvg,
+    dataUrl: toSvgDataUrl(prismSvg),
+  },
 };
 
 export const BUILTIN_OVERLAY_LIST: BuiltinOverlayPreset[] = [
   BUILTIN_OVERLAY_PRESETS.polaroid_frame,
   BUILTIN_OVERLAY_PRESETS.lace_window,
   BUILTIN_OVERLAY_PRESETS.holo_sparkle,
+  BUILTIN_OVERLAY_PRESETS.holo_prism,
 ];
 
 export function isBuiltinOverlayPresetId(
@@ -282,7 +378,8 @@ export function isBuiltinOverlayPresetId(
   return (
     value === 'polaroid_frame' ||
     value === 'lace_window' ||
-    value === 'holo_sparkle'
+    value === 'holo_sparkle' ||
+    value === 'holo_prism'
   );
 }
 

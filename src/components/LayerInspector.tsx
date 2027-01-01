@@ -2,12 +2,13 @@
 
 import { useMemo, useRef, useState, type ChangeEvent } from 'react';
 import {
+  ArrowUpToLine,
   ChevronDown,
   ChevronUp,
+  FlipHorizontal2,
   Frame,
   ImagePlus,
   Lock,
-  Move,
   Plus,
   RotateCcw,
   Shapes,
@@ -30,7 +31,12 @@ import {
   getLocalizedTemplate,
 } from '@/i18n';
 import { useI18n } from '@/i18n/I18nProvider';
+import {
+  DEFAULT_CUSTOM_STICKER_TEXT,
+  normalizeCustomTextFont,
+} from '@/lib/customTextSticker';
 import { normalizeRibbonBorderConfig } from '@/lib/ribbonPatterns';
+import { CustomTextStickerEditor } from './CustomTextStickerEditor';
 import { HorizontalScrollStrip } from './HorizontalScrollStrip';
 import type {
   AccessoryDefinition,
@@ -38,6 +44,7 @@ import type {
   AccessoryTypeId,
   BorderSegmentState,
   CustomAccessoryAsset,
+  CustomTextFontId,
   DecorItemInstance,
   RibbonBorderConfig,
   RibbonInnerTrimStyle,
@@ -67,6 +74,9 @@ interface LayerInspectorProps {
   onToggleCreamGlueMode?: (mode: 'single' | 'dual') => void;
   onCycleSelectAccessoryType: (typeId: AccessoryTypeId) => void;
   onAddAccessory: (typeId: AccessoryTypeId) => void;
+  onBringDecorToFront?: (instanceId: string) => void;
+  onToggleDecorFlipX?: (instanceId: string) => void;
+  onChangeTargetCustomText?: (text: string, fontStyle?: CustomTextFontId) => void;
   // 自定義配件上傳與管理
   onUploadCustomAccessory: (file: File) => void;
   onAddCustomAccessoryInstance: (assetId: string) => void;
@@ -81,6 +91,8 @@ function AccessoryVectorThumb({
   accentColor = '#FFFFFF',
   pattern,
   accentPattern,
+  customText,
+  textFontStyle,
   scopeTag = 'lib',
   className = 'h-9 w-9',
 }: {
@@ -89,6 +101,8 @@ function AccessoryVectorThumb({
   accentColor?: string;
   pattern?: RibbonPatternId;
   accentPattern?: RibbonPatternId;
+  customText?: string;
+  textFontStyle?: DecorItemInstance['textFontStyle'];
   scopeTag?: string;
   className?: string;
 }) {
@@ -106,8 +120,10 @@ function AccessoryVectorThumb({
         accentColor,
         ...(pattern ? { pattern } : {}),
         ...(accentPattern ? { accentPattern } : {}),
+        ...(customText ? { customText } : {}),
+        ...(textFontStyle ? { textFontStyle } : {}),
       }),
-    [accentColor, accentPattern, color, def, pattern, scopeTag]
+    [accentColor, accentPattern, color, customText, def, pattern, scopeTag, textFontStyle]
   );
 
   return (
@@ -142,6 +158,9 @@ export function LayerInspector({
   onToggleCreamGlueMode,
   onCycleSelectAccessoryType,
   onAddAccessory,
+  onBringDecorToFront,
+  onToggleDecorFlipX,
+  onChangeTargetCustomText,
   onUploadCustomAccessory,
   onAddCustomAccessoryInstance,
   onCycleSelectCustomAsset,
@@ -306,11 +325,11 @@ export function LayerInspector({
           {templateId === 'ribbon_ita' && onUpdateRibbonBorderConfig && (
             <div className="flex flex-col gap-1.5 rounded-xl border border-[#f2e4e0] bg-[#fffaf8] p-2.5">
               <div className="flex items-center justify-between gap-2">
-                <span className="shrink-0 whitespace-nowrap text-[11px] font-bold text-zinc-800">
+                <span
+                  title={ins.ribbonStructureHint}
+                  className="shrink-0 whitespace-nowrap text-[11px] font-bold text-zinc-800"
+                >
                   {ins.ribbonStructureTitle}
-                </span>
-                <span className="text-right text-[10px] leading-tight text-zinc-400">
-                  {ins.ribbonStructureHint}
                 </span>
               </div>
 
@@ -450,17 +469,17 @@ export function LayerInspector({
         </>
       )}
 
-      {/* 桌機左欄狀態簡訊（僅顯示目前選取部件摘要，已移除方向微調鍵） */}
+      {/* 桌機左欄選取狀態精簡條（CP2 置頂／翻轉快捷鍵 ＋ CP8 減字降噪，移除冗餘說明句） */}
       {sectionMode === 'all' &&
         (selectedBorder ? (
-          <div className="rounded-xl border border-rose-200 bg-rose-50/60 p-2.5">
+          <div className="rounded-xl border border-rose-200 bg-rose-50/60 px-2.5 py-2">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
+              <div className="flex min-w-0 items-center gap-2">
                 <span
-                  className="h-4.5 w-4.5 rounded-full border border-black/15"
+                  className="h-4.5 w-4.5 shrink-0 rounded-full border border-black/15"
                   style={{ backgroundColor: selectedBorder.color }}
                 />
-                <span className="text-xs font-bold text-zinc-900">
+                <span className="truncate text-xs font-bold text-zinc-900">
                   {getLocalizedBorderSegmentLabel(
                     selectedBorder.id,
                     locale,
@@ -468,18 +487,18 @@ export function LayerInspector({
                   )}
                 </span>
               </div>
-              <span className="inline-flex items-center gap-1 rounded-md bg-white/90 px-2 py-0.5 text-[10px] font-semibold text-zinc-600">
+              <span
+                title={ins.fixedBorderHint}
+                className="inline-flex shrink-0 items-center gap-1 rounded-md bg-white/90 px-2 py-0.5 text-[10px] font-semibold text-zinc-600"
+              >
                 <Lock className="h-3 w-3" />
                 {ins.fixedBorderBadge}
               </span>
             </div>
-            <p className="mt-1 text-[11px] leading-snug text-zinc-600">
-              {ins.fixedBorderHint}
-            </p>
           </div>
         ) : selectedItem ? (
-          <div className="rounded-xl border border-rose-200 bg-rose-50/50 p-2.5">
-            <div className="flex items-center justify-between gap-2">
+          <div className="rounded-xl border border-rose-200 bg-rose-50/50 px-2.5 py-2">
+            <div className="flex items-center justify-between gap-1.5">
               <div className="flex min-w-0 items-center gap-1.5">
                 <span
                   className="h-4 w-4 shrink-0 rounded-full border border-black/15"
@@ -505,18 +524,43 @@ export function LayerInspector({
                   {getLocalizedDecorItemLabel(selectedItem, locale)}
                 </span>
               </div>
-              <span className="shrink-0 font-mono text-[10px] text-zinc-500">
-                {Math.round(selectedItem.scale * 100)}% · {selectedItem.rotation}°
-              </span>
+              <div className="flex shrink-0 items-center gap-1">
+                <span className="font-mono text-[10px] text-zinc-500">
+                  {Math.round(selectedItem.scale * 100)}%·{selectedItem.rotation}°
+                </span>
+                {onBringDecorToFront && (
+                  <button
+                    type="button"
+                    disabled={
+                      decorItems[decorItems.length - 1]?.instanceId ===
+                      selectedItem.instanceId
+                    }
+                    onClick={() => onBringDecorToFront(selectedItem.instanceId)}
+                    title={messages.palette.bringToFrontBtn}
+                    aria-label={messages.palette.bringToFrontBtn}
+                    className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md border border-zinc-200 bg-white text-zinc-600 transition hover:border-rose-300 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-35"
+                  >
+                    <ArrowUpToLine className="h-3 w-3" />
+                  </button>
+                )}
+                {onToggleDecorFlipX && !selectedItemDef?.disableFlip && (
+                  <button
+                    type="button"
+                    onClick={() => onToggleDecorFlipX(selectedItem.instanceId)}
+                    aria-pressed={Boolean(selectedItem.flipX)}
+                    title={messages.palette.flipHorizontalBtn}
+                    aria-label={messages.palette.flipHorizontalBtn}
+                    className={`inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md border transition ${
+                      selectedItem.flipX
+                        ? 'border-rose-500 bg-rose-500 text-white'
+                        : 'border-zinc-200 bg-white text-zinc-600 hover:border-rose-300 hover:text-rose-600'
+                    }`}
+                  >
+                    <FlipHorizontal2 className="h-3 w-3" />
+                  </button>
+                )}
+              </div>
             </div>
-            <p className="mt-1 flex items-center gap-1 text-[10px] leading-snug text-rose-700">
-              <Move className="h-3 w-3 shrink-0" />
-              {selectedItem.typeId === 'custom_image'
-                ? ins.customDecorHint
-                : selectedItemDef?.dualColor
-                  ? ins.dualColorHint
-                  : ins.normalDecorHint}
-            </p>
           </div>
         ) : null)}
 
@@ -618,6 +662,18 @@ export function LayerInspector({
             </button>
           </HorizontalScrollStrip>
 
+          {/* 選中自訂文字貼紙時，直接在「貼紙文字／使用中」分頁內展開文字與字型編輯列，免跳頁即可輸入 */}
+          {selectedItem?.typeId === 'sticker_custom_text' &&
+            onChangeTargetCustomText &&
+            (mobileAccessoryPill === 'stickers_deco' ||
+              mobileAccessoryPill === 'active') && (
+              <CustomTextStickerEditor
+                text={selectedItem.customText ?? DEFAULT_CUSTOM_STICKER_TEXT}
+                fontStyle={normalizeCustomTextFont(selectedItem.textFontStyle)}
+                onChange={onChangeTargetCustomText}
+              />
+            )}
+
           {/* 依目前選中膠囊呈現精簡 5 欄磚格或自訂上傳區 */}
           {mobileAccessoryPill === 'active' ? (
             activeBoardDefs.length > 0 ? (
@@ -686,6 +742,8 @@ export function LayerInspector({
                           }
                           pattern={sampleItem?.pattern}
                           accentPattern={sampleItem?.accentPattern}
+                          customText={sampleItem?.customText}
+                          textFontStyle={sampleItem?.textFontStyle}
                           scopeTag="board-m"
                           className="h-7 w-7"
                         />
@@ -907,6 +965,8 @@ export function LayerInspector({
                           }
                           pattern={sampleItem?.pattern}
                           accentPattern={sampleItem?.accentPattern}
+                          customText={sampleItem?.customText}
+                          textFontStyle={sampleItem?.textFontStyle}
                           scopeTag={borderless ? 'board-m' : 'board-d'}
                           className="h-8 w-8"
                         />
@@ -976,54 +1036,72 @@ export function LayerInspector({
                     </button>
 
                     {isOpen && (
-                      <div className="grid grid-cols-4 gap-1.5 border-t border-zinc-200/60 bg-white p-2">
-                        {items.map((def) => {
-                          const locAcc = getLocalizedAccessory(def.typeId, locale);
-                          const count = decorItems.filter(
-                            (i) => i.typeId === def.typeId
-                          ).length;
-                          const isFull = count >= def.maxCount;
+                      <>
+                        <div className="grid grid-cols-4 gap-1.5 border-t border-zinc-200/60 bg-white p-2">
+                          {items.map((def) => {
+                            const locAcc = getLocalizedAccessory(def.typeId, locale);
+                            const count = decorItems.filter(
+                              (i) => i.typeId === def.typeId
+                            ).length;
+                            const isFull = count >= def.maxCount;
 
-                          return (
-                            <button
-                              key={`lib-${def.typeId}`}
-                              type="button"
-                              disabled={isFull}
-                              onClick={() => onAddAccessory(def.typeId)}
-                              title={
-                                isFull
-                                  ? format(ins.maxCountReached, { max: def.maxCount })
-                                  : format(ins.clickToAddTitle, { name: locAcc.name })
-                              }
-                              aria-label={format(ins.addOneAria, { name: locAcc.name })}
-                              className="group relative flex cursor-pointer flex-col items-center rounded-lg border border-zinc-200/80 bg-zinc-50/40 px-1 py-1.5 transition hover:border-rose-300 hover:bg-rose-50/50 disabled:cursor-not-allowed disabled:opacity-45"
-                            >
-                              {count > 0 && (
-                                <span className="absolute top-0.5 right-0.5 rounded-full bg-zinc-800 px-1 font-mono text-[8px] leading-tight font-bold text-white">
-                                  {count}
+                            return (
+                              <button
+                                key={`lib-${def.typeId}`}
+                                type="button"
+                                disabled={isFull}
+                                onClick={() => onAddAccessory(def.typeId)}
+                                title={
+                                  isFull
+                                    ? format(ins.maxCountReached, { max: def.maxCount })
+                                    : format(ins.clickToAddTitle, { name: locAcc.name })
+                                }
+                                aria-label={format(ins.addOneAria, { name: locAcc.name })}
+                                className="group relative flex cursor-pointer flex-col items-center rounded-lg border border-zinc-200/80 bg-zinc-50/40 px-1 py-1.5 transition hover:border-rose-300 hover:bg-rose-50/50 disabled:cursor-not-allowed disabled:opacity-45"
+                              >
+                                {count > 0 && (
+                                  <span className="absolute top-0.5 right-0.5 rounded-full bg-zinc-800 px-1 font-mono text-[8px] leading-tight font-bold text-white">
+                                    {count}
+                                  </span>
+                                )}
+                                {def.dualColor && (
+                                  <span
+                                    title={ins.dualColorHint}
+                                    className="absolute top-0.5 left-0.5 rounded bg-rose-100 px-1 text-[8px] leading-tight font-bold text-rose-700"
+                                  >
+                                    2C
+                                  </span>
+                                )}
+                                <AccessoryVectorThumb
+                                  def={def}
+                                  color="#FFFFFF"
+                                  accentColor="#FFFFFF"
+                                  className="h-8 w-8 transition-transform group-hover:scale-105"
+                                />
+                                <span className="mt-1 max-w-full truncate text-[10px] font-medium text-zinc-700">
+                                  {locAcc.shortName}
                                 </span>
-                              )}
-                              {def.dualColor && (
-                                <span
-                                  title={ins.dualColorHint}
-                                  className="absolute top-0.5 left-0.5 rounded bg-rose-100 px-1 text-[8px] leading-tight font-bold text-rose-700"
-                                >
-                                  2C
-                                </span>
-                              )}
-                              <AccessoryVectorThumb
-                                def={def}
-                                color="#FFFFFF"
-                                accentColor="#FFFFFF"
-                                className="h-8 w-8 transition-transform group-hover:scale-105"
+                              </button>
+                            );
+                          })}
+                        </div>
+                        {group.id === 'stickers_deco' &&
+                          selectedItem?.typeId === 'sticker_custom_text' &&
+                          onChangeTargetCustomText && (
+                            <div className="border-t border-rose-100 bg-rose-50/45 p-2">
+                              <CustomTextStickerEditor
+                                text={
+                                  selectedItem.customText ??
+                                  DEFAULT_CUSTOM_STICKER_TEXT
+                                }
+                                fontStyle={normalizeCustomTextFont(
+                                  selectedItem.textFontStyle
+                                )}
+                                onChange={onChangeTargetCustomText}
                               />
-                              <span className="mt-1 max-w-full truncate text-[10px] font-medium text-zinc-700">
-                                {locAcc.shortName}
-                              </span>
-                            </button>
-                          );
-                        })}
-                      </div>
+                            </div>
+                          )}
+                      </>
                     )}
                   </div>
                 );

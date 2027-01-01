@@ -4,6 +4,7 @@ import { BUILTIN_OVERLAY_LIST } from '@/data/overlayPresets';
 import {
   addAccessoryInstance,
   addCustomAccessoryInstance,
+  bringDecorItemToFront,
   clampDecorPosition,
   clampDecorScale,
   createTemplateDesign,
@@ -13,6 +14,8 @@ import {
   recolorDesignWithPalette,
   removeAccessoryByType,
   TEMPLATE_LIST,
+  toggleDecorFlipX,
+  updateDecorCustomText,
   updateRibbonBorderConfig,
   VISIBLE_TEMPLATE_LIST,
 } from '@/data/templates';
@@ -20,7 +23,12 @@ import { B8_GEOMETRY } from '@/lib/b8Geometry';
 import { generateSupportPalettes } from '@/lib/colorEngine';
 import { buildMangaTokens, MANGA_INK, MANGA_SHADOW_FILL } from '@/lib/mangaVectorStyle';
 import type { CustomAccessoryAsset } from '@/types/canvas';
-import { buildTwoLayerSvgStrings, DEFAULT_EXPORT_BLEED } from './svgRenderer';
+import {
+  buildDecorTransform,
+  buildOrderedCanvasItemChunks,
+  buildTwoLayerSvgStrings,
+  DEFAULT_EXPORT_BLEED,
+} from './svgRenderer';
 
 describe('M2 two-layer SVG templates and modular accessories', () => {
   it('builds valid pure decorSvg and shadowSvg strings with bleed margin for all 3 templates', () => {
@@ -229,7 +237,9 @@ describe('M2 two-layer SVG templates and modular accessories', () => {
       expect(whiteMarkup, `${def.typeId} uncolored ink`).toContain(MANGA_INK);
       expect(whiteMarkup, `${def.typeId} uncolored white fill`).toContain('#FFFFFF');
       expect(coloredMarkup, `${def.typeId} colored fill`).toContain('#E87996');
-      expect(whiteMarkup).not.toContain('<text');
+      if (def.typeId !== 'sticker_custom_text') {
+        expect(whiteMarkup).not.toContain('<text');
+      }
       expect(whiteMarkup).not.toContain('<filter');
       expect(whiteMarkup).not.toContain('foreignObject');
       expect(whiteMarkup).not.toContain('NaN');
@@ -251,11 +261,12 @@ describe('M2 two-layer SVG templates and modular accessories', () => {
       })
     ).toContain(MANGA_INK);
 
-    // 4. 3 款內建透明片（拍立得白邊／蕾絲窗框／星幻閃膜）皆符合 690x980 與零 WebKit 禁用標籤規範
+    // 4. 4 款內建透明片（拍立得白邊／蕾絲窗框／星幻閃膜／雷射全息膜）皆符合 690x980 與零 WebKit 禁用標籤規範
     expect(BUILTIN_OVERLAY_LIST.map((p) => p.id)).toEqual([
       'polaroid_frame',
       'lace_window',
       'holo_sparkle',
+      'holo_prism',
     ]);
     for (const preset of BUILTIN_OVERLAY_LIST) {
       expect(preset.naturalWidth).toBe(690);
@@ -390,27 +401,69 @@ describe('M2 two-layer SVG templates and modular accessories', () => {
     expect(decorSvg).not.toContain('blob:');
     expect(shadowSvg).not.toContain('blob:');
 
-    // 開啟第二個小貓貼紙的偏色濾鏡後套用新 OKLCH 配方：未偏色者維持原色、已偏色者隨配方聯動
+    // 開啟第二個小貓貼紙的偏色濾鏡後套用新 OKLCH 配方：未偏色者維持原圖、已偏色者隨配方更新色票
     design = {
       ...design,
-      decorItems: design.decorItems.map((item) =>
-        item.instanceId === secondA.addedItem?.instanceId
-          ? { ...item, tintEnabled: true, color: '#111111' }
-          : item
+      decorItems: design.decorItems.map((i) =>
+        i.instanceId === secondA.addedItem?.instanceId
+          ? { ...i, tintEnabled: true, tintStrength: 0.85, color: '#111111' }
+          : i
       ),
     };
     const morandi = generateSupportPalettes('#3B82F6').morandi_soft;
     const recolored = recolorDesignWithPalette(design, morandi);
-    const untintedItem = recolored.decorItems.find(
+    const plainItem = recolored.decorItems.find(
       (i) => i.instanceId === firstA.addedItem?.instanceId
     )!;
     const tintedItem = recolored.decorItems.find(
       (i) => i.instanceId === secondA.addedItem?.instanceId
     )!;
-    expect(untintedItem.tintEnabled).toBe(false);
-    expect(untintedItem.color).toBe('#E87996');
+    expect(plainItem.tintEnabled).toBe(false);
+    expect(plainItem.color).toBe('#E87996');
     expect(tintedItem.tintEnabled).toBe(true);
     expect(tintedItem.color).toBe(morandi.swatches.primary.hex);
+  });
+
+  it('M12.5 supports flipX (disabled on custom text), bringDecorItemToFront, and unified ordered canvas chunks', () => {
+    const asset: CustomAccessoryAsset = {
+      assetId: 'custom-asset-z',
+      name: '自訂貼紙',
+      objectUrl: 'blob:http://localhost/z',
+      naturalWidth: 160,
+      naturalHeight: 160,
+      aspectRatio: 1,
+    };
+
+    let design = createTemplateDesign('ribbon_ita');
+    const customRes = addCustomAccessoryInstance(design, asset, '#FFFFFF');
+    design = customRes.design;
+    const textRes = addAccessoryInstance(design, 'sticker_custom_text', '#E87996');
+    design = textRes.design;
+    design = updateDecorCustomText(design, textRes.addedItem!.instanceId, '推し最高', 'block');
+
+    // 一般配件可水平鏡像翻轉，文字貼紙強制忽略 flipX
+    const bowId = design.decorItems[0].instanceId;
+    design = toggleDecorFlipX(design, bowId);
+    design = toggleDecorFlipX(design, textRes.addedItem!.instanceId);
+    const flippedBow = design.decorItems.find((i) => i.instanceId === bowId)!;
+    const textItem = design.decorItems.find(
+      (i) => i.instanceId === textRes.addedItem!.instanceId
+    )!;
+    expect(flippedBow.flipX).toBe(true);
+    expect(buildDecorTransform(flippedBow)).toContain('scale(-');
+    expect(textItem.flipX).toBeUndefined();
+    expect(buildDecorTransform(textItem)).not.toContain('scale(-');
+
+    // 置頂（Bring to Front）可將第一個內建配件移到 custom_image 與文字貼紙上方
+    design = bringDecorItemToFront(design, bowId);
+    expect(design.decorItems[design.decorItems.length - 1].instanceId).toBe(bowId);
+
+    // buildOrderedCanvasItemChunks 須依實際陣列順序切分：[svg, custom_image, svg]
+    const chunks = buildOrderedCanvasItemChunks(design);
+    expect(chunks.map((c) => c.kind)).toEqual(['svg', 'custom_image', 'svg']);
+    const topSvg = chunks[2].kind === 'svg' ? chunks[2].svg : '';
+    expect(topSvg).toContain(bowId);
+    expect(topSvg).toContain('推し最高');
   });
 
   it('M8.7 hides cream_glue from visible selector while supporting 3-layer ribbon borders and 6 ribbon patterns with root-hoisted defs', () => {

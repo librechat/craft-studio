@@ -9,8 +9,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react';
 import {
-  Eye,
-  EyeOff,
+  Check,
   Image as ImageIcon,
   Layers,
   RotateCcw,
@@ -18,7 +17,7 @@ import {
   ZoomIn,
 } from 'lucide-react';
 import { ACCESSORY_REGISTRY } from '@/data/accessories';
-import { clampDecorPosition, clampDecorScale } from '@/data/templates';
+import { clampDecorPosition } from '@/data/templates';
 import {
   getLocalizedBorderSegmentLabel,
   getLocalizedCarrierName,
@@ -31,7 +30,6 @@ import {
   computeOverlayLayout,
   computePhotoCoverLayout,
   getCarrierInnerSlotPercents,
-  getCarrierSafeZoneRatio,
   getCarrierViewBox,
   resolveCarrierGeometry,
 } from '@/lib/carrierGeometry';
@@ -42,7 +40,9 @@ import {
   getTintedImageDataUrl,
 } from '@/lib/imageTint';
 import { buildTwoLayerRenderModel } from '@/lib/svgRenderer';
+import { computeScaleRotateGesture } from '@/lib/transformGesture';
 import type {
+  CanvasBackgroundId,
   CardDesignState,
   CustomAccessoryAsset,
   CustomOverlayState,
@@ -54,9 +54,9 @@ import type {
 interface B8StageProps {
   imageUrl: string;
   imageLabel: string;
-  isDemo: boolean;
   /** 手機端收合底部工具抽屜時，畫布放大至滿版方便細調拖拉縮放旋轉 */
   isToolsCollapsed?: boolean;
+  canvasBg: CanvasBackgroundId;
   activeColorHex: string;
   design: CardDesignState;
   customAssets: Record<string, CustomAccessoryAsset>;
@@ -65,9 +65,7 @@ interface B8StageProps {
   photoTransform: PhotoTransform;
   photoNaturalSize: { width: number; height: number };
   selectedTarget: SelectedTarget;
-  showSafeZone: boolean;
-  onToggleSafeZone: () => void;
-  onResetToDemo?: () => void;
+  onChangeCanvasBg: (bg: CanvasBackgroundId) => void;
   onChangeInnerControlMode: (mode: InnerLayerControlMode) => void;
   onPhotoTransformChange: (next: PhotoTransform) => void;
   onPhotoZoomChange: (zoom: number) => void;
@@ -78,8 +76,8 @@ interface B8StageProps {
   onPhotoNaturalSizeChange: (width: number, height: number) => void;
   onSelectTarget: (target: SelectedTarget) => void;
   onMoveDecorItem: (instanceId: string, x: number, y: number) => void;
-  onSetDecorScale: (instanceId: string, scale: number) => void;
-  onSetDecorRotation: (instanceId: string, rotation: number) => void;
+  onTransformDecorItem: (instanceId: string, scale: number, rotation: number) => void;
+  onToggleDecorFlipX: (instanceId: string) => void;
   onDuplicateDecorItem: (instanceId: string) => void;
   onRemoveDecorItem: (instanceId: string) => void;
   onFileDrop: (file: File) => void;
@@ -94,21 +92,14 @@ type TransformInteraction =
       offsetY: number;
     }
   | {
-      mode: 'scale';
+      mode: 'scale_rotate';
       instanceId: string;
       pointerId: number;
       centerX: number;
       centerY: number;
       startDist: number;
+      startAngle: number;
       startScale: number;
-    }
-  | {
-      mode: 'rotate';
-      instanceId: string;
-      pointerId: number;
-      centerX: number;
-      centerY: number;
-      startPointerAngle: number;
       startRotation: number;
     };
 
@@ -122,18 +113,51 @@ interface InnerLayerPanDrag {
   moved: boolean;
 }
 
-function normalizeRotation(deg: number): number {
-  let next = Math.round(deg) % 360;
-  if (next > 180) next -= 360;
-  if (next < -180) next += 360;
-  return next;
-}
+const CANVAS_BG_CLASS: Record<CanvasBackgroundId, string> = {
+  craft_mat: 'craft-mat-bg',
+  navy_velvet: 'craft-bg-navy-velvet',
+  forest_velvet: 'craft-bg-forest-velvet',
+  pure_white: 'craft-bg-pure-white',
+};
+
+const CANVAS_BG_OPTIONS: Array<{
+  id: CanvasBackgroundId;
+  swatchStyle: React.CSSProperties;
+}> = [
+  {
+    id: 'craft_mat',
+    swatchStyle: {
+      backgroundColor: '#F6ECD7',
+      backgroundImage:
+        'linear-gradient(to right, rgba(168,134,82,0.34) 1px, transparent 1px), linear-gradient(to bottom, rgba(168,134,82,0.34) 1px, transparent 1px)',
+      backgroundSize: '6px 6px',
+    },
+  },
+  {
+    id: 'navy_velvet',
+    swatchStyle: {
+      background:
+        'radial-gradient(circle at 30% 30%, #2B4B7C 0%, #14243E 62%, #0D192B 100%)',
+    },
+  },
+  {
+    id: 'forest_velvet',
+    swatchStyle: {
+      background:
+        'radial-gradient(circle at 30% 30%, #245B4B 0%, #122E26 62%, #0B1F19 100%)',
+    },
+  },
+  {
+    id: 'pure_white',
+    swatchStyle: { backgroundColor: '#FFFFFF' },
+  },
+];
 
 export function B8Stage({
   imageUrl,
   imageLabel,
-  isDemo,
   isToolsCollapsed = false,
+  canvasBg,
   activeColorHex,
   design,
   customAssets,
@@ -142,9 +166,7 @@ export function B8Stage({
   photoTransform,
   photoNaturalSize,
   selectedTarget,
-  showSafeZone,
-  onToggleSafeZone,
-  onResetToDemo,
+  onChangeCanvasBg,
   onChangeInnerControlMode,
   onPhotoTransformChange,
   onPhotoZoomChange,
@@ -155,8 +177,8 @@ export function B8Stage({
   onPhotoNaturalSizeChange,
   onSelectTarget,
   onMoveDecorItem,
-  onSetDecorScale,
-  onSetDecorRotation,
+  onTransformDecorItem,
+  onToggleDecorFlipX,
   onDuplicateDecorItem,
   onRemoveDecorItem,
   onFileDrop,
@@ -165,11 +187,14 @@ export function B8Stage({
   const st = messages.stage;
   const [isDraggingOver, setIsDraggingOver] = useState(false);
   const [isPanningInner, setIsPanningInner] = useState(false);
-  const [activeMode, setActiveMode] = useState<'move' | 'scale' | 'rotate' | null>(null);
-  /** 快取離屏 Canvas 偏色後的 DataURL（key = buildTintCacheKey） */
+  const [activeMode, setActiveMode] = useState<'move' | 'scale_rotate' | null>(null);
+  const [isAngleSnapped, setIsAngleSnapped] = useState(false);
+  const [bgMenuOpen, setBgMenuOpen] = useState(false);
+  /** 快取離屏 Canvas 偏色後的 DataURL（供自定義配件與全版透明片共用） */
   const [tintedUrls, setTintedUrls] = useState<Record<string, string>>({});
   const svgRef = useRef<SVGSVGElement | null>(null);
   const innerSlotRef = useRef<HTMLDivElement | null>(null);
+  const bgMenuRef = useRef<HTMLDivElement | null>(null);
   const interactionRef = useRef<TransformInteraction | null>(null);
   const innerPanRef = useRef<InnerLayerPanDrag | null>(null);
 
@@ -183,13 +208,31 @@ export function B8Stage({
     () => getCarrierInnerSlotPercents(carrier),
     [carrier]
   );
-  const safeZonePct = Math.floor(getCarrierSafeZoneRatio(carrier) * 100);
   const renderModel = useMemo(
     () => buildTwoLayerRenderModel(design, carrier),
     [carrier, design]
   );
 
-  // 監聽需要偏色濾鏡的自定義配件與全版透明片，非同步產生離屏 Canvas 偏色快取
+  // 點擊選單外部或按 Esc 關閉角落畫布背景選單
+  useEffect(() => {
+    if (!bgMenuOpen) return;
+    const handleOutside = (event: MouseEvent) => {
+      if (bgMenuRef.current && !bgMenuRef.current.contains(event.target as Node)) {
+        setBgMenuOpen(false);
+      }
+    };
+    const handleKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setBgMenuOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleKey);
+    };
+  }, [bgMenuOpen]);
+
+  // 監聽開啟偏色濾鏡的自定義上傳配件與全版透明片，非同步產生離屏 Canvas 偏色快取（無額外邊框、保留原始 Alpha）
   useEffect(() => {
     const requests: Array<{ key: string; url: string; hex: string; strength: number }> = [];
 
@@ -436,55 +479,38 @@ export function B8Stage({
     capturePointerSafely(event.currentTarget, event.pointerId);
   };
 
-  // --- 右下角縮放控制點 ---
-  const handleScalePointerDown = (
+  // --- 右下角單一「縮放＋旋轉」控制點（CP1：徑向拖拉縮放、環繞旋轉並附 0°/±90°/±180° ±5° 磁吸） ---
+  const handleScaleRotatePointerDown = (
     event: ReactPointerEvent<SVGGElement>,
     instanceId: string,
     centerX: number,
     centerY: number,
-    startScale: number
-  ) => {
-    event.stopPropagation();
-    const pt = clientToViewBox(event.clientX, event.clientY);
-    if (!pt) return;
-
-    const startDist = Math.max(10, Math.hypot(pt.x - centerX, pt.y - centerY));
-    interactionRef.current = {
-      mode: 'scale',
-      instanceId,
-      pointerId: event.pointerId,
-      centerX,
-      centerY,
-      startDist,
-      startScale,
-    };
-    setActiveMode('scale');
-    capturePointerSafely(event.currentTarget, event.pointerId);
-  };
-
-  // --- 頂部旋轉控制點 ---
-  const handleRotatePointerDown = (
-    event: ReactPointerEvent<SVGGElement>,
-    instanceId: string,
-    centerX: number,
-    centerY: number,
+    startScale: number,
     startRotation: number
   ) => {
     event.stopPropagation();
     const pt = clientToViewBox(event.clientX, event.clientY);
     if (!pt) return;
 
-    const startPointerAngle = Math.atan2(pt.y - centerY, pt.x - centerX);
+    const startDist = Math.max(10, Math.hypot(pt.x - centerX, pt.y - centerY));
+    const startAngle = Math.atan2(pt.y - centerY, pt.x - centerX);
     interactionRef.current = {
-      mode: 'rotate',
+      mode: 'scale_rotate',
       instanceId,
       pointerId: event.pointerId,
       centerX,
       centerY,
-      startPointerAngle,
+      startDist,
+      startAngle,
+      startScale,
       startRotation,
     };
-    setActiveMode('rotate');
+    setActiveMode('scale_rotate');
+    setIsAngleSnapped(
+      startRotation === 0 ||
+        Math.abs(startRotation) === 90 ||
+        Math.abs(startRotation) === 180
+    );
     capturePointerSafely(event.currentTarget, event.pointerId);
   };
 
@@ -505,21 +531,19 @@ export function B8Stage({
       return;
     }
 
-    if (active.mode === 'scale') {
-      const currDist = Math.hypot(pt.x - active.centerX, pt.y - active.centerY);
-      const ratio = currDist / active.startDist;
-      const nextScale = clampDecorScale(active.startScale * ratio);
-      onSetDecorScale(active.instanceId, nextScale);
-      return;
-    }
-
-    if (active.mode === 'rotate') {
-      const currAngle = Math.atan2(pt.y - active.centerY, pt.x - active.centerX);
-      const deltaDeg = ((currAngle - active.startPointerAngle) * 180) / Math.PI;
-      onSetDecorRotation(
-        active.instanceId,
-        normalizeRotation(active.startRotation + deltaDeg)
-      );
+    if (active.mode === 'scale_rotate') {
+      const result = computeScaleRotateGesture({
+        centerX: active.centerX,
+        centerY: active.centerY,
+        startDist: active.startDist,
+        startScale: active.startScale,
+        startPointerAngle: active.startAngle,
+        startRotation: active.startRotation,
+        pointerX: pt.x,
+        pointerY: pt.y,
+      });
+      setIsAngleSnapped(result.snapped);
+      onTransformDecorItem(active.instanceId, result.scale, result.rotation);
     }
   };
 
@@ -529,6 +553,7 @@ export function B8Stage({
 
     interactionRef.current = null;
     setActiveMode(null);
+    setIsAngleSnapped(false);
     releasePointerSafely(event.currentTarget, event.pointerId);
   };
 
@@ -579,105 +604,154 @@ export function B8Stage({
   const selectedBoxHalf = selectedDecor
     ? Math.max(26, Math.round((selectedDecor.hitRadius + 4) * selectedDecor.item.scale))
     : 32;
+  const canFlipSelected = selectedDecor
+    ? !ACCESSORY_REGISTRY[selectedDecor.item.typeId]?.disableFlip
+    : false;
+  const isDarkStage = canvasBg === 'navy_velvet' || canvasBg === 'forest_velvet';
+  const activeBgOption =
+    CANVAS_BG_OPTIONS.find((opt) => opt.id === canvasBg) ?? CANVAS_BG_OPTIONS[0];
 
   return (
     <section
       aria-label={format(st.decorLayerAria, { carrier: carrierName })}
-      onClick={() => onSelectTarget(null)}
+      onClick={() => {
+        setBgMenuOpen(false);
+        onSelectTarget(null);
+      }}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
-      className={`craft-mat-bg relative flex h-full w-full flex-col items-center justify-between overflow-hidden border-b px-3 py-2 transition-colors lg:h-auto lg:justify-center lg:overflow-visible lg:rounded-3xl lg:border lg:px-10 lg:py-7 ${
+      className={`${CANVAS_BG_CLASS[canvasBg]} relative flex h-full w-full flex-col items-center justify-between overflow-hidden border-b px-3 py-2.5 transition-colors lg:h-auto lg:justify-center lg:overflow-visible lg:rounded-3xl lg:border lg:px-10 lg:pt-11 lg:pb-7 ${
         isDraggingOver
           ? 'border-rose-400 ring-4 ring-rose-200/70'
-          : 'border-[#eee1dc]'
+          : isDarkStage
+            ? 'border-white/15'
+            : 'border-[#e8d9bd]'
       }`}
     >
-      {/* 頂部工作區狀態列（精簡單行：本機／示範切換、底圖↔透明片切換、臉部安全區開關） */}
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="flex w-full max-w-[404px] shrink-0 flex-wrap items-center justify-between gap-1.5 text-xs lg:mb-7"
-      >
-        <div className="inline-flex items-center gap-1 rounded-full bg-white/90 py-0.5 pr-2 pl-2.5 font-medium text-zinc-700 shadow-2xs ring-1 ring-zinc-200/70">
-          <span
-            className="h-2 w-2 rounded-full ring-1 ring-black/10"
-            style={{ backgroundColor: activeColorHex }}
-          />
-          <span className="text-[11px]">{isDemo ? st.demoBadge : st.localBadge}</span>
-          {!isDemo && onResetToDemo && (
-            <button
-              type="button"
-              onClick={onResetToDemo}
-              title={st.resetDemoTooltip}
-              className="ml-0.5 inline-flex cursor-pointer items-center gap-0.5 rounded-full bg-zinc-100 px-1.5 py-0.2 text-[10px] font-semibold text-zinc-600 transition hover:bg-zinc-200 hover:text-zinc-900"
-            >
-              <RotateCcw className="h-2.5 w-2.5" />
-              {st.resetDemoBtn}
-            </button>
-          )}
-        </div>
-
-        {customOverlay && (
-          <div
-            role="group"
-            aria-label={st.controlLayerGroupAria}
-            className="inline-flex items-center rounded-full bg-white/95 p-0.5 shadow-2xs ring-1 ring-zinc-200/80"
+      {/* 左上角（僅在啟用透明片時出現）：底圖 ↔ 透明片對位切換 */}
+      {customOverlay && (
+        <div
+          onClick={(e) => e.stopPropagation()}
+          role="group"
+          aria-label={st.controlLayerGroupAria}
+          className={`absolute top-2.5 left-3 z-30 inline-flex items-center rounded-full p-0.5 shadow-sm ring-1 lg:top-3.5 lg:left-4 ${
+            isDarkStage
+              ? 'bg-zinc-900/85 ring-white/20'
+              : 'bg-white/95 ring-zinc-200/80'
+          }`}
+        >
+          <button
+            type="button"
+            onClick={() => onChangeInnerControlMode('photo')}
+            aria-pressed={!isControllingOverlay}
+            title={st.controlPhotoTooltip}
+            className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-bold whitespace-nowrap transition ${
+              !isControllingOverlay
+                ? 'bg-rose-500 text-white shadow-2xs'
+                : isDarkStage
+                  ? 'text-zinc-300 hover:text-white'
+                  : 'text-zinc-600 hover:text-zinc-900'
+            }`}
           >
-            <button
-              type="button"
-              onClick={() => onChangeInnerControlMode('photo')}
-              aria-pressed={!isControllingOverlay}
-              title={st.controlPhotoTooltip}
-              className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-bold transition ${
-                !isControllingOverlay
-                  ? 'bg-rose-500 text-white shadow-2xs'
+            <ImageIcon className="h-3 w-3" />
+            {st.controlPhotoBtn}
+          </button>
+          <button
+            type="button"
+            onClick={() => onChangeInnerControlMode('overlay')}
+            aria-pressed={isControllingOverlay}
+            title={st.controlOverlayTooltip}
+            className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-bold whitespace-nowrap transition ${
+              isControllingOverlay
+                ? 'bg-indigo-600 text-white shadow-2xs'
+                : isDarkStage
+                  ? 'text-zinc-300 hover:text-white'
                   : 'text-zinc-600 hover:text-zinc-900'
-              }`}
-            >
-              <ImageIcon className="h-3 w-3" />
-              {st.controlPhotoBtn}
-            </button>
-            <button
-              type="button"
-              onClick={() => onChangeInnerControlMode('overlay')}
-              aria-pressed={isControllingOverlay}
-              title={st.controlOverlayTooltip}
-              className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-bold transition ${
-                isControllingOverlay
-                  ? 'bg-indigo-600 text-white shadow-2xs'
-                  : 'text-zinc-600 hover:text-zinc-900'
-              }`}
-            >
-              <Layers className="h-3 w-3" />
-              {st.controlOverlayBtn}
-            </button>
-          </div>
-        )}
+            }`}
+          >
+            <Layers className="h-3 w-3" />
+            {st.controlOverlayBtn}
+          </button>
+        </div>
+      )}
 
+      {/* 右上角單一圓形畫布色票鈕（點開彈出畫布背景選單，與卡套留足呼吸距離） */}
+      <div
+        ref={bgMenuRef}
+        onClick={(e) => e.stopPropagation()}
+        className="absolute top-2.5 right-3 z-30 lg:top-3.5 lg:right-4"
+      >
         <button
           type="button"
-          onClick={onToggleSafeZone}
-          className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-white/90 px-2.5 py-0.5 text-[11px] font-medium text-zinc-600 shadow-2xs ring-1 ring-zinc-200/70 transition hover:bg-white hover:text-zinc-900"
+          onClick={() => setBgMenuOpen((prev) => !prev)}
+          aria-label={st.canvasBgMenuTitle}
+          aria-expanded={bgMenuOpen}
+          aria-haspopup="menu"
+          title={`${st.canvasBgMenuTitle}：${st.canvasBgLabels[canvasBg]}`}
+          data-canvas-bg-trigger="true"
+          className={`flex h-7 w-7 cursor-pointer items-center justify-center rounded-full p-0.5 shadow-sm ring-1 transition hover:scale-105 active:scale-95 ${
+            bgMenuOpen
+              ? 'bg-white ring-2 ring-rose-400'
+              : isDarkStage
+                ? 'bg-zinc-900/85 ring-white/25 hover:ring-white/45'
+                : 'bg-white/95 ring-zinc-300/90 hover:ring-rose-300'
+          }`}
         >
-          {showSafeZone ? (
-            <>
-              <EyeOff className="h-3 w-3 text-rose-500" />
-              <span>{st.safeZoneHide}</span>
-            </>
-          ) : (
-            <>
-              <Eye className="h-3 w-3 text-zinc-500" />
-              <span className="sm:hidden">{st.safeZoneShort}</span>
-              <span className="hidden sm:inline">
-                {format(st.safeZoneFull, { pct: safeZonePct })}
-              </span>
-            </>
-          )}
+          <span
+            className="h-full w-full rounded-full border border-black/15"
+            style={activeBgOption.swatchStyle}
+          />
         </button>
+
+        {bgMenuOpen && (
+          <div
+            role="menu"
+            aria-label={st.canvasBgGroupAria}
+            className="absolute top-9 right-0 w-44 origin-top-right rounded-2xl border border-[#eee1dc] bg-white/98 p-1.5 shadow-xl ring-1 ring-black/8 backdrop-blur-xs"
+          >
+            <p className="px-2 py-1 text-[10px] font-bold tracking-wide text-zinc-400">
+              {st.canvasBgMenuTitle}
+            </p>
+            <div className="flex flex-col gap-0.5">
+              {CANVAS_BG_OPTIONS.map((opt) => {
+                const active = canvasBg === opt.id;
+                const label = st.canvasBgLabels[opt.id];
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={active}
+                    data-canvas-bg={opt.id}
+                    onClick={() => {
+                      onChangeCanvasBg(opt.id);
+                      setBgMenuOpen(false);
+                    }}
+                    className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-2 py-1.5 text-left text-[11px] font-semibold transition ${
+                      active
+                        ? 'bg-rose-50 text-rose-700'
+                        : 'text-zinc-700 hover:bg-zinc-100'
+                    }`}
+                  >
+                    <span className="flex min-w-0 items-center gap-2">
+                      <span
+                        className="h-4 w-4 shrink-0 rounded-full border border-black/20 shadow-2xs"
+                        style={opt.swatchStyle}
+                      />
+                      <span className="truncate">{label}</span>
+                    </span>
+                    {active && <Check className="h-3 w-3 shrink-0 text-rose-500" />}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </div>
 
-      {/* 載體置中容器（比例由 CarrierGeometry 動態驅動，手機端等比縮放並留足配件出血） */}
-      <div className="flex min-h-0 w-full flex-1 items-center justify-center py-3 lg:flex-none lg:py-4">
+      {/* 載體置中容器（上方留足安全呼吸距，不被角落按鈕貼近干擾） */}
+      <div className="flex min-h-0 w-full flex-1 items-center justify-center pt-5 pb-2 lg:flex-none lg:py-4">
         <div
           style={{
             aspectRatio: `${carrier.outerRatio.width} / ${carrier.outerRatio.height}`,
@@ -772,7 +846,7 @@ export function B8Stage({
             )}
           </div>
 
-          {/* 透明 PVC 基礎微反光 */}
+          {/* 透明 PVC 硬殼精緻微反光（CP6：俐落斜向硬殼高光條＋細邊緣折射，不遮蔽小卡主視覺） */}
           <svg
             viewBox={carrierViewBox}
             className="pointer-events-none absolute inset-0 z-10 h-full w-full"
@@ -780,11 +854,18 @@ export function B8Stage({
           >
             <defs>
               <linearGradient id="pvcGlossSheen" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.3" />
-                <stop offset="24%" stopColor="#FFFFFF" stopOpacity="0.05" />
-                <stop offset="50%" stopColor="#FFFFFF" stopOpacity="0" />
-                <stop offset="78%" stopColor="#FFFFFF" stopOpacity="0.08" />
-                <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0.2" />
+                <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.34" />
+                <stop offset="18%" stopColor="#FFFFFF" stopOpacity="0.06" />
+                <stop offset="34%" stopColor="#FFFFFF" stopOpacity="0" />
+                <stop offset="46%" stopColor="#FFFFFF" stopOpacity="0.16" />
+                <stop offset="53%" stopColor="#FFFFFF" stopOpacity="0.02" />
+                <stop offset="76%" stopColor="#FFFFFF" stopOpacity="0.06" />
+                <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0.24" />
+              </linearGradient>
+              <linearGradient id="pvcEdgeBevel" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.72" />
+                <stop offset="50%" stopColor="#FFFFFF" stopOpacity="0.18" />
+                <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0.52" />
               </linearGradient>
             </defs>
             <rect
@@ -794,6 +875,26 @@ export function B8Stage({
               height={carrier.viewBoxHeight - 4}
               rx={carrier.outerRx}
               fill="url(#pvcGlossSheen)"
+            />
+            <polygon
+              points="0,78 132,0 164,0 0,118"
+              fill="#FFFFFF"
+              fillOpacity="0.15"
+            />
+            <polygon
+              points={`${carrier.viewBoxWidth},${carrier.viewBoxHeight - 132} ${carrier.viewBoxWidth - 118},${carrier.viewBoxHeight} ${carrier.viewBoxWidth - 94},${carrier.viewBoxHeight} ${carrier.viewBoxWidth},${carrier.viewBoxHeight - 104}`}
+              fill="#FFFFFF"
+              fillOpacity="0.1"
+            />
+            <rect
+              x="4"
+              y="4"
+              width={carrier.viewBoxWidth - 8}
+              height={carrier.viewBoxHeight - 8}
+              rx={Math.max(10, carrier.outerRx - 2)}
+              fill="none"
+              stroke="url(#pvcEdgeBevel)"
+              strokeWidth="1.6"
             />
           </svg>
 
@@ -880,81 +981,17 @@ export function B8Stage({
               ))}
           </g>
 
-          {/* 模組化可互動向量裝飾配件（自定義上傳配件獨立置於 z-[32]） */}
-          {renderModel.items
-            .filter((entry) => entry.item.typeId !== 'custom_image')
-            .map((entry) => {
-              const isSelectedThis =
-                selectedTarget?.kind === 'decor_item' &&
-                selectedTarget.instanceId === entry.item.instanceId;
-              return (
-                <g
-                  key={entry.item.instanceId}
-                  data-decor-item={entry.item.instanceId}
-                  transform={entry.transform}
-                  role="button"
-                  tabIndex={0}
-                  aria-label={format(st.selectDecorAria, {
-                    label: getLocalizedDecorItemLabel(entry.item, locale),
-                  })}
-                  style={{ touchAction: 'none' }}
-                  className={
-                    activeMode === 'move' && isSelectedThis
-                      ? 'pointer-events-auto cursor-grabbing outline-none'
-                      : 'pointer-events-auto cursor-grab outline-none'
-                  }
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    onSelectTarget({
-                      kind: 'decor_item',
-                      instanceId: entry.item.instanceId,
-                    });
-                  }}
-                  onPointerDown={(event) =>
-                    handleDecorPointerDown(
-                      event,
-                      entry.item.instanceId,
-                      entry.item.x,
-                      entry.item.y
-                    )
-                  }
-                  onPointerMove={handleTransformPointerMove}
-                  onPointerUp={handleTransformPointerUp}
-                  onPointerCancel={handleTransformPointerUp}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter' || event.key === ' ') {
-                      event.preventDefault();
-                      event.stopPropagation();
-                      onSelectTarget({
-                        kind: 'decor_item',
-                        instanceId: entry.item.instanceId,
-                      });
-                    }
-                  }}
-                >
-                  <circle cx="0" cy="0" r={entry.hitRadius} fill="transparent" />
-                  <g dangerouslySetInnerHTML={{ __html: entry.decorMarkup }} />
-                </g>
-              );
-            })}
-        </svg>
+          {/* 統一圖層順序渲染全部表層裝飾配件（內建向量、文字貼紙與自定義上傳圖片共用單一陣列 Z-Index，且位於投影層之上保留 100% 原圖透明與顯色） */}
+          {renderModel.items.map((entry) => {
+            const isSelectedThis =
+              selectedTarget?.kind === 'decor_item' &&
+              selectedTarget.instanceId === entry.item.instanceId;
 
-        {/* 【表層自定義上傳配件圖層（z-[32] 位於 Multiply 陰影層之上，100% 保留圖片原始透明度不受底層陰影穿透影響）】 */}
-        <svg
-          viewBox={carrierViewBox}
-          className="pointer-events-none absolute inset-0 z-[32] h-full w-full overflow-visible select-none"
-          aria-label={st.customDecorLayerAria}
-        >
-          {renderModel.items
-            .filter((entry) => entry.item.typeId === 'custom_image')
-            .map((entry) => {
+            if (entry.item.typeId === 'custom_image') {
               const asset = entry.item.customAssetId
                 ? customAssets[entry.item.customAssetId]
                 : undefined;
               if (!asset) return null;
-              const isSelectedThis =
-                selectedTarget?.kind === 'decor_item' &&
-                selectedTarget.instanceId === entry.item.instanceId;
               const box = computeAspectFitBox(
                 asset.naturalWidth,
                 asset.naturalHeight,
@@ -974,6 +1011,7 @@ export function B8Stage({
                 <g
                   key={entry.item.instanceId}
                   data-decor-item={entry.item.instanceId}
+                  data-custom-decor="true"
                   transform={entry.transform}
                   role="button"
                   tabIndex={0}
@@ -1026,61 +1064,66 @@ export function B8Stage({
                   />
                 </g>
               );
-            })}
+            }
+
+            return (
+              <g
+                key={entry.item.instanceId}
+                data-decor-item={entry.item.instanceId}
+                transform={entry.transform}
+                role="button"
+                tabIndex={0}
+                aria-label={format(st.selectDecorAria, {
+                  label: getLocalizedDecorItemLabel(entry.item, locale),
+                })}
+                style={{ touchAction: 'none' }}
+                className={
+                  activeMode === 'move' && isSelectedThis
+                    ? 'pointer-events-auto cursor-grabbing outline-none'
+                    : 'pointer-events-auto cursor-grab outline-none'
+                }
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onSelectTarget({
+                    kind: 'decor_item',
+                    instanceId: entry.item.instanceId,
+                  });
+                }}
+                onPointerDown={(event) =>
+                  handleDecorPointerDown(
+                    event,
+                    entry.item.instanceId,
+                    entry.item.x,
+                    entry.item.y
+                  )
+                }
+                onPointerMove={handleTransformPointerMove}
+                onPointerUp={handleTransformPointerUp}
+                onPointerCancel={handleTransformPointerUp}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    onSelectTarget({
+                      kind: 'decor_item',
+                      instanceId: entry.item.instanceId,
+                    });
+                  }
+                }}
+              >
+                <circle cx="0" cy="0" r={entry.hitRadius} fill="transparent" />
+                <g dangerouslySetInnerHTML={{ __html: entry.decorMarkup }} />
+              </g>
+            );
+          })}
         </svg>
 
-        {/* UI 互動疊層（安全區參考線 + 部件選取控制把手） */}
+        {/* UI 互動疊層（部件選取與控制把手） */}
         <svg
           viewBox={carrierViewBox}
           className="pointer-events-none absolute inset-0 z-40 h-full w-full overflow-visible select-none"
           aria-label={st.handlesLayerAria}
         >
-          {/* 中央臉部安全區參考線 */}
-          {showSafeZone && (
-            <g>
-              <rect
-                x={carrier.safeFaceZone.x}
-                y={carrier.safeFaceZone.y}
-                width={carrier.safeFaceZone.width}
-                height={carrier.safeFaceZone.height}
-                rx={carrier.safeFaceZone.rx}
-                fill="rgba(255,255,255,0.06)"
-                stroke="#FFFFFF"
-                strokeWidth="2.4"
-                strokeDasharray="8 6"
-              />
-              <rect
-                x={carrier.safeFaceZone.x + 1}
-                y={carrier.safeFaceZone.y + 1}
-                width={carrier.safeFaceZone.width - 2}
-                height={carrier.safeFaceZone.height - 2}
-                rx={carrier.safeFaceZone.rx - 1}
-                fill="none"
-                stroke="#F43F5E"
-                strokeWidth="1.2"
-                strokeDasharray="8 6"
-              />
-              <rect
-                x={carrier.viewBoxWidth / 2 - 74}
-                y={carrier.safeFaceZone.y + 10}
-                width="148"
-                height="24"
-                rx="12"
-                fill="rgba(24,24,27,0.72)"
-              />
-              <text
-                x={carrier.viewBoxWidth / 2}
-                y={carrier.safeFaceZone.y + 26}
-                textAnchor="middle"
-                fill="#FFFFFF"
-                fontSize="11"
-                fontWeight="600"
-              >
-                {format(st.safeZoneCanvasLabel, { pct: safeZonePct })}
-              </text>
-            </g>
-          )}
-
           {/* 選中固定邊框分區時的高亮輪廓 */}
           {selectedBorder && (
             <g dangerouslySetInnerHTML={{ __html: selectedBorder.highlightMarkup }} />
@@ -1113,232 +1156,229 @@ export function B8Stage({
             </g>
           )}
 
-          {/* 選中裝飾配件時的可交互控制框（fill="none" 不疊加額外半透明遮罩） */}
+          {/* 選中裝飾配件時的可交互控制框（CP1：隨配件同步旋轉、移除頂部旋轉柄，保留四向直覺把手） */}
           {selectedDecor && (
-            <g
-              transform={`translate(${selectedDecor.item.x.toFixed(1)} ${selectedDecor.item.y.toFixed(1)})`}
-            >
-              <rect
-                x={-selectedBoxHalf}
-                y={-selectedBoxHalf}
-                width={selectedBoxHalf * 2}
-                height={selectedBoxHalf * 2}
-                rx="10"
-                fill="none"
-                stroke="#FFFFFF"
-                strokeWidth="3.5"
-              />
-              <rect
-                x={-selectedBoxHalf}
-                y={-selectedBoxHalf}
-                width={selectedBoxHalf * 2}
-                height={selectedBoxHalf * 2}
-                rx="10"
-                fill="none"
-                stroke="#F43F5E"
-                strokeWidth="2"
-                strokeDasharray="6 4"
-              />
-
-              {/* 頂部旋轉柄連線 */}
-              <line
-                x1="0"
-                y1={-selectedBoxHalf}
-                x2="0"
-                y2={-selectedBoxHalf - 22}
-                stroke="#FFFFFF"
-                strokeWidth="3.2"
-              />
-              <line
-                x1="0"
-                y1={-selectedBoxHalf}
-                x2="0"
-                y2={-selectedBoxHalf - 22}
-                stroke="#F43F5E"
-                strokeWidth="1.8"
-              />
-
-              {/* 【上方把手】拖拉旋轉 */}
+            <g>
               <g
-                transform={`translate(0 ${-selectedBoxHalf - 24})`}
-                role="button"
-                aria-label="拖拉旋轉配件"
-                style={{ touchAction: 'none' }}
-                className="pointer-events-auto cursor-grab active:cursor-grabbing"
-                onClick={(e) => e.stopPropagation()}
-                onPointerDown={(e) =>
-                  handleRotatePointerDown(
-                    e,
-                    selectedDecor.item.instanceId,
-                    selectedDecor.item.x,
-                    selectedDecor.item.y,
-                    selectedDecor.item.rotation
-                  )
-                }
-                onPointerMove={handleTransformPointerMove}
-                onPointerUp={handleTransformPointerUp}
-                onPointerCancel={handleTransformPointerUp}
+                data-selection-box="true"
+                transform={`translate(${selectedDecor.item.x.toFixed(1)} ${selectedDecor.item.y.toFixed(1)}) rotate(${selectedDecor.item.rotation.toFixed(1)})`}
               >
-                <title>按住拖拉旋轉角度</title>
-                <circle cx="0" cy="0" r="16" fill="transparent" />
-                <circle
-                  cx="0"
-                  cy="0"
-                  r="11.5"
-                  fill="#FFFFFF"
-                  stroke="#F43F5E"
+                <rect
+                  x={-selectedBoxHalf}
+                  y={-selectedBoxHalf}
+                  width={selectedBoxHalf * 2}
+                  height={selectedBoxHalf * 2}
+                  rx="10"
+                  fill="none"
+                  stroke="#FFFFFF"
+                  strokeWidth="3.5"
+                />
+                <rect
+                  x={-selectedBoxHalf}
+                  y={-selectedBoxHalf}
+                  width={selectedBoxHalf * 2}
+                  height={selectedBoxHalf * 2}
+                  rx="10"
+                  fill="none"
+                  stroke={isAngleSnapped && activeMode === 'scale_rotate' ? '#10B981' : '#F43F5E'}
                   strokeWidth="2"
+                  strokeDasharray="6 4"
                 />
-                <path
-                  d="M 4.2 -3.2 A 5.2 5.2 0 1 0 5.1 1.5"
-                  fill="none"
-                  stroke="#F43F5E"
-                  strokeWidth="1.8"
-                  strokeLinecap="round"
-                />
-                <path
-                  d="M 2.2 -5.5 L 5.2 -3.2 L 2.8 -0.6"
-                  fill="none"
-                  stroke="#F43F5E"
-                  strokeWidth="1.7"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </g>
 
-              {/* 【左上角把手】複製（+1） */}
-              <g
-                transform={`translate(${-selectedBoxHalf} ${-selectedBoxHalf})`}
-                role="button"
-                aria-label="複製此配件"
-                className={
-                  canDuplicateSelected
-                    ? 'pointer-events-auto cursor-pointer'
-                    : 'pointer-events-auto cursor-not-allowed opacity-45'
-                }
-                onPointerDown={(e) => e.stopPropagation()}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  if (canDuplicateSelected) {
-                    onDuplicateDecorItem(selectedDecor.item.instanceId);
+                {/* 【左上角把手】複製（+1） */}
+                <g
+                  transform={`translate(${-selectedBoxHalf} ${-selectedBoxHalf})`}
+                  role="button"
+                  aria-label={st.duplicateHandleAria}
+                  className={
+                    canDuplicateSelected
+                      ? 'pointer-events-auto cursor-pointer'
+                      : 'pointer-events-auto cursor-not-allowed opacity-45'
                   }
-                }}
-              >
-                <title>
-                  {canDuplicateSelected ? '複製一個同款配件' : '已達此款配件上限'}
-                </title>
-                <circle cx="0" cy="0" r="16" fill="transparent" />
-                <circle
-                  cx="0"
-                  cy="0"
-                  r="11.5"
-                  fill="#18181B"
-                  stroke="#FFFFFF"
-                  strokeWidth="2"
-                />
-                <rect
-                  x="-4.5"
-                  y="-4.5"
-                  width="6.2"
-                  height="6.2"
-                  rx="1.2"
-                  fill="none"
-                  stroke="#FFFFFF"
-                  strokeWidth="1.5"
-                />
-                <rect
-                  x="-1.6"
-                  y="-1.6"
-                  width="6.2"
-                  height="6.2"
-                  rx="1.2"
-                  fill="#18181B"
-                  stroke="#FFFFFF"
-                  strokeWidth="1.5"
-                />
-              </g>
-
-              {/* 【右上角把手】刪除（×） */}
-              <g
-                transform={`translate(${selectedBoxHalf} ${-selectedBoxHalf})`}
-                role="button"
-                aria-label="刪除此配件"
-                className="pointer-events-auto cursor-pointer"
-                onPointerDown={(e) => e.stopPropagation()}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onRemoveDecorItem(selectedDecor.item.instanceId);
-                }}
-              >
-                <title>刪除此配件</title>
-                <circle cx="0" cy="0" r="16" fill="transparent" />
-                <circle
-                  cx="0"
-                  cy="0"
-                  r="11.5"
-                  fill="#F43F5E"
-                  stroke="#FFFFFF"
-                  strokeWidth="2"
-                />
-                <path
-                  d="M -4 -4 L 4 4 M 4 -4 L -4 4"
-                  stroke="#FFFFFF"
-                  strokeWidth="2.1"
-                  strokeLinecap="round"
-                />
-              </g>
-
-              {/* 【右下角把手】拖拉縮放 */}
-              <g
-                transform={`translate(${selectedBoxHalf} ${selectedBoxHalf})`}
-                role="button"
-                aria-label="拖拉縮放配件大小"
-                style={{ touchAction: 'none' }}
-                className="pointer-events-auto cursor-nwse-resize"
-                onClick={(e) => e.stopPropagation()}
-                onPointerDown={(e) =>
-                  handleScalePointerDown(
-                    e,
-                    selectedDecor.item.instanceId,
-                    selectedDecor.item.x,
-                    selectedDecor.item.y,
-                    selectedDecor.item.scale
-                  )
-                }
-                onPointerMove={handleTransformPointerMove}
-                onPointerUp={handleTransformPointerUp}
-                onPointerCancel={handleTransformPointerUp}
-              >
-                <title>按住拖拉縮放大小（50%～300%）</title>
-                <circle cx="0" cy="0" r="16" fill="transparent" />
-                <circle
-                  cx="0"
-                  cy="0"
-                  r="11.5"
-                  fill="#FFFFFF"
-                  stroke="#F43F5E"
-                  strokeWidth="2"
-                />
-                <path
-                  d="M -4 -4 L 4 4 M -4 -0.5 L -4 -4 L -0.5 -4 M 4 0.5 L 4 4 L 0.5 4"
-                  fill="none"
-                  stroke="#F43F5E"
-                  strokeWidth="1.7"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </g>
-
-              {/* 縮放或旋轉時的即時數值浮標 */}
-              {(activeMode === 'scale' || activeMode === 'rotate') && (
-                <g transform={`translate(0 ${selectedBoxHalf + 20})`}>
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (canDuplicateSelected) {
+                      onDuplicateDecorItem(selectedDecor.item.instanceId);
+                    }
+                  }}
+                >
+                  <title>
+                    {canDuplicateSelected ? st.duplicateHandleTitle : st.duplicateLimitTitle}
+                  </title>
+                  <circle cx="0" cy="0" r="16" fill="transparent" />
+                  <circle
+                    cx="0"
+                    cy="0"
+                    r="11.5"
+                    fill="#18181B"
+                    stroke="#FFFFFF"
+                    strokeWidth="2"
+                  />
                   <rect
-                    x="-28"
-                    y="-10"
-                    width="56"
-                    height="20"
-                    rx="10"
-                    fill="rgba(24,24,27,0.85)"
+                    x="-4.5"
+                    y="-4.5"
+                    width="6.2"
+                    height="6.2"
+                    rx="1.2"
+                    fill="none"
+                    stroke="#FFFFFF"
+                    strokeWidth="1.5"
+                  />
+                  <rect
+                    x="-1.6"
+                    y="-1.6"
+                    width="6.2"
+                    height="6.2"
+                    rx="1.2"
+                    fill="#18181B"
+                    stroke="#FFFFFF"
+                    strokeWidth="1.5"
+                  />
+                </g>
+
+                {/* 【右上角把手】刪除（×） */}
+                <g
+                  transform={`translate(${selectedBoxHalf} ${-selectedBoxHalf})`}
+                  role="button"
+                  aria-label={st.removeHandleAria}
+                  className="pointer-events-auto cursor-pointer"
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onRemoveDecorItem(selectedDecor.item.instanceId);
+                  }}
+                >
+                  <title>{st.removeHandleAria}</title>
+                  <circle cx="0" cy="0" r="16" fill="transparent" />
+                  <circle
+                    cx="0"
+                    cy="0"
+                    r="11.5"
+                    fill="#F43F5E"
+                    stroke="#FFFFFF"
+                    strokeWidth="2"
+                  />
+                  <path
+                    d="M -4 -4 L 4 4 M 4 -4 L -4 4"
+                    stroke="#FFFFFF"
+                    strokeWidth="2.1"
+                    strokeLinecap="round"
+                  />
+                </g>
+
+                {/* 【左下角把手】水平鏡像翻轉（CP2：文字貼紙自動隱藏） */}
+                {canFlipSelected && (
+                  <g
+                    transform={`translate(${-selectedBoxHalf} ${selectedBoxHalf})`}
+                    role="button"
+                    data-flip-handle="true"
+                    aria-label={st.flipHandleAria}
+                    aria-pressed={Boolean(selectedDecor.item.flipX)}
+                    className="pointer-events-auto cursor-pointer"
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onToggleDecorFlipX(selectedDecor.item.instanceId);
+                    }}
+                  >
+                    <title>{st.flipHandleAria}</title>
+                    <circle cx="0" cy="0" r="16" fill="transparent" />
+                    <circle
+                      cx="0"
+                      cy="0"
+                      r="11.5"
+                      fill={selectedDecor.item.flipX ? '#F43F5E' : '#FFFFFF'}
+                      stroke={selectedDecor.item.flipX ? '#FFFFFF' : '#18181B'}
+                      strokeWidth="2"
+                    />
+                    {/* 簡潔左右鏡像三角與中軸線 */}
+                    <line
+                      x1="0"
+                      y1="-5"
+                      x2="0"
+                      y2="5"
+                      stroke={selectedDecor.item.flipX ? '#FFFFFF' : '#18181B'}
+                      strokeWidth="1.5"
+                      strokeLinecap="round"
+                    />
+                    <path
+                      d="M -2.2 -3.4 L -5.8 0 L -2.2 3.4 Z"
+                      fill={selectedDecor.item.flipX ? '#FFFFFF' : '#18181B'}
+                    />
+                    <path
+                      d="M 2.2 -3.4 L 5.8 0 L 2.2 3.4 Z"
+                      fill="none"
+                      stroke={selectedDecor.item.flipX ? '#FFFFFF' : '#18181B'}
+                      strokeWidth="1.35"
+                      strokeLinejoin="round"
+                    />
+                  </g>
+                )}
+
+                {/* 【右下角單一把手】拖拉縮放＋旋轉（CP1：徑向縮放、環繞旋轉＋直角磁吸） */}
+                <g
+                  transform={`translate(${selectedBoxHalf} ${selectedBoxHalf})`}
+                  role="button"
+                  data-scale-rotate-handle="true"
+                  aria-label={st.scaleRotateHandleAria}
+                  style={{ touchAction: 'none' }}
+                  className="pointer-events-auto cursor-grab active:cursor-grabbing"
+                  onClick={(e) => e.stopPropagation()}
+                  onPointerDown={(e) =>
+                    handleScaleRotatePointerDown(
+                      e,
+                      selectedDecor.item.instanceId,
+                      selectedDecor.item.x,
+                      selectedDecor.item.y,
+                      selectedDecor.item.scale,
+                      selectedDecor.item.rotation
+                    )
+                  }
+                  onPointerMove={handleTransformPointerMove}
+                  onPointerUp={handleTransformPointerUp}
+                  onPointerCancel={handleTransformPointerUp}
+                >
+                  <title>{st.scaleRotateHandleTitle}</title>
+                  <circle cx="0" cy="0" r="17" fill="transparent" />
+                  <circle
+                    cx="0"
+                    cy="0"
+                    r="11.5"
+                    fill="#FFFFFF"
+                    stroke={isAngleSnapped && activeMode === 'scale_rotate' ? '#10B981' : '#F43F5E'}
+                    strokeWidth="2"
+                  />
+                  {/* 雙向縮放斜箭頭＋微弧旋轉視覺符號 */}
+                  <path
+                    d="M -4.2 -4.2 L 4.2 4.2 M -4.2 -0.8 L -4.2 -4.2 L -0.8 -4.2 M 4.2 0.8 L 4.2 4.2 L 0.8 4.2"
+                    fill="none"
+                    stroke={isAngleSnapped && activeMode === 'scale_rotate' ? '#10B981' : '#F43F5E'}
+                    strokeWidth="1.65"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </g>
+              </g>
+
+              {/* 縮放＋旋轉時的即時數值浮標（始終保持水平不隨配件旋轉，方便閱讀） */}
+              {activeMode === 'scale_rotate' && (
+                <g
+                  transform={`translate(${selectedDecor.item.x.toFixed(1)} ${(
+                    selectedDecor.item.y +
+                    selectedBoxHalf * 1.28 +
+                    18
+                  ).toFixed(1)})`}
+                >
+                  <rect
+                    x="-46"
+                    y="-11"
+                    width="92"
+                    height="22"
+                    rx="11"
+                    fill={isAngleSnapped ? 'rgba(6,95,70,0.92)' : 'rgba(24,24,27,0.88)'}
+                    stroke={isAngleSnapped ? '#34D399' : 'rgba(255,255,255,0.22)'}
+                    strokeWidth="1.2"
                   />
                   <text
                     x="0"
@@ -1349,9 +1389,7 @@ export function B8Stage({
                     fontWeight="700"
                     fontFamily="monospace"
                   >
-                    {activeMode === 'scale'
-                      ? `${Math.round(selectedDecor.item.scale * 100)}%`
-                      : `${selectedDecor.item.rotation}°`}
+                    {`${Math.round(selectedDecor.item.scale * 100)}% · ${selectedDecor.item.rotation}°`}
                   </text>
                 </g>
               )}
@@ -1361,16 +1399,24 @@ export function B8Stage({
         </div>
       </div>
 
-      {/* 工作區下方常駐精簡縮放列（自動依目前控制目標顯示「底圖縮放」或「透明片縮放」與歸位） */}
+      {/* 工作區下方常駐精簡縮放列（自動跟隨明／暗絨布背景保持一致質感） */}
       <div
         onClick={(e) => e.stopPropagation()}
-        className="flex w-full max-w-[404px] shrink-0 items-center gap-2 rounded-xl border border-zinc-200/80 bg-white/95 px-2.5 py-1.5 text-[11px] shadow-2xs lg:mt-8 lg:rounded-2xl lg:px-3 lg:py-2"
+        className={`flex w-full max-w-[448px] shrink-0 items-center gap-2 rounded-xl border px-2.5 py-1.5 text-[11px] shadow-2xs transition-colors lg:mt-7 lg:rounded-2xl lg:px-3 lg:py-2 ${
+          isDarkStage
+            ? 'border-white/15 bg-zinc-900/85 text-zinc-100'
+            : 'border-zinc-200/80 bg-white/95 text-zinc-700'
+        }`}
       >
         <span
           className={`inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-0.5 font-bold ${
             isControllingOverlay && overlayLayout
-              ? 'bg-indigo-50 text-indigo-700'
-              : 'bg-rose-50 text-rose-700'
+              ? isDarkStage
+                ? 'bg-indigo-500/25 text-indigo-200'
+                : 'bg-indigo-50 text-indigo-700'
+              : isDarkStage
+                ? 'bg-rose-500/25 text-rose-200'
+                : 'bg-rose-50 text-rose-700'
           }`}
         >
           <ZoomIn className="h-3 w-3" />
@@ -1402,12 +1448,16 @@ export function B8Stage({
           }
           className={`h-1.5 min-w-0 flex-1 cursor-pointer ${
             isControllingOverlay && overlayLayout
-              ? 'accent-indigo-600'
+              ? 'accent-indigo-500'
               : 'accent-rose-500'
           }`}
         />
 
-        <span className="w-8 shrink-0 text-right font-mono text-[10px] font-bold text-zinc-700">
+        <span
+          className={`w-8 shrink-0 text-right font-mono text-[10px] font-bold ${
+            isDarkStage ? 'text-zinc-200' : 'text-zinc-700'
+          }`}
+        >
           {Math.round(
             (isControllingOverlay && overlayLayout
               ? overlayLayout.transform.zoom
@@ -1437,7 +1487,11 @@ export function B8Stage({
               ? st.resetOverlayTooltip
               : st.resetPhotoTooltip
           }
-          className="inline-flex shrink-0 cursor-pointer items-center gap-0.5 rounded-lg border border-zinc-200 bg-zinc-50 px-2 py-0.5 text-[10px] font-semibold text-zinc-600 transition hover:bg-zinc-100 hover:text-zinc-900 disabled:cursor-not-allowed disabled:opacity-40"
+          className={`inline-flex shrink-0 cursor-pointer items-center gap-0.5 rounded-lg border px-2 py-0.5 text-[10px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-40 ${
+            isDarkStage
+              ? 'border-white/15 bg-white/10 text-zinc-200 hover:bg-white/20 hover:text-white'
+              : 'border-zinc-200 bg-zinc-50 text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900'
+          }`}
         >
           <RotateCcw className="h-2.5 w-2.5" />
           {st.resetTransformBtn}

@@ -58,17 +58,17 @@ export function OverlayPanel({
       }
     >
       <div className="flex items-center justify-between gap-2 text-xs">
-        <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap font-bold text-zinc-900">
+        <span
+          title={om.privacyHint}
+          className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap font-bold text-zinc-900"
+        >
           <Layers className="h-3.5 w-3.5 shrink-0 text-indigo-500" />
           {om.sectionTitle}
         </span>
-        <span className="text-right text-[10px] leading-tight text-zinc-400">
-          {om.privacyHint}
-        </span>
       </div>
 
-      {/* 3 款免上傳內建透明片快速切換列 */}
-      <div className="grid grid-cols-3 gap-1.5">
+      {/* 4 款免上傳內建透明片快速切換列 */}
+      <div className="grid grid-cols-4 gap-1.5">
         {BUILTIN_OVERLAY_LIST.map((preset) => {
           const isActive = customOverlay?.presetId === preset.id;
           const localizedPreset = getLocalizedOverlayPreset(preset.id, locale);
@@ -79,7 +79,7 @@ export function OverlayPanel({
               onClick={() => onSelectBuiltinOverlay(preset.id)}
               aria-pressed={isActive}
               title={`${localizedPreset.name}: ${localizedPreset.description}`}
-              className={`relative flex cursor-pointer flex-col items-center gap-1 rounded-xl border px-1.5 py-2 transition ${
+              className={`relative flex cursor-pointer flex-col items-center gap-1 rounded-xl border px-1 py-1.5 transition ${
                 isActive
                   ? 'border-indigo-500 bg-indigo-50/80 ring-1 ring-indigo-300'
                   : 'border-zinc-200 bg-zinc-50/50 hover:border-indigo-300 hover:bg-white'
@@ -91,10 +91,12 @@ export function OverlayPanel({
                 </span>
               )}
               <span
-                className={`flex h-11 w-8 items-center justify-center overflow-hidden rounded border border-zinc-300/80 ${
+                className={`flex h-10 w-7 items-center justify-center overflow-hidden rounded border border-zinc-300/80 ${
                   preset.id === 'holo_sparkle'
                     ? 'bg-gradient-to-br from-rose-200/80 via-indigo-200/80 to-sky-200/80'
-                    : 'bg-[repeating-conic-gradient(#e4e4e7_0%_25%,#fafafa_0%_50%)] bg-[length:6px_6px]'
+                    : preset.id === 'holo_prism'
+                      ? 'bg-gradient-to-tr from-cyan-200/85 via-fuchsia-200/85 to-amber-200/85'
+                      : 'bg-[repeating-conic-gradient(#e4e4e7_0%_25%,#fafafa_0%_50%)] bg-[length:6px_6px]'
                 }`}
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -105,7 +107,7 @@ export function OverlayPanel({
                 />
               </span>
               <span
-                className={`truncate text-[10px] font-bold ${
+                className={`max-w-full truncate text-[9.5px] font-bold ${
                   isActive ? 'text-indigo-700' : 'text-zinc-700'
                 }`}
               >
@@ -253,34 +255,37 @@ export function OverlayPanel({
             </button>
           </div>
 
-          {/* 偏色狀態與快速切入調色盤 */}
-          <div className="flex items-center justify-between gap-2 px-0.5 text-[10px] text-zinc-500">
-            {onOpenTintPalette ? (
-              <button
-                type="button"
-                onClick={onOpenTintPalette}
-                className="inline-flex cursor-pointer items-center gap-1 font-semibold text-indigo-600 hover:text-indigo-800"
-              >
-                <Paintbrush className="h-3 w-3" />
-                {om.openTintPaletteBtn}
-              </button>
-            ) : (
-              <span>
-                {customOverlay.tintColor
-                  ? om.tintActiveHint.replace('{hex}', customOverlay.tintColor)
-                  : om.tintOriginalHint}
-              </span>
-            )}
-            {customOverlay.tintColor && (
-              <span className="inline-flex shrink-0 items-center gap-1 font-mono font-semibold text-zinc-700">
-                <span
-                  className="h-2.5 w-2.5 rounded-full border border-black/15"
-                  style={{ backgroundColor: customOverlay.tintColor }}
-                />
-                {customOverlay.tintColor}
-              </span>
-            )}
-          </div>
+          {/* 精簡偏色狀態列（CP8：移除長說明，詳情收進 tooltip） */}
+          {(onOpenTintPalette || customOverlay.tintColor) && (
+            <div className="flex items-center justify-between gap-2 px-0.5 text-[10px] text-zinc-500">
+              {onOpenTintPalette ? (
+                <button
+                  type="button"
+                  onClick={onOpenTintPalette}
+                  title={
+                    customOverlay.tintColor
+                      ? om.tintActiveHint.replace('{hex}', customOverlay.tintColor)
+                      : om.tintOriginalHint
+                  }
+                  className="inline-flex cursor-pointer items-center gap-1 font-semibold text-indigo-600 hover:text-indigo-800"
+                >
+                  <Paintbrush className="h-3 w-3" />
+                  {om.openTintPaletteBtn}
+                </button>
+              ) : (
+                <span />
+              )}
+              {customOverlay.tintColor && (
+                <span className="inline-flex shrink-0 items-center gap-1 font-mono font-semibold text-zinc-700">
+                  <span
+                    className="h-2.5 w-2.5 rounded-full border border-black/15"
+                    style={{ backgroundColor: customOverlay.tintColor }}
+                  />
+                  {customOverlay.tintColor}
+                </span>
+              )}
+            </div>
+          )}
         </div>
       )}
     </div>

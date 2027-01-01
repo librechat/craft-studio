@@ -11,6 +11,11 @@ import {
   createTemplateDesign,
   pushRecentCustomColor,
 } from '@/data/templates';
+import {
+  DEFAULT_CUSTOM_TEXT_FONT,
+  normalizeCustomTextFont,
+  sanitizeCustomStickerText,
+} from '@/lib/customTextSticker';
 import { clampOverlayOpacity, clampTintStrength } from '@/lib/imageTint';
 import {
   DEFAULT_RIBBON_BORDER_CONFIG,
@@ -22,6 +27,7 @@ import type {
   BuiltinOverlayPresetId,
   CardDesignState,
   CustomOverlayState,
+  CustomTextFontId,
   DecorItemInstance,
   RibbonBorderConfig,
   RibbonPatternId,
@@ -150,6 +156,7 @@ const ACCESSORY_TO_CODE: Record<ShareableAccessoryTypeId, string> = {
   sticker_washi_tape: 'kt',
   sticker_word_cute: 'kc',
   sticker_word_angel: 'ka',
+  sticker_custom_text: 'tx',
 };
 
 const CODE_TO_ACCESSORY: Record<string, ShareableAccessoryTypeId> = Object.fromEntries(
@@ -163,12 +170,27 @@ const OVERLAY_PRESET_TO_CODE: Record<BuiltinOverlayPresetId, string> = {
   polaroid_frame: 'pf',
   lace_window: 'lw',
   holo_sparkle: 'hs',
+  holo_prism: 'hp',
 };
 
 const CODE_TO_OVERLAY_PRESET: Record<string, BuiltinOverlayPresetId> = {
   pf: 'polaroid_frame',
   lw: 'lace_window',
   hs: 'holo_sparkle',
+  hp: 'holo_prism',
+};
+
+const TEXT_FONT_TO_CODE: Record<CustomTextFontId, string> = {
+  rounded: 'r',
+  block: 'b',
+  serif: 's',
+};
+
+const CODE_TO_TEXT_FONT: Record<string, CustomTextFontId> = {
+  r: 'rounded',
+  h: 'rounded', // 舊版手寫代碼向下相容降級為圓體
+  b: 'block',
+  s: 'serif',
 };
 
 const PATTERN_TO_CODE: Record<Exclude<RibbonPatternId, 'solid'>, string> = {
@@ -322,12 +344,24 @@ export function encodeRecipeToParam(payload: SharedRecipePayload): string {
       const color = encodeHexWithPattern(item.color, item.pattern, 'E87996');
       const accentHex = item.accentColor ? parseHex6(item.accentColor) : null;
       const accentPat = normalizeRibbonPattern(item.accentPattern);
-      if (accentHex || accentPat !== 'solid') {
-        const accentToken = encodeHexWithPattern(
-          accentHex ?? '#FFFFFF',
-          accentPat,
-          'FFFFFF'
-        );
+      const accentToken =
+        accentHex || accentPat !== 'solid'
+          ? encodeHexWithPattern(accentHex ?? '#FFFFFF', accentPat, 'FFFFFF')
+          : '';
+      const def = ACCESSORY_REGISTRY[item.typeId];
+      const flagsToken = item.flipX && !def.disableFlip ? 'f' : '';
+      const textToken =
+        item.typeId === 'sticker_custom_text'
+          ? `${TEXT_FONT_TO_CODE[normalizeCustomTextFont(item.textFontStyle)]}:${encodeURIComponent(sanitizeCustomStickerText(item.customText))}`
+          : '';
+
+      if (textToken) {
+        return `${code},${pos.x},${pos.y},${scalePct},${rot},${color},${accentToken},${flagsToken},${textToken}`;
+      }
+      if (flagsToken) {
+        return `${code},${pos.x},${pos.y},${scalePct},${rot},${color},${accentToken},${flagsToken}`;
+      }
+      if (accentToken) {
         return `${code},${pos.x},${pos.y},${scalePct},${rot},${color},${accentToken}`;
       }
       return `${code},${pos.x},${pos.y},${scalePct},${rot},${color}`;
@@ -468,6 +502,27 @@ export function decodeRecipeFromParam(rawParam: string): DecodeRecipeResult {
       const rotation = normalizeRotation(rotNum);
       const accentParsed = parseHexWithPattern(fields[6]);
       const accentColor = accentParsed.hex ?? undefined;
+      const flipX = fields[7] === 'f' && !def.disableFlip;
+
+      let customText: string | undefined;
+      let textFontStyle: CustomTextFontId | undefined;
+      if (typeId === 'sticker_custom_text') {
+        const rawTextField = fields[8] ?? '';
+        const colonIdx = rawTextField.indexOf(':');
+        if (colonIdx > 0) {
+          const fontCode = rawTextField.slice(0, colonIdx);
+          const encodedText = rawTextField.slice(colonIdx + 1);
+          textFontStyle = CODE_TO_TEXT_FONT[fontCode] ?? DEFAULT_CUSTOM_TEXT_FONT;
+          try {
+            customText = sanitizeCustomStickerText(decodeURIComponent(encodedText));
+          } catch {
+            customText = sanitizeCustomStickerText(encodedText);
+          }
+        } else {
+          textFontStyle = DEFAULT_CUSTOM_TEXT_FONT;
+          customText = sanitizeCustomStickerText(undefined);
+        }
+      }
 
       decorItems.push({
         instanceId: `${typeId}-${seq}`,
@@ -477,6 +532,7 @@ export function decodeRecipeFromParam(rawParam: string): DecodeRecipeResult {
         y: pos.y,
         scale,
         rotation,
+        ...(flipX ? { flipX: true } : {}),
         color: primaryParsed.hex,
         ...(accentColor ? { accentColor } : {}),
         ...(primaryParsed.pattern && primaryParsed.pattern !== 'solid'
@@ -485,6 +541,8 @@ export function decodeRecipeFromParam(rawParam: string): DecodeRecipeResult {
         ...(accentParsed.pattern && accentParsed.pattern !== 'solid'
           ? { accentPattern: accentParsed.pattern }
           : {}),
+        ...(customText ? { customText } : {}),
+        ...(textFontStyle ? { textFontStyle } : {}),
       });
     }
   }

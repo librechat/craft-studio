@@ -400,4 +400,51 @@ describe('recipeShare (M7 URL recipe codec & localStorage auto-save)', () => {
     );
     expect(decodedBowTie).toMatchObject({ pattern: 'stripe' });
   });
+
+  it('M12.5 round-trips flipX, custom CJK/symbol text sticker, font style, and holo_prism overlay cleanly', () => {
+    let design = createTemplateDesign('ribbon_ita', ['#E87996', '#5B3A82', '#F3C969']);
+    design = {
+      ...design,
+      decorItems: design.decorItems.map((item, idx) =>
+        idx === 0 ? { ...item, flipX: true } : item
+      ),
+    };
+    const textAdded = addAccessoryInstance(design, 'sticker_custom_text', '#E87996', '#FFFDF7');
+    design = {
+      ...textAdded.design,
+      decorItems: textAdded.design.decorItems.map((item) =>
+        item.instanceId === textAdded.addedItem?.instanceId
+          ? { ...item, customText: '推し♡<1>', textFontStyle: 'serif', flipX: true }
+          : item
+      ),
+    };
+
+    const encoded = encodeRecipeToParam({
+      design,
+      supportSeedHex: '#E87996',
+      supportSeedSource: 'extracted',
+      activePaletteStyleId: 'idol_stage',
+      builtinOverlay: {
+        presetId: 'holo_prism',
+        opacity: 0.9,
+        tintColor: null,
+        tintStrength: 0.78,
+      },
+    });
+    expect(encoded).toMatch(/^v1_[A-Za-z0-9_-]+$/);
+
+    const decoded = decodeRecipeFromParam(encoded);
+    expect(decoded.ok).toBe(true);
+    if (!decoded.ok) return;
+
+    expect(decoded.recipe.design.decorItems[0].flipX).toBe(true);
+    const restoredText = decoded.recipe.design.decorItems.find(
+      (i) => i.typeId === 'sticker_custom_text'
+    );
+    expect(restoredText?.customText).toBe('推し♡<1>');
+    expect(restoredText?.textFontStyle).toBe('serif');
+    expect(restoredText?.accentColor).toBe('#FFFDF7');
+    expect(restoredText?.flipX).toBeUndefined();
+    expect(decoded.recipe.builtinOverlay?.presetId).toBe('holo_prism');
+  });
 });

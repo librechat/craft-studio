@@ -49,6 +49,7 @@ describe('localMediaCache (M7 IndexedDB workspace & local media snapshot)', () =
       supportSeedHex: '#2563EB',
       supportSeedSource: 'custom',
       activePaletteStyleId: 'dark_academy',
+      canvasBg: 'navy_velvet',
       recentCustomColors: ['#112233', '#445566'],
       photoMeta: {
         hasUploadedPhoto: true,
@@ -83,9 +84,17 @@ describe('localMediaCache (M7 IndexedDB workspace & local media snapshot)', () =
     );
     expect(keptA).toBeDefined();
     expect(keptA?.tintEnabled).toBe(true);
-    expect(keptA?.tintStrength).toBe(1); // clamped to 1
+    expect(keptA?.tintStrength).toBe(1); // clamped to 0.2..1
     expect(keptA?.scale).toBe(3); // clamped to 300%
     expect(orphanB).toBeUndefined();
+    expect(restored.canvasBg).toBe('navy_velvet');
+
+    // 舊版 dark_velvet 也能平滑遷移至 navy_velvet
+    const legacyRestored = sanitizeRestoredSnapshot(
+      { ...snapshot, canvasBg: 'dark_velvet' as unknown as 'navy_velvet' },
+      new Set([assetA.assetId])
+    );
+    expect(legacyRestored?.canvasBg).toBe('navy_velvet');
 
     // 照片縮放也會安全夾緊在 1..3
     expect(restored.photoTransform.zoom).toBe(3);

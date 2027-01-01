@@ -1,3 +1,4 @@
+import { ACCESSORY_REGISTRY } from '@/data/accessories';
 import {
   createBuiltinOverlayState,
   isBuiltinOverlayPresetId,
@@ -15,13 +16,19 @@ import {
   DEFAULT_OVERLAY_TRANSFORM,
   DEFAULT_PHOTO_TRANSFORM,
 } from '@/lib/carrierGeometry';
+import {
+  normalizeCustomTextFont,
+  sanitizeCustomStickerText,
+} from '@/lib/customTextSticker';
 import { clampOverlayOpacity, clampTintStrength } from '@/lib/imageTint';
 import {
   normalizeRibbonBorderConfig,
   normalizeRibbonPattern,
 } from '@/lib/ribbonPatterns';
 import type {
+  AccessoryTypeId,
   BuiltinOverlayPresetId,
+  CanvasBackgroundId,
   CardDesignState,
   CustomAccessoryAsset,
   CustomOverlayState,
@@ -74,6 +81,7 @@ export interface PersistedWorkspaceSnapshot {
   activeCuratedPaletteId?: string | null;
   customRecipeHexes?: [string, string, string] | null;
   isCustomRecipeActive?: boolean;
+  canvasBg?: CanvasBackgroundId;
   recentCustomColors: string[];
   photoMeta: {
     hasUploadedPhoto: boolean;
@@ -92,6 +100,7 @@ export interface RestoredLocalWorkspace {
   activeCuratedPaletteId: string | null;
   customRecipeHexes: [string, string, string] | null;
   isCustomRecipeActive: boolean;
+  canvasBg: CanvasBackgroundId;
   recentCustomColors: string[];
   photo: {
     blob: Blob;
@@ -230,6 +239,8 @@ export function sanitizeRestoredSnapshot(
         : undefined;
       const pattern = normalizeRibbonPattern(item.pattern);
       const accentPattern = normalizeRibbonPattern(item.accentPattern);
+      const def = ACCESSORY_REGISTRY[item.typeId as AccessoryTypeId];
+      const flipX = Boolean(item.flipX) && !def?.disableFlip;
 
       return {
         ...item,
@@ -237,6 +248,7 @@ export function sanitizeRestoredSnapshot(
         y: pos.y,
         scale,
         rotation,
+        ...(flipX ? { flipX: true } : { flipX: undefined }),
         color,
         ...(accentColor ? { accentColor } : {}),
         ...(pattern !== 'solid' ? { pattern } : {}),
@@ -247,6 +259,12 @@ export function sanitizeRestoredSnapshot(
               tintStrength: clampTintStrength(
                 typeof item.tintStrength === 'number' ? item.tintStrength : 0.8
               ),
+            }
+          : {}),
+        ...(item.typeId === 'sticker_custom_text'
+          ? {
+              customText: sanitizeCustomStickerText(item.customText),
+              textFontStyle: normalizeCustomTextFont(item.textFontStyle),
             }
           : {}),
       };
@@ -288,6 +306,17 @@ export function sanitizeRestoredSnapshot(
         ]
       : null;
 
+  const rawBg = snap.canvasBg as string | undefined;
+  const canvasBg: CanvasBackgroundId =
+    rawBg === 'craft_mat' ||
+    rawBg === 'navy_velvet' ||
+    rawBg === 'forest_velvet' ||
+    rawBg === 'pure_white'
+      ? rawBg
+      : rawBg === 'dark_velvet'
+        ? 'navy_velvet'
+        : 'craft_mat';
+
   return {
     design: {
       templateId,
@@ -304,6 +333,7 @@ export function sanitizeRestoredSnapshot(
         : null,
     customRecipeHexes,
     isCustomRecipeActive: Boolean(snap.isCustomRecipeActive && customRecipeHexes),
+    canvasBg,
     recentCustomColors,
     photoTransform,
   };

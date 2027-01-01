@@ -13,11 +13,64 @@
   --color-accent: #f3c969;
 }
 
-/* 細格紋手作工作台背景（供中央工作區使用） */
+/* 暖米黃細格紋手作工作台背景（與純白棚拍明確拉開鑑別度） */
 .craft-mat-bg {
-  background-color: #faf5f3;
+  background-color: #f6ecd7;
   background-image:
-    linear-gradient(to right, rgba(180, 148, 142, 0.12) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(180, 148, 142, 0.12) 1px, transparent 1px);
+    linear-gradient(to right, rgba(168, 134, 82, 0.17) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(168, 134, 82, 0.17) 1px, transparent 1px);
   background-size: 20px 20px;
+}
+
+/* 深藍毛絨展示墊背景（實拍級細微絨毛顆粒＋雙向斜紋絲光，讓白蕾絲與金銀珍珠高對比顯色） */
+.craft-bg-navy-velvet {
+  background-color: #14243e;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='0.14'/%3E%3C/svg%3E"),
+    radial-gradient(ellipse at 28% 22%, rgba(118, 168, 240, 0.24) 0%, transparent 56%),
+    radial-gradient(ellipse at 76% 80%, rgba(5, 12, 26, 0.5) 0%, transparent 62%),
+    repeating-linear-gradient(
+      128deg,
+      rgba(196, 222, 255, 0.04) 0px,
+      rgba(196, 222, 255, 0.04) 1px,
+      transparent 1px,
+      transparent 4px
+    ),
+    repeating-linear-gradient(
+      38deg,
+      rgba(6, 15, 30, 0.16) 0px,
+      rgba(6, 15, 30, 0.16) 1px,
+      transparent 1px,
+      transparent 5px
+    ),
+    linear-gradient(150deg, #1f3962 0%, #142644 52%, #0c182d 100%);
+}
+
+/* 墨綠毛絨展示墊背景（珠寶盒質感深祖母綠絨布＋細微絨毛顆粒與絲光） */
+.craft-bg-forest-velvet {
+  background-color: #122e26;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='0.14'/%3E%3C/svg%3E"),
+    radial-gradient(ellipse at 30% 22%, rgba(102, 210, 174, 0.22) 0%, transparent 56%),
+    radial-gradient(ellipse at 76% 80%, rgba(4, 16, 12, 0.52) 0%, transparent 62%),
+    repeating-linear-gradient(
+      128deg,
+      rgba(186, 245, 222, 0.042) 0px,
+      rgba(186, 245, 222, 0.042) 1px,
+      transparent 1px,
+      transparent 4px
+    ),
+    repeating-linear-gradient(
+      38deg,
+      rgba(4, 18, 14, 0.17) 0px,
+      rgba(4, 18, 14, 0.17) 1px,
+      transparent 1px,
+      transparent 5px
+    ),
+    linear-gradient(150deg, #1d493c 0%, #133229 52%, #0b1f19 100%);
+}
+
+/* 純白棚拍展示背景 */
+.craft-bg-pure-white {
+  background-color: #ffffff;
 }

@@ -4,6 +4,10 @@ import { RIBBON_CRAFT_ACCESSORIES } from '@/data/accessoryPacks/ribbonCraft';
 import { STICKER_EXTRA_ACCESSORIES } from '@/data/accessoryPacks/stickerExtras';
 import { WINGS_HEADWEAR_ACCESSORIES } from '@/data/accessoryPacks/wingsHeadwear';
 import {
+  renderCustomTextStickerDecor,
+  renderCustomTextStickerShadow,
+} from '@/lib/customTextSticker';
+import {
   buildMangaTokens,
   MANGA_SHADOW_FILL,
   sanitizeHex,
@@ -764,7 +768,35 @@ export const ACCESSORY_REGISTRY: Record<AccessoryTypeId, AccessoryDefinition> = 
   ...FRUITS_SWEETS_ACCESSORIES,
   ...NATURE_CHARM_ACCESSORIES,
 
-  /** 使用者本機上傳之自定義配件圖片（由獨立點陣圖層與離屏偏色引擎渲染） */
+  /** 輕量自訂短字／字母貼紙（1..12 字元、4 款安全字型、雙色填色＋描邊、禁用水平翻轉） */
+  sticker_custom_text: {
+    typeId: 'sticker_custom_text',
+    name: '自訂文字貼紙',
+    shortName: '自訂字',
+    group: 'stickers_deco',
+    category: 'korean_guka',
+    materialCategory: 'deco_stickers',
+    defaultScale: 1,
+    maxCount: 4,
+    hitRadius: 38,
+    previewViewBox: '-52 -22 104 44',
+    disableFlip: true,
+    dualColor: {
+      primaryLabel: '字色',
+      accentLabel: '描邊色',
+      defaultAccentColor: '#FFFFFF',
+    },
+    spawnSlots: [
+      { x: 190, y: 462, rotation: 0 },
+      { x: 190, y: 38, rotation: 0 },
+      { x: 190, y: 422, rotation: 0 },
+      { x: 190, y: 78, rotation: 0 },
+    ],
+    renderDecor: renderCustomTextStickerDecor,
+    renderShadow: renderCustomTextStickerShadow,
+  },
+
+  /** 使用者本機上傳之自定義配件圖片（採純貼紙外擴描邊，與內建配件共用統一圖層順序） */
   custom_image: {
     typeId: 'custom_image',
     name: '自定義配件',
