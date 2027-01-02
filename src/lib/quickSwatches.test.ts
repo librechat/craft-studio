@@ -19,7 +19,10 @@ describe('quickSwatches & smart UX helpers', () => {
     expect(resolveSmartAccessoryColors('pearl_dot', palette, primary)).toEqual({
       color: '#FFFFFF',
     });
-    expect(resolveSmartAccessoryColors('ribbon_lace_trim', palette, primary)).toEqual({
+    expect(resolveSmartAccessoryColors('brush_lace_trim', palette, primary)).toEqual({
+      color: '#FFFFFF',
+    });
+    expect(resolveSmartAccessoryColors('brush_lace_double', palette, primary)).toEqual({
       color: '#FFFFFF',
     });
     expect(resolveSmartAccessoryColors('clear_bubble', palette, primary)).toEqual({
@@ -42,7 +45,7 @@ describe('quickSwatches & smart UX helpers', () => {
     expect(resolveSmartAccessoryColors('bow_tie', palette, primary)).toEqual({
       color: secondary,
     });
-    expect(resolveSmartAccessoryColors('chain_metal_draped', palette, primary)).toEqual({
+    expect(resolveSmartAccessoryColors('brush_metal_chain', palette, primary)).toEqual({
       color: accent,
     });
     expect(resolveSmartAccessoryColors('fruit_strawberry', palette, primary)).toEqual({

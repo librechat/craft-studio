@@ -35,6 +35,12 @@ import {
   DEFAULT_CUSTOM_STICKER_TEXT,
   normalizeCustomTextFont,
 } from '@/lib/customTextSticker';
+import {
+  getNearestPathBrushWidthPreset,
+  isPathBrushType,
+  PATH_BRUSH_WIDTH_PRESETS,
+  type PathBrushWidthPreset,
+} from '@/lib/pathBrushRenderer';
 import { normalizeRibbonBorderConfig } from '@/lib/ribbonPatterns';
 import { CustomTextStickerEditor } from './CustomTextStickerEditor';
 import { HorizontalScrollStrip } from './HorizontalScrollStrip';
@@ -46,6 +52,7 @@ import type {
   CustomAccessoryAsset,
   CustomTextFontId,
   DecorItemInstance,
+  PathBrushTypeId,
   RibbonBorderConfig,
   RibbonInnerTrimStyle,
   RibbonMiddleStyle,
@@ -75,6 +82,10 @@ interface LayerInspectorProps {
   onToggleCreamGlueMode?: (mode: 'single' | 'dual') => void;
   onCycleSelectAccessoryType: (typeId: AccessoryTypeId) => void;
   onAddAccessory: (typeId: AccessoryTypeId) => void;
+  activeBrushType?: PathBrushTypeId | null;
+  brushWidthPreset?: PathBrushWidthPreset;
+  onSelectBrushType?: (typeId: PathBrushTypeId) => void;
+  onChangeBrushWidthPreset?: (preset: PathBrushWidthPreset) => void;
   onBringDecorToFront?: (instanceId: string) => void;
   onToggleDecorFlipX?: (instanceId: string) => void;
   onChangeTargetCustomText?: (text: string, fontStyle?: CustomTextFontId) => void;
@@ -159,6 +170,10 @@ export function LayerInspector({
   onToggleCreamGlueMode,
   onCycleSelectAccessoryType,
   onAddAccessory,
+  activeBrushType = null,
+  brushWidthPreset = 'medium',
+  onSelectBrushType,
+  onChangeBrushWidthPreset,
   onBringDecorToFront,
   onToggleDecorFlipX,
   onChangeTargetCustomText,
@@ -172,6 +187,7 @@ export function LayerInspector({
   const [expandedGroups, setExpandedGroups] = useState<
     Partial<Record<AccessoryGroupId, boolean>>
   >(() => ({
+    path_brushes: true,
     [DEFAULT_OPEN_GROUPS[templateId]]: true,
   }));
   const [mobileAccessoryPill, setMobileAccessoryPill] = useState<
@@ -181,7 +197,7 @@ export function LayerInspector({
   if (templateId !== prevTemplateId) {
     setPrevTemplateId(templateId);
     const primaryGroup = DEFAULT_OPEN_GROUPS[templateId];
-    setExpandedGroups({ [primaryGroup]: true });
+    setExpandedGroups({ path_brushes: true, [primaryGroup]: true });
   }
 
   const customAccessoryInputRef = useRef<HTMLInputElement | null>(null);
@@ -199,6 +215,83 @@ export function LayerInspector({
   const selectedItemDef = selectedItem
     ? ACCESSORY_REGISTRY[selectedItem.typeId]
     : null;
+  const selectedIsPathBrush = Boolean(
+    selectedItem && isPathBrushType(selectedItem.typeId)
+  );
+  const effectiveBrushWidthPreset: PathBrushWidthPreset =
+    selectedIsPathBrush && selectedItem
+      ? getNearestPathBrushWidthPreset(selectedItem.scale, selectedItem.typeId)
+      : brushWidthPreset;
+
+  const renderBrushWidthPills = () => {
+    if (!onChangeBrushWidthPreset) return null;
+    return (
+      <div
+        role="group"
+        aria-label={messages.palette.brushThicknessAria}
+        className="inline-flex shrink-0 items-center rounded-md border border-rose-200 bg-white p-0.5"
+      >
+        {PATH_BRUSH_WIDTH_PRESETS.map((preset) => {
+          const isActive = effectiveBrushWidthPreset === preset.id;
+          return (
+            <button
+              key={preset.id}
+              type="button"
+              onClick={() => onChangeBrushWidthPreset(preset.id)}
+              aria-pressed={isActive}
+              className={`cursor-pointer rounded px-2 py-0.5 text-[10px] leading-none font-bold transition ${
+                isActive
+                  ? 'bg-rose-500 text-white shadow-2xs'
+                  : 'text-zinc-600 hover:text-rose-600'
+              }`}
+            >
+              {messages.palette.brushWidthPresets[preset.id]}
+            </button>
+          );
+        })}
+      </div>
+    );
+  };
+
+  const renderBrushWidthStrip = (borderlessInner = false) => {
+    if (!onChangeBrushWidthPreset) return null;
+    return (
+      <div
+        data-accessory-brush-width="true"
+        className={
+          borderlessInner
+            ? 'flex items-center justify-between gap-2 border-t border-rose-100 bg-rose-50/45 px-2.5 py-1.5'
+            : 'flex items-center justify-between gap-2 rounded-xl border border-rose-100 bg-rose-50/55 px-2.5 py-1.5'
+        }
+      >
+        <span className="text-[10.5px] font-bold text-zinc-700">
+          {messages.palette.brushWidthLabel}
+        </span>
+        <div className="flex items-center gap-1">
+          {renderBrushWidthPills()}
+          {selectedIsPathBrush &&
+            selectedItem &&
+            !selectedItemDef?.disableFlip &&
+            onToggleDecorFlipX && (
+              <button
+                type="button"
+                onClick={() => onToggleDecorFlipX(selectedItem.instanceId)}
+                aria-pressed={Boolean(selectedItem.flipX)}
+                title={messages.palette.flipLaceSideBtn}
+                aria-label={messages.palette.flipLaceSideBtn}
+                className={`inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md border transition ${
+                  selectedItem.flipX
+                    ? 'border-rose-500 bg-rose-500 text-white'
+                    : 'border-rose-200 bg-white text-zinc-600 hover:text-rose-600'
+                }`}
+              >
+                <FlipHorizontal2 className="h-3 w-3" />
+              </button>
+            )}
+        </div>
+      </div>
+    );
+  };
 
   const activeTemplateDef = TEMPLATE_DEFINITIONS[templateId];
   const resolvedRibbonConfig = normalizeRibbonBorderConfig(ribbonBorderConfig);
@@ -527,9 +620,13 @@ export function LayerInspector({
                 </span>
               </div>
               <div className="flex shrink-0 items-center gap-1">
-                <span className="font-mono text-[10px] text-zinc-500">
-                  {Math.round(selectedItem.scale * 100)}%·{selectedItem.rotation}°
-                </span>
+                {selectedIsPathBrush ? (
+                  renderBrushWidthPills()
+                ) : (
+                  <span className="font-mono text-[10px] text-zinc-500">
+                    {Math.round(selectedItem.scale * 100)}%·{selectedItem.rotation}°
+                  </span>
+                )}
                 {onBringDecorToFront && (
                   <button
                     type="button"
@@ -676,6 +773,11 @@ export function LayerInspector({
               />
             )}
 
+          {/* 選中拉弧筆刷時，在「使用中」分頁直接提供細／中／粗快選，免切換至調色盤 */}
+          {mobileAccessoryPill === 'active' &&
+            selectedIsPathBrush &&
+            renderBrushWidthStrip()}
+
           {/* 依目前選中膠囊呈現精簡 5 欄磚格或自訂上傳區 */}
           {mobileAccessoryPill === 'active' ? (
             activeBoardDefs.length > 0 ? (
@@ -721,7 +823,11 @@ export function LayerInspector({
                         disabled={isFull}
                         onClick={(e) => {
                           e.stopPropagation();
-                          onAddAccessory(def.typeId);
+                          if (def.isPathBrush && onSelectBrushType) {
+                            onSelectBrushType(def.typeId as PathBrushTypeId);
+                          } else {
+                            onAddAccessory(def.typeId);
+                          }
                         }}
                         aria-label={format(ins.addOneAria, { name: locAcc.name })}
                         className="absolute top-0.5 right-0.5 flex h-4 w-4 cursor-pointer items-center justify-center rounded-full border border-zinc-200 bg-white text-zinc-600 shadow-2xs transition hover:border-rose-400 hover:bg-rose-500 hover:text-white disabled:cursor-not-allowed disabled:opacity-35"
@@ -841,45 +947,76 @@ export function LayerInspector({
               )}
             </div>
           ) : (
-            <div className="grid grid-cols-5 gap-1.5">
-              {(
-                groupedLibrary.find((entry) => entry.group.id === mobileAccessoryPill)
-                  ?.items ?? []
-              ).map((def) => {
-                const locAcc = getLocalizedAccessory(def.typeId, locale);
-                const count = decorItems.filter((i) => i.typeId === def.typeId).length;
-                const isFull = count >= def.maxCount;
-                return (
-                  <button
-                    key={`m-lib-${def.typeId}`}
-                    type="button"
-                    disabled={isFull}
-                    onClick={() => onAddAccessory(def.typeId)}
-                    title={
-                      isFull
-                        ? format(ins.maxCountReached, { max: def.maxCount })
-                        : format(ins.clickToAddTitle, { name: locAcc.name })
-                    }
-                    className="relative flex cursor-pointer flex-col items-center rounded-xl border border-zinc-200/80 bg-zinc-50/50 px-1 py-1.5 transition hover:border-rose-300 hover:bg-rose-50/50 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
-                  >
-                    {count > 0 && (
-                      <span className="absolute top-0.5 right-0.5 rounded-full bg-rose-500 px-1 font-mono text-[8.5px] leading-tight font-bold text-white">
-                        {count}
+            <div className="flex flex-col gap-2">
+              <div
+                className={`grid gap-1.5 ${
+                  mobileAccessoryPill === 'path_brushes' ? 'grid-cols-3' : 'grid-cols-5'
+                }`}
+              >
+                {(
+                  groupedLibrary.find((entry) => entry.group.id === mobileAccessoryPill)
+                    ?.items ?? []
+                ).map((def) => {
+                  const locAcc = getLocalizedAccessory(def.typeId, locale);
+                  const count = decorItems.filter((i) => i.typeId === def.typeId).length;
+                  const isFull = count >= def.maxCount;
+                  const isBrushActive =
+                    Boolean(def.isPathBrush) && activeBrushType === def.typeId;
+                  return (
+                    <button
+                      key={`m-lib-${def.typeId}`}
+                      type="button"
+                      disabled={isFull && !isBrushActive}
+                      data-brush-tool={def.isPathBrush ? def.typeId : undefined}
+                      aria-pressed={def.isPathBrush ? isBrushActive : undefined}
+                      onClick={() => {
+                        if (def.isPathBrush && onSelectBrushType) {
+                          onSelectBrushType(def.typeId as PathBrushTypeId);
+                        } else {
+                          onAddAccessory(def.typeId);
+                        }
+                      }}
+                      title={
+                        isFull
+                          ? format(ins.maxCountReached, { max: def.maxCount })
+                          : def.isPathBrush
+                            ? format(ins.clickToDrawBrushTitle, { name: locAcc.name })
+                            : format(ins.clickToAddTitle, { name: locAcc.name })
+                      }
+                      className={`relative flex cursor-pointer flex-col items-center rounded-xl border px-1 py-1.5 transition active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 ${
+                        isBrushActive
+                          ? 'border-rose-500 bg-rose-50 ring-2 ring-rose-300'
+                          : 'border-zinc-200/80 bg-zinc-50/50 hover:border-rose-300 hover:bg-rose-50/50'
+                      }`}
+                    >
+                      {isBrushActive ? (
+                        <span className="absolute top-0.5 right-0.5 rounded-full bg-rose-500 px-1 text-[8px] leading-tight font-bold text-white">
+                          {ins.brushActiveBadge}
+                        </span>
+                      ) : count > 0 ? (
+                        <span className="absolute top-0.5 right-0.5 rounded-full bg-rose-500 px-1 font-mono text-[8.5px] leading-tight font-bold text-white">
+                          {count}
+                        </span>
+                      ) : null}
+                      <AccessoryVectorThumb
+                        def={def}
+                        color="#FFFFFF"
+                        accentColor="#FFFFFF"
+                        scopeTag="lib-m"
+                        className={def.isPathBrush ? 'h-7 w-12' : 'h-7 w-7'}
+                      />
+                      <span
+                        className={`mt-0.5 max-w-full truncate text-[9.5px] font-medium ${
+                          isBrushActive ? 'font-bold text-rose-700' : 'text-zinc-700'
+                        }`}
+                      >
+                        {locAcc.shortName}
                       </span>
-                    )}
-                    <AccessoryVectorThumb
-                      def={def}
-                      color="#FFFFFF"
-                      accentColor="#FFFFFF"
-                      scopeTag="lib-m"
-                      className="h-7 w-7"
-                    />
-                    <span className="mt-0.5 max-w-full truncate text-[9.5px] font-medium text-zinc-700">
-                      {locAcc.shortName}
-                    </span>
-                  </button>
-                );
-              })}
+                    </button>
+                  );
+                })}
+              </div>
+              {mobileAccessoryPill === 'path_brushes' && renderBrushWidthStrip()}
             </div>
           )}
         </div>
@@ -938,12 +1075,18 @@ export function LayerInspector({
                         disabled={isFull}
                         onClick={(e) => {
                           e.stopPropagation();
-                          onAddAccessory(def.typeId);
+                          if (def.isPathBrush && onSelectBrushType) {
+                            onSelectBrushType(def.typeId as PathBrushTypeId);
+                          } else {
+                            onAddAccessory(def.typeId);
+                          }
                         }}
                         title={
                           isFull
                             ? format(ins.maxCountReached, { max: def.maxCount })
-                            : format(ins.clickToAddTitle, { name: locAcc.name })
+                            : def.isPathBrush
+                              ? format(ins.clickToDrawBrushTitle, { name: locAcc.name })
+                              : format(ins.clickToAddTitle, { name: locAcc.name })
                         }
                         aria-label={format(ins.addOneAria, { name: locAcc.name })}
                         className="absolute top-1 right-1 flex h-4.5 w-4.5 cursor-pointer items-center justify-center rounded-full border border-zinc-200 bg-white text-zinc-600 shadow-2xs transition hover:border-rose-400 hover:bg-rose-500 hover:text-white disabled:cursor-not-allowed disabled:opacity-35"
@@ -1039,33 +1182,59 @@ export function LayerInspector({
 
                     {isOpen && (
                       <>
-                        <div className="grid grid-cols-4 gap-1.5 border-t border-zinc-200/60 bg-white p-2">
+                        <div
+                          className={`grid gap-1.5 border-t border-zinc-200/60 bg-white p-2 ${
+                            group.id === 'path_brushes' ? 'grid-cols-3' : 'grid-cols-4'
+                          }`}
+                        >
                           {items.map((def) => {
                             const locAcc = getLocalizedAccessory(def.typeId, locale);
                             const count = decorItems.filter(
                               (i) => i.typeId === def.typeId
                             ).length;
                             const isFull = count >= def.maxCount;
+                            const isBrushActive =
+                              Boolean(def.isPathBrush) && activeBrushType === def.typeId;
 
                             return (
                               <button
                                 key={`lib-${def.typeId}`}
                                 type="button"
-                                disabled={isFull}
-                                onClick={() => onAddAccessory(def.typeId)}
+                                disabled={isFull && !isBrushActive}
+                                data-brush-tool={def.isPathBrush ? def.typeId : undefined}
+                                aria-pressed={def.isPathBrush ? isBrushActive : undefined}
+                                onClick={() => {
+                                  if (def.isPathBrush && onSelectBrushType) {
+                                    onSelectBrushType(def.typeId as PathBrushTypeId);
+                                  } else {
+                                    onAddAccessory(def.typeId);
+                                  }
+                                }}
                                 title={
                                   isFull
                                     ? format(ins.maxCountReached, { max: def.maxCount })
-                                    : format(ins.clickToAddTitle, { name: locAcc.name })
+                                    : def.isPathBrush
+                                      ? format(ins.clickToDrawBrushTitle, {
+                                          name: locAcc.name,
+                                        })
+                                      : format(ins.clickToAddTitle, { name: locAcc.name })
                                 }
                                 aria-label={format(ins.addOneAria, { name: locAcc.name })}
-                                className="group relative flex cursor-pointer flex-col items-center rounded-lg border border-zinc-200/80 bg-zinc-50/40 px-1 py-1.5 transition hover:border-rose-300 hover:bg-rose-50/50 disabled:cursor-not-allowed disabled:opacity-45"
+                                className={`group relative flex cursor-pointer flex-col items-center rounded-lg border px-1 py-1.5 transition disabled:cursor-not-allowed disabled:opacity-45 ${
+                                  isBrushActive
+                                    ? 'border-rose-500 bg-rose-50 ring-2 ring-rose-300'
+                                    : 'border-zinc-200/80 bg-zinc-50/40 hover:border-rose-300 hover:bg-rose-50/50'
+                                }`}
                               >
-                                {count > 0 && (
+                                {isBrushActive ? (
+                                  <span className="absolute top-0.5 right-0.5 rounded-full bg-rose-500 px-1 text-[8px] leading-tight font-bold text-white">
+                                    {ins.brushActiveBadge}
+                                  </span>
+                                ) : count > 0 ? (
                                   <span className="absolute top-0.5 right-0.5 rounded-full bg-zinc-800 px-1 font-mono text-[8px] leading-tight font-bold text-white">
                                     {count}
                                   </span>
-                                )}
+                                ) : null}
                                 {def.dualColor && (
                                   <span
                                     title={ins.dualColorHint}
@@ -1078,15 +1247,22 @@ export function LayerInspector({
                                   def={def}
                                   color="#FFFFFF"
                                   accentColor="#FFFFFF"
-                                  className="h-8 w-8 transition-transform group-hover:scale-105"
+                                  className={`${
+                                    def.isPathBrush ? 'h-8 w-14' : 'h-8 w-8'
+                                  } transition-transform group-hover:scale-105`}
                                 />
-                                <span className="mt-1 max-w-full truncate text-[10px] font-medium text-zinc-700">
+                                <span
+                                  className={`mt-1 max-w-full truncate text-[10px] font-medium ${
+                                    isBrushActive ? 'font-bold text-rose-700' : 'text-zinc-700'
+                                  }`}
+                                >
                                   {locAcc.shortName}
                                 </span>
                               </button>
                             );
                           })}
                         </div>
+                        {group.id === 'path_brushes' && renderBrushWidthStrip(true)}
                         {group.id === 'stickers_deco' &&
                           selectedItem?.typeId === 'sticker_custom_text' &&
                           onChangeTargetCustomText && (

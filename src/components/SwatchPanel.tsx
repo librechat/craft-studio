@@ -52,6 +52,11 @@ import {
 } from '@/lib/eyeDropper';
 import { clampTintStrength } from '@/lib/imageTint';
 import {
+  getDefaultPathBrushScale,
+  getNearestPathBrushWidthPreset,
+  getPathBrushWidthPresets,
+} from '@/lib/pathBrushRenderer';
+import {
   buildRibbonPatternPreviewSvg,
   toCustomTextureContext,
   VISIBLE_RIBBON_PATTERNS,
@@ -156,15 +161,19 @@ interface SwatchPanelProps {
   selectedTarget: SelectedTarget;
   selectedTargetLabel: string | null;
   selectedTargetColor: string | null;
-  /** CP2：目前選取表層配件之置頂與水平翻轉控制資訊 */
+  /** CP2 + M12.6：目前選取表層配件之置頂、翻轉與路徑筆刷粗細控制資訊 */
   selectedDecorActions?: {
     instanceId: string;
     isTopLayer: boolean;
     canFlip: boolean;
     flipX: boolean;
+    isPathBrush?: boolean;
+    brushTypeId?: import('@/types/canvas').PathBrushTypeId;
+    brushScale?: number;
   };
   onBringDecorToFront?: (instanceId: string) => void;
   onToggleDecorFlipX?: (instanceId: string) => void;
+  onChangePathBrushScale?: (instanceId: string, scale: number) => void;
   /** 當選取對象為雙色配件（如雙層蝴蝶結／皇冠／文字貼紙）時，支援主色與輔色分開選色 */
   selectedTargetDualColor?: {
     primaryLabel: string;
@@ -239,6 +248,7 @@ export function SwatchPanel({
   selectedDecorActions,
   onBringDecorToFront,
   onToggleDecorFlipX,
+  onChangePathBrushScale,
   selectedTargetDualColor,
   onChangeColorChannel,
   selectedTargetPattern,
@@ -704,6 +714,50 @@ export function SwatchPanel({
         fontStyle={selectedTargetTextInfo.fontStyle}
         onChange={onChangeTargetCustomText}
       />
+    );
+  };
+
+  /** 路徑筆刷粗細三段快選（全 6 款統一 細 100%／中 150%／粗 200%），內嵌於選取列不佔額外高度 */
+  const renderPathBrushWidthPills = () => {
+    if (!selectedDecorActions?.isPathBrush || !onChangePathBrushScale) {
+      return null;
+    }
+    const brushTypeId = selectedDecorActions.brushTypeId;
+    const presets = getPathBrushWidthPresets(brushTypeId);
+    const activePreset = getNearestPathBrushWidthPreset(
+      selectedDecorActions.brushScale ?? getDefaultPathBrushScale(brushTypeId),
+      brushTypeId
+    );
+    return (
+      <div
+        role="group"
+        aria-label={pm.brushThicknessAria}
+        className="inline-flex shrink-0 items-center rounded-md border border-rose-200 bg-white p-0.5"
+      >
+        {presets.map((preset) => {
+          const isActive = activePreset === preset.id;
+          return (
+            <button
+              key={preset.id}
+              type="button"
+              onClick={() =>
+                onChangePathBrushScale(
+                  selectedDecorActions.instanceId,
+                  preset.scale
+                )
+              }
+              aria-pressed={isActive}
+              className={`cursor-pointer rounded px-1.5 py-0.5 text-[10px] leading-none font-bold transition ${
+                isActive
+                  ? 'bg-rose-500 text-white shadow-2xs'
+                  : 'text-zinc-600 hover:text-rose-600'
+              }`}
+            >
+              {pm.brushWidthPresets[preset.id]}
+            </button>
+          );
+        })}
+      </div>
     );
   };
 
@@ -1871,6 +1925,7 @@ export function SwatchPanel({
                 </div>
 
                 <div className="flex shrink-0 items-center gap-1">
+                  {renderPathBrushWidthPills()}
                   {selectedDecorActions && onBringDecorToFront && (
                     <button
                       type="button"
@@ -1892,8 +1947,16 @@ export function SwatchPanel({
                         onToggleDecorFlipX(selectedDecorActions.instanceId)
                       }
                       aria-pressed={selectedDecorActions.flipX}
-                      aria-label={pm.flipHorizontalBtn}
-                      title={pm.flipHorizontalBtn}
+                      aria-label={
+                        selectedDecorActions.isPathBrush
+                          ? pm.flipLaceSideBtn
+                          : pm.flipHorizontalBtn
+                      }
+                      title={
+                        selectedDecorActions.isPathBrush
+                          ? pm.flipLaceSideBtn
+                          : pm.flipHorizontalBtn
+                      }
                       className={`inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md border transition ${
                         selectedDecorActions.flipX
                           ? 'border-rose-500 bg-rose-500 text-white'
@@ -2266,6 +2329,7 @@ export function SwatchPanel({
                   </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-1">
+                  {renderPathBrushWidthPills()}
                   {selectedDecorActions && onBringDecorToFront && (
                     <button
                       type="button"
@@ -2287,8 +2351,16 @@ export function SwatchPanel({
                         onToggleDecorFlipX(selectedDecorActions.instanceId)
                       }
                       aria-pressed={selectedDecorActions.flipX}
-                      aria-label={pm.flipHorizontalBtn}
-                      title={pm.flipHorizontalBtn}
+                      aria-label={
+                        selectedDecorActions.isPathBrush
+                          ? pm.flipLaceSideBtn
+                          : pm.flipHorizontalBtn
+                      }
+                      title={
+                        selectedDecorActions.isPathBrush
+                          ? pm.flipLaceSideBtn
+                          : pm.flipHorizontalBtn
+                      }
                       className={`inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md border transition ${
                         selectedDecorActions.flipX
                           ? 'border-rose-500 bg-rose-500 text-white'

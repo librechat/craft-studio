@@ -7,6 +7,13 @@ import {
   sanitizeCustomStickerText,
 } from '@/lib/customTextSticker';
 import {
+  buildLocalCurveFromWorldPoints,
+  clampPathBrushScale,
+  DEFAULT_CURVE_PATH_BY_TYPE,
+  isPathBrushType,
+  type Point2D,
+} from '@/lib/pathBrushRenderer';
+import {
   DEFAULT_RIBBON_BORDER_CONFIG,
   normalizeRibbonBorderConfig,
 } from '@/lib/ribbonPatterns';
@@ -37,8 +44,8 @@ export const TEMPLATE_DEFINITIONS: Record<TemplateStyleId, TemplateDefinition> =
       'bow_tie',
       'ribbon_lace_up',
       'bijou_brooch',
-      'chain_metal_swag',
-      'chain_draped',
+      'brush_pearl_chain',
+      'brush_metal_chain',
     ],
   },
   cream_glue: {
@@ -205,56 +212,140 @@ export function createTemplateDesign(
       }),
       decorItems: [
         {
-          instanceId: 'bow-1',
-          typeId: 'bow',
-          label: '雙層有尾蝴蝶結 #1',
-          x: 190,
-          y: 26,
-          scale: 1,
-          rotation: 0,
-          color: primary,
-          accentColor: '#FFFFFF',
-        },
-        {
-          instanceId: 'bijou_brooch-1',
-          typeId: 'bijou_brooch',
-          label: '寶石花盤扣 #1',
-          x: 190,
-          y: 26,
-          scale: 0.85,
-          rotation: 0,
-          color: primary,
-          accentColor: accent,
-        },
-        {
-          instanceId: 'bow_tie-1',
-          typeId: 'bow_tie',
-          label: '無尾領結 #1',
-          x: 312,
-          y: 474,
-          scale: 0.82,
-          rotation: -12,
-          color: secondary,
-        },
-        {
           instanceId: 'ribbon_lace_up-1',
           typeId: 'ribbon_lace_up',
           label: '右側 X形細帶',
           x: 356,
           y: 252,
-          scale: 0.96,
+          scale: 2.08,
           rotation: 0,
-          color: '#FFFFFF',
+          color: secondary,
         },
         {
-          instanceId: 'chain_draped-1',
-          typeId: 'chain_draped',
-          label: '左側垂墜鍊條',
-          x: 24,
-          y: 248,
-          scale: 0.95,
+          instanceId: 'ribbon_lace_up-2',
+          typeId: 'ribbon_lace_up',
+          label: '左側 X形細帶',
+          x: 27,
+          y: 250,
+          scale: 2.08,
+          rotation: 0,
+          color: secondary,
+        },
+        {
+          instanceId: 'brush_lace_trim-1',
+          typeId: 'brush_lace_trim',
+          label: '單邊蕾絲條 #1',
+          x: 184,
+          y: 442,
+          scale: 2,
           rotation: 0,
           color: '#FFFFFF',
+          curvePath: { sx: -157, sy: -2, cx: 32, cy: 44, ex: 156, ey: 2 },
+        },
+        {
+          instanceId: 'bow_tie-1',
+          typeId: 'bow_tie',
+          label: '無尾領結 #1',
+          x: 110,
+          y: 12,
+          scale: 3,
+          rotation: -10,
+          color: secondary,
+        },
+        {
+          instanceId: 'bow-1',
+          typeId: 'bow',
+          label: '雙層有尾蝴蝶結 #1',
+          x: 117,
+          y: 5,
+          scale: 1.8,
+          rotation: -12,
+          color: primary,
+          accentColor: secondary,
+        },
+        {
+          instanceId: 'bijou_brooch-1',
+          typeId: 'bijou_brooch',
+          label: '寶石花盤扣 #1',
+          x: 116,
+          y: 0,
+          scale: 1.96,
+          rotation: -11,
+          color: primary,
+          accentColor: accent,
+        },
+        {
+          instanceId: 'rhinestone_gem-1',
+          typeId: 'rhinestone_gem',
+          label: '水鑽 #1',
+          x: 316,
+          y: 5,
+          scale: 1,
+          rotation: 0,
+          color: accent,
+        },
+        {
+          instanceId: 'rhinestone_gem-2',
+          typeId: 'rhinestone_gem',
+          label: '水鑽 #2',
+          x: 374,
+          y: 53,
+          scale: 1,
+          rotation: 0,
+          color: accent,
+        },
+        {
+          instanceId: 'ribbon_rose-1',
+          typeId: 'ribbon_rose',
+          label: '緞帶折玫瑰 #1',
+          x: 127,
+          y: 495,
+          scale: 1.64,
+          rotation: 0,
+          color: primary,
+        },
+        {
+          instanceId: 'ribbon_rose-2',
+          typeId: 'ribbon_rose',
+          label: '緞帶折玫瑰 #2',
+          x: 260,
+          y: 489,
+          scale: 1.64,
+          rotation: 0,
+          color: secondary,
+        },
+        {
+          instanceId: 'ribbon_rose-3',
+          typeId: 'ribbon_rose',
+          label: '緞帶折玫瑰 #3',
+          x: 8,
+          y: 432,
+          scale: 1.64,
+          rotation: 0,
+          color: accent,
+        },
+        {
+          instanceId: 'ribbon_rose-4',
+          typeId: 'ribbon_rose',
+          label: '緞帶折玫瑰 #4',
+          x: 370,
+          y: 440,
+          scale: 1.64,
+          rotation: 0,
+          color: primary,
+        },
+        {
+          instanceId: 'sticker_custom_text-1',
+          typeId: 'sticker_custom_text',
+          label: '自訂文字貼紙 #1',
+          x: 243,
+          y: 395,
+          scale: 1.81,
+          rotation: -20,
+          color: accent,
+          accentColor: '#FFFFFF',
+          customText: 'LOVE',
+          textFontStyle: 'rounded',
         },
       ],
     };
@@ -420,26 +511,26 @@ export function recolorDesignPreservingLayout(
       case 'bow_tie':
         return { ...item, color: seq % 2 === 0 ? secondary : primary };
       case 'ribbon_lace_up':
-      case 'ribbon_lace_trim':
       case 'ribbon_lace_corner':
         return { ...item, color: '#FFFFFF' };
       case 'ribbon_rose':
         return { ...item, color: rolePalette[seq % rolePalette.length] };
       case 'bijou_brooch':
         return { ...item, color: primary, accentColor: accent };
-      case 'chain_metal_draped':
-      case 'chain_metal_u':
-      case 'chain_metal_swag':
+      case 'brush_metal_chain':
         return { ...item, color: accent };
-      case 'chain_draped':
-      case 'chain_vertical_u':
-      case 'chain_horizontal':
+      case 'brush_pearl_chain':
+      case 'brush_lace_trim':
+      case 'brush_lace_double':
       case 'pearl_corner':
       case 'pearl_dot':
       case 'clear_bubble':
       case 'clear_ice_cube':
       case 'clear_water_drop':
         return { ...item, color: '#FFFFFF' };
+      case 'brush_ribbon_pleat':
+      case 'brush_ribbon_flat':
+        return { ...item, color: secondary };
       case 'rhinestone_gem':
       case 'headwear_angel_halo':
         return { ...item, color: accent };
@@ -456,7 +547,7 @@ export function recolorDesignPreservingLayout(
       case 'sticker_letter_tag':
         return { ...item, color: primary };
       case 'sticker_custom_text':
-        return { ...item, color: primary, accentColor: '#FFFFFF' };
+        return { ...item, color: accent, accentColor: '#FFFFFF' };
       case 'custom_image':
         // 自定義上傳配件維持原色，僅在已主動開啟偏色濾鏡時才跟著更新偏色
         return item.tintEnabled
@@ -577,7 +668,6 @@ export function recolorDesignWithPalette(
         };
       case 'ribbon_lace_up':
         return { ...item, color: isDark ? accent : secondary };
-      case 'ribbon_lace_trim':
       case 'ribbon_lace_corner':
         return { ...item, color: isDark ? accent : '#FFFFFF' };
       case 'ribbon_rose':
@@ -595,16 +685,18 @@ export function recolorDesignWithPalette(
           color: isDark || isY2k ? secondary : primary,
           accentColor: accent,
         };
-      case 'chain_metal_draped':
-      case 'chain_metal_u':
-      case 'chain_metal_swag':
+      case 'brush_metal_chain':
         return { ...item, color: accent };
-      case 'chain_draped':
-      case 'chain_vertical_u':
-      case 'chain_horizontal':
+      case 'brush_pearl_chain':
       case 'pearl_corner':
       case 'pearl_dot':
         return { ...item, color: isMorandi || isMacaron ? secondary : accent };
+      case 'brush_lace_trim':
+      case 'brush_lace_double':
+        return { ...item, color: '#FFFFFF' };
+      case 'brush_ribbon_pleat':
+      case 'brush_ribbon_flat':
+        return { ...item, color: isDark || isY2k ? accent : secondary };
       case 'clear_bubble':
       case 'clear_ice_cube':
       case 'clear_water_drop':
@@ -641,7 +733,7 @@ export function recolorDesignWithPalette(
       case 'sticker_custom_text':
         return {
           ...item,
-          color: isDark || isY2k ? secondary : primary,
+          color: accent,
           accentColor: '#FFFFFF',
         };
       case 'custom_image':
@@ -835,6 +927,11 @@ export function addAccessoryInstance(
           textFontStyle: DEFAULT_CUSTOM_TEXT_FONT,
         }
       : {}),
+    ...(isPathBrushType(typeId)
+      ? {
+          curvePath: { ...DEFAULT_CURVE_PATH_BY_TYPE[typeId] },
+        }
+      : {}),
   };
 
   return {
@@ -943,6 +1040,120 @@ export function updateDecorCustomText(
       customText: nextText,
       textFontStyle: nextFont,
     };
+  });
+  return changed ? { ...design, decorItems: nextItems } : design;
+}
+
+/** 新增一條兩點拉弧路徑筆刷配件（依世界起點／控制點／終點歸一化儲存至 decorItems） */
+export function addPathBrushInstance(
+  design: CardDesignState,
+  typeId: import('@/types/canvas').PathBrushTypeId,
+  color: string,
+  start: Point2D,
+  control: Point2D,
+  end: Point2D,
+  carrier: CarrierGeometry = DEFAULT_CARRIER_GEOMETRY,
+  scaleOverride?: number
+): { design: CardDesignState; addedItem: DecorItemInstance | null } {
+  const def = ACCESSORY_REGISTRY[typeId];
+  const sameTypeItems = design.decorItems.filter((i) => i.typeId === typeId);
+  if (sameTypeItems.length >= def.maxCount) {
+    return { design, addedItem: null };
+  }
+
+  const local = buildLocalCurveFromWorldPoints(start, control, end);
+  const clamped = clampDecorPosition(local.x, local.y, carrier);
+  const dx = local.x - clamped.x;
+  const dy = local.y - clamped.y;
+
+  const existingIds = new Set(design.decorItems.map((i) => i.instanceId));
+  let seq = sameTypeItems.length + 1;
+  while (existingIds.has(`${typeId}-${seq}`)) {
+    seq += 1;
+  }
+
+  const addedItem: DecorItemInstance = {
+    instanceId: `${typeId}-${seq}`,
+    typeId,
+    label: `${def.name} #${seq}`,
+    x: clamped.x,
+    y: clamped.y,
+    scale:
+      typeof scaleOverride === 'number'
+        ? clampPathBrushScale(scaleOverride)
+        : def.defaultScale,
+    rotation: 0,
+    color: sanitizeHex(color),
+    curvePath: {
+      sx: Math.round((local.curvePath.sx + dx) * 10) / 10,
+      sy: Math.round((local.curvePath.sy + dy) * 10) / 10,
+      cx: Math.round((local.curvePath.cx + dx) * 10) / 10,
+      cy: Math.round((local.curvePath.cy + dy) * 10) / 10,
+      ex: Math.round((local.curvePath.ex + dx) * 10) / 10,
+      ey: Math.round((local.curvePath.ey + dy) * 10) / 10,
+    },
+  };
+
+  return {
+    design: {
+      ...design,
+      decorItems: [...design.decorItems, addedItem],
+    },
+    addedItem,
+  };
+}
+
+/** 更新既有路徑筆刷配件之起點／控制點／終點（支援畫布三拉點即時微調） */
+export function updateDecorCurvePath(
+  design: CardDesignState,
+  instanceId: string,
+  start: Point2D,
+  control: Point2D,
+  end: Point2D,
+  carrier: CarrierGeometry = DEFAULT_CARRIER_GEOMETRY
+): CardDesignState {
+  let changed = false;
+  const nextItems = design.decorItems.map((item) => {
+    if (item.instanceId !== instanceId || !isPathBrushType(item.typeId)) {
+      return item;
+    }
+    const local = buildLocalCurveFromWorldPoints(start, control, end);
+    const clamped = clampDecorPosition(local.x, local.y, carrier);
+    const dx = local.x - clamped.x;
+    const dy = local.y - clamped.y;
+    changed = true;
+    return {
+      ...item,
+      x: clamped.x,
+      y: clamped.y,
+      curvePath: {
+        sx: Math.round((local.curvePath.sx + dx) * 10) / 10,
+        sy: Math.round((local.curvePath.sy + dy) * 10) / 10,
+        cx: Math.round((local.curvePath.cx + dx) * 10) / 10,
+        cy: Math.round((local.curvePath.cy + dy) * 10) / 10,
+        ex: Math.round((local.curvePath.ex + dx) * 10) / 10,
+        ey: Math.round((local.curvePath.ey + dy) * 10) / 10,
+      },
+    };
+  });
+  return changed ? { ...design, decorItems: nextItems } : design;
+}
+
+/** 更新路徑筆刷粗細倍率（0.6..1.8） */
+export function updatePathBrushScale(
+  design: CardDesignState,
+  instanceId: string,
+  scale: number
+): CardDesignState {
+  const safe = clampPathBrushScale(scale);
+  let changed = false;
+  const nextItems = design.decorItems.map((item) => {
+    if (item.instanceId !== instanceId || !isPathBrushType(item.typeId)) {
+      return item;
+    }
+    if (item.scale === safe) return item;
+    changed = true;
+    return { ...item, scale: safe };
   });
   return changed ? { ...design, decorItems: nextItems } : design;
 }

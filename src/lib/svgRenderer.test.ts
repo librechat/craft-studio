@@ -70,7 +70,7 @@ describe('M2 two-layer SVG templates and modular accessories', () => {
     const innerCoreX1 = safeFaceZone.x + 28;
     const innerCoreX2 = safeFaceZone.x + safeFaceZone.width - 28;
     const innerCoreY1 = safeFaceZone.y + 32;
-    const innerCoreY2 = safeFaceZone.y + safeFaceZone.height - 32;
+    const innerCoreY2 = safeFaceZone.y + safeFaceZone.height - 60;
 
     for (const tpl of TEMPLATE_LIST) {
       const design = createTemplateDesign(tpl.id);
@@ -136,20 +136,20 @@ describe('M2 two-layer SVG templates and modular accessories', () => {
 
   it('cycles through multiple instances of the same accessory type in order', () => {
     let design = createTemplateDesign('ribbon_ita');
-    // ribbon_ita 預設有 1 個 chain_draped，再新增 2 個驗證 3 件循環輪替
-    design = addAccessoryInstance(design, 'chain_draped', '#FFFFFF').design;
-    design = addAccessoryInstance(design, 'chain_draped', '#FFFFFF').design;
-    const first = getNextCyclingInstanceId(design.decorItems, 'chain_draped', null);
-    expect(first).toBe('chain_draped-1');
+    // ribbon_ita 預設有 1 個 brush_lace_trim，再新增 2 個驗證 3 件循環輪替
+    design = addAccessoryInstance(design, 'brush_lace_trim', '#FFFFFF').design;
+    design = addAccessoryInstance(design, 'brush_lace_trim', '#FFFFFF').design;
+    const first = getNextCyclingInstanceId(design.decorItems, 'brush_lace_trim', null);
+    expect(first).toBe('brush_lace_trim-1');
 
-    const second = getNextCyclingInstanceId(design.decorItems, 'chain_draped', first);
-    expect(second).toBe('chain_draped-2');
+    const second = getNextCyclingInstanceId(design.decorItems, 'brush_lace_trim', first);
+    expect(second).toBe('brush_lace_trim-2');
 
-    const third = getNextCyclingInstanceId(design.decorItems, 'chain_draped', second);
-    expect(third).toBe('chain_draped-3');
+    const third = getNextCyclingInstanceId(design.decorItems, 'brush_lace_trim', second);
+    expect(third).toBe('brush_lace_trim-3');
 
-    const wrapped = getNextCyclingInstanceId(design.decorItems, 'chain_draped', third);
-    expect(wrapped).toBe('chain_draped-1');
+    const wrapped = getNextCyclingInstanceId(design.decorItems, 'brush_lace_trim', third);
+    expect(wrapped).toBe('brush_lace_trim-1');
 
     // 不存在的類型回傳 null
     expect(getNextCyclingInstanceId(design.decorItems, 'cream_crown', null)).toBeNull();
@@ -169,10 +169,10 @@ describe('M2 two-layer SVG templates and modular accessories', () => {
         accentColor: '#FFFFFF',
       }));
 
-      const { decorSvg, shadowSvg } = buildTwoLayerSvgStrings(whiteDesign);
+      const { decorSvg, borderDecorSvg, shadowSvg } = buildTwoLayerSvgStrings(whiteDesign);
       expect(decorSvg).toContain(MANGA_INK);
       expect(decorSvg).toContain('#FFFFFF');
-      expect(decorSvg).not.toContain('<text');
+      expect(borderDecorSvg).not.toContain('<text');
       expect(decorSvg).not.toContain('<filter');
       expect(shadowSvg).not.toContain('<filter');
     }
@@ -194,22 +194,28 @@ describe('M2 two-layer SVG templates and modular accessories', () => {
     expect(bowMarkup).toContain('#D4AF37');
     expect(bowMarkup).toContain(MANGA_INK);
 
-    // 3. 配件庫包含雙層有尾蝴蝶結、無尾領結、X形細帶、蕾絲條／三角角蕾絲、緞帶折玫瑰、寶石花盤扣與 6 款珍珠／金屬鍊條，隱藏舊版四角珠鍊
+    // 3. 配件庫包含 6 款拉弧路徑筆刷、蝴蝶結與緞帶配件，且已完全移除 7 款舊式固定鍊條／直條蕾絲與舊版四角珠鍊
     const visibleIds = ACCESSORY_LIST.map((d) => d.typeId);
+    expect(visibleIds).toContain('brush_pearl_chain');
+    expect(visibleIds).toContain('brush_metal_chain');
+    expect(visibleIds).toContain('brush_lace_trim');
+    expect(visibleIds).toContain('brush_lace_double');
+    expect(visibleIds).toContain('brush_ribbon_pleat');
+    expect(visibleIds).toContain('brush_ribbon_flat');
     expect(visibleIds).toContain('bow');
     expect(visibleIds).toContain('bow_tie');
     expect(visibleIds).toContain('ribbon_lace_up');
-    expect(visibleIds).toContain('ribbon_lace_trim');
     expect(visibleIds).toContain('ribbon_lace_corner');
     expect(visibleIds).toContain('ribbon_rose');
     expect(visibleIds).toContain('bijou_brooch');
-    expect(visibleIds).toContain('chain_metal_draped');
-    expect(visibleIds).toContain('chain_metal_u');
-    expect(visibleIds).toContain('chain_metal_swag');
-    expect(visibleIds).toContain('chain_draped');
-    expect(visibleIds).toContain('chain_vertical_u');
-    expect(visibleIds).toContain('chain_horizontal');
     expect(visibleIds).not.toContain('pearl_corner');
+    expect(visibleIds).not.toContain('ribbon_lace_trim');
+    expect(visibleIds).not.toContain('chain_draped');
+    expect(visibleIds).not.toContain('chain_vertical_u');
+    expect(visibleIds).not.toContain('chain_horizontal');
+    expect(visibleIds).not.toContain('chain_metal_draped');
+    expect(visibleIds).not.toContain('chain_metal_u');
+    expect(visibleIds).not.toContain('chain_metal_swag');
 
     // 無尾領結為單色配件（無 dualColor）；有尾蝴蝶結與寶石花盤扣支援雙色換色
     expect(ACCESSORY_REGISTRY.bow_tie.dualColor).toBeUndefined();

@@ -29,12 +29,11 @@ export const EMPTY_PAINTED_COLOR_HISTORY: PaintedColorHistory = {
 
 /** 材質／類型感知之配件初始配色（避免全部套主色而與外框緞帶撞色） */
 const WHITE_BASE_ACCESSORIES: ReadonlySet<AccessoryTypeId> = new Set([
-  'chain_draped',
-  'chain_vertical_u',
-  'chain_horizontal',
+  'brush_pearl_chain',
+  'brush_lace_trim',
+  'brush_lace_double',
   'pearl_corner',
   'pearl_dot',
-  'ribbon_lace_trim',
   'ribbon_lace_corner',
   'ribbon_lace_up',
   'wing_angel',
@@ -44,6 +43,8 @@ const WHITE_BASE_ACCESSORIES: ReadonlySet<AccessoryTypeId> = new Set([
 ]);
 
 const SECONDARY_BASE_ACCESSORIES: ReadonlySet<AccessoryTypeId> = new Set([
+  'brush_ribbon_pleat',
+  'brush_ribbon_flat',
   'bow_tie',
   'headwear_cat_ears',
   'headwear_bunny_ears',

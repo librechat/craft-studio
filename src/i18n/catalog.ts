@@ -334,11 +334,17 @@ const ACCESSORY_GROUP_CATALOG: Record<
   AccessoryGroupId,
   LocalizedRecord<{ label: string; shortLabel: string }>
 > = {
+  path_brushes: {
+    'zh-TW': { label: '拉弧筆刷', shortLabel: '拉弧筆刷' },
+    ja: { label: 'カーブブラシ', shortLabel: 'ブラシ' },
+    ko: { label: '커브 브러시', shortLabel: '브러시' },
+    en: { label: 'Curve Brushes', shortLabel: 'Brushes' },
+  },
   ribbons_chains: {
-    'zh-TW': { label: '蝴蝶結與鍊條', shortLabel: '緞帶鍊條' },
-    ja: { label: 'リボン・チェーン', shortLabel: 'リボン' },
-    ko: { label: '리본 & 체인', shortLabel: '리본·체인' },
-    en: { label: 'Ribbons & Chains', shortLabel: 'Ribbons' },
+    'zh-TW': { label: '蝴蝶結與緞帶', shortLabel: '蝴蝶結' },
+    ja: { label: 'リボン・パーツ', shortLabel: 'リボン' },
+    ko: { label: '리본 & 장식', shortLabel: '리본' },
+    en: { label: 'Bows & Ribbons', shortLabel: 'Bows' },
   },
   gems_pearls: {
     'zh-TW': { label: '珍珠、水鑽與皇冠', shortLabel: '珠鑽皇冠' },
@@ -417,6 +423,42 @@ const ACCESSORY_CATALOG: Record<
   AccessoryTypeId,
   LocalizedRecord<LocalizedLabelPair>
 > = {
+  brush_pearl_chain: {
+    'zh-TW': { name: '拉弧珍珠鍊', shortName: '珍珠鍊' },
+    ja: { name: 'カーブパールチェーン', shortName: 'パール' },
+    ko: { name: '커브 진주 체인', shortName: '진주줄' },
+    en: { name: 'Curved Pearl Chain', shortName: 'Pearls' },
+  },
+  brush_metal_chain: {
+    'zh-TW': { name: '拉弧金屬鍊', shortName: '金屬鍊' },
+    ja: { name: 'カーブメタルチェーン', shortName: 'チェーン' },
+    ko: { name: '커브 메탈 체인', shortName: '메탈줄' },
+    en: { name: 'Curved Metal Chain', shortName: 'Chain' },
+  },
+  brush_lace_trim: {
+    'zh-TW': { name: '單邊蕾絲條', shortName: '單邊蕾絲' },
+    ja: { name: '片山レース', shortName: '片山レース' },
+    ko: { name: '한쪽 레이스', shortName: '단면레이스' },
+    en: { name: 'Single-Edge Lace', shortName: '1-Side Lace' },
+  },
+  brush_lace_double: {
+    'zh-TW': { name: '雙邊蕾絲條', shortName: '雙邊蕾絲' },
+    ja: { name: '両山レース', shortName: '両山レース' },
+    ko: { name: '양쪽 레이스', shortName: '양면레이스' },
+    en: { name: 'Double-Edge Lace', shortName: '2-Side Lace' },
+  },
+  brush_ribbon_pleat: {
+    'zh-TW': { name: '拉弧褶皺帶', shortName: '褶皺帶' },
+    ja: { name: 'カーブフリルリボン', shortName: 'フリル' },
+    ko: { name: '커브 프릴 리본', shortName: '프릴띠' },
+    en: { name: 'Curved Pleated Ribbon', shortName: 'Pleated' },
+  },
+  brush_ribbon_flat: {
+    'zh-TW': { name: '拉弧平緞帶', shortName: '平緞帶' },
+    ja: { name: 'カーブサテンリボン', shortName: 'サテン' },
+    ko: { name: '커브 사틴 리본', shortName: '리본띠' },
+    en: { name: 'Curved Flat Ribbon', shortName: 'Ribbon' },
+  },
   bow: {
     'zh-TW': { name: '雙層有尾蝴蝶結', shortName: '有尾結' },
     ja: { name: 'タレ付き2重リボン', shortName: '大リボン' },
@@ -435,12 +477,6 @@ const ACCESSORY_CATALOG: Record<
     ko: { name: '레이스업 리본', shortName: '레이스업' },
     en: { name: 'Lace-Up Ribbon', shortName: 'Lace-Up' },
   },
-  ribbon_lace_trim: {
-    'zh-TW': { name: '蕾絲花邊條', shortName: '蕾絲條' },
-    ja: { name: 'レーステープ', shortName: 'レース' },
-    ko: { name: '레이스 라인', shortName: '레이스' },
-    en: { name: 'Lace Trim', shortName: 'Lace' },
-  },
   ribbon_lace_corner: {
     'zh-TW': { name: '三角蕾絲角飾', shortName: '角蕾絲' },
     ja: { name: '三角コーナーレース', shortName: '角レース' },
@@ -452,42 +488,6 @@ const ACCESSORY_CATALOG: Record<
     ja: { name: '巻きバラリボン', shortName: '巻きバラ' },
     ko: { name: '리본 장미', shortName: '리본장미' },
     en: { name: 'Ribbon Rose', shortName: 'Rosette' },
-  },
-  chain_draped: {
-    'zh-TW': { name: '垂墜長鍊條', shortName: '垂墜鍊' },
-    ja: { name: '垂れパールチェーン', shortName: '垂パール' },
-    ko: { name: '드롭 진주 체인', shortName: '드롭진주' },
-    en: { name: 'Pearl Drop Chain', shortName: 'Beads' },
-  },
-  chain_vertical_u: {
-    'zh-TW': { name: '縱向雙掛鍊', shortName: 'U型鍊' },
-    ja: { name: 'U字パールチェーン', shortName: 'Uパール' },
-    ko: { name: 'U자 진주 체인', shortName: 'U자진주' },
-    en: { name: 'Pearl Loop Chain', shortName: 'U-Pearl' },
-  },
-  chain_horizontal: {
-    'zh-TW': { name: '橫向鍊條', shortName: '橫向鍊' },
-    ja: { name: '横パールチェーン', shortName: '横パール' },
-    ko: { name: '가로 진주 체인', shortName: '가로진주' },
-    en: { name: 'Draped Pearl Chain', shortName: 'Pearl Arc' },
-  },
-  chain_metal_draped: {
-    'zh-TW': { name: '金屬垂墜鍊', shortName: '金垂鍊' },
-    ja: { name: '垂れメタルチェーン', shortName: '垂メタル' },
-    ko: { name: '드롭 메탈 체인', shortName: '드롭메탈' },
-    en: { name: 'Metal Drop Chain', shortName: 'Chain' },
-  },
-  chain_metal_u: {
-    'zh-TW': { name: '金屬U型鍊', shortName: '金U鍊' },
-    ja: { name: 'U字メタルチェーン', shortName: 'Uメタル' },
-    ko: { name: 'U자 메탈 체인', shortName: 'U자메탈' },
-    en: { name: 'Metal Loop Chain', shortName: 'U-Chain' },
-  },
-  chain_metal_swag: {
-    'zh-TW': { name: '金屬橫鍊', shortName: '金橫鍊' },
-    ja: { name: '横メタルチェーン', shortName: '横メタル' },
-    ko: { name: '가로 메탈 체인', shortName: '가로메탈' },
-    en: { name: 'Draped Metal Chain', shortName: 'Metal Arc' },
   },
   pearl_corner: {
     'zh-TW': { name: '珍珠轉角鏈（舊版）', shortName: '轉角鏈' },
@@ -764,7 +764,10 @@ export function getLocalizedAccessory(
   typeId: AccessoryTypeId,
   locale: Locale
 ): LocalizedAccessoryEntry {
-  const base = ACCESSORY_CATALOG[typeId][locale];
+  const base = ACCESSORY_CATALOG[typeId]?.[locale] ?? {
+    name: String(typeId),
+    shortName: String(typeId),
+  };
   if (typeId === 'bow') {
     return { ...base, dualColor: DUAL_BOW_LABELS[locale] };
   }

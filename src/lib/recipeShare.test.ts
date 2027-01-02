@@ -185,10 +185,11 @@ describe('recipeShare (M7 URL recipe codec & localStorage auto-save)', () => {
     expect(loadRecipeFromStorage(storage)).toBeNull();
   });
 
-  it('round-trips new chains, dual-color bows, and built-in transparent overlay presets in URL recipes', () => {
+  it('round-trips curve brushes, dual-color bows, and built-in transparent overlay presets in URL recipes', () => {
     let design = createTemplateDesign('ribbon_ita', ['#E87996', '#FFF5EB', '#D4AF37']);
-    design = addAccessoryInstance(design, 'chain_horizontal', '#C8D0D8').design;
-    design = addAccessoryInstance(design, 'chain_vertical_u', '#FAF1E4').design;
+    design = addAccessoryInstance(design, 'brush_pearl_chain', '#FFFFFF').design;
+    design = addAccessoryInstance(design, 'brush_metal_chain', '#C8D0D8').design;
+    design = addAccessoryInstance(design, 'brush_lace_double', '#FAF1E4').design;
     design = {
       ...design,
       decorItems: design.decorItems.map((item) =>
@@ -235,13 +236,16 @@ describe('recipeShare (M7 URL recipe codec & localStorage auto-save)', () => {
     expect(restoredBow?.color).toBe('#E87996');
     expect(restoredBow?.accentColor).toBe('#D4AF37');
     expect(
-      decoded.recipe.design.decorItems.some((i) => i.typeId === 'chain_draped')
+      decoded.recipe.design.decorItems.some((i) => i.typeId === 'brush_lace_trim')
     ).toBe(true);
     expect(
-      decoded.recipe.design.decorItems.some((i) => i.typeId === 'chain_vertical_u')
+      decoded.recipe.design.decorItems.some((i) => i.typeId === 'brush_pearl_chain')
     ).toBe(true);
     expect(
-      decoded.recipe.design.decorItems.some((i) => i.typeId === 'chain_horizontal')
+      decoded.recipe.design.decorItems.some((i) => i.typeId === 'brush_metal_chain')
+    ).toBe(true);
+    expect(
+      decoded.recipe.design.decorItems.some((i) => i.typeId === 'brush_lace_double')
     ).toBe(true);
 
     const hydrated = hydrateSharedBuiltinOverlay(decoded.recipe.builtinOverlay);
@@ -254,14 +258,16 @@ describe('recipeShare (M7 URL recipe codec & localStorage auto-save)', () => {
   it('round-trips all newly added ribbon craft, sticker & graphic accessories through compact URL codes with zero collisions', () => {
     const batches = [
       [
+        'brush_pearl_chain',
+        'brush_metal_chain',
+        'brush_lace_trim',
+        'brush_lace_double',
+        'brush_ribbon_pleat',
+        'brush_ribbon_flat',
         'bow_tie',
         'ribbon_lace_up',
-        'ribbon_lace_trim',
         'ribbon_lace_corner',
         'ribbon_rose',
-        'chain_metal_draped',
-        'chain_metal_u',
-        'chain_metal_swag',
         'bijou_brooch',
         'pearl_dot',
         'rhinestone_gem',
@@ -441,7 +447,7 @@ describe('recipeShare (M7 URL recipe codec & localStorage auto-save)', () => {
 
     expect(decoded.recipe.design.decorItems[0].flipX).toBe(true);
     const restoredText = decoded.recipe.design.decorItems.find(
-      (i) => i.typeId === 'sticker_custom_text'
+      (i) => i.instanceId === textAdded.addedItem?.instanceId
     );
     expect(restoredText?.customText).toBe('推し♡<1>');
     expect(restoredText?.textFontStyle).toBe('serif');

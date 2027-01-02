@@ -21,6 +21,11 @@ import {
   normalizeCustomTextFont,
   sanitizeCustomStickerText,
 } from '@/lib/customTextSticker';
+import {
+  clampPathBrushScale,
+  isPathBrushType,
+  sanitizeDecorCurvePath,
+} from '@/lib/pathBrushRenderer';
 import { clampOverlayOpacity, clampTintStrength } from '@/lib/imageTint';
 import {
   normalizeRibbonBorderConfig,
@@ -241,7 +246,8 @@ export function sanitizeRestoredSnapshot(
           availableAssetIds.has(item.customAssetId)
         );
       }
-      return true;
+      // 過濾已下架或版本升級後不存在的舊配件 ID，避免讀取本機舊暫存時渲染崩潰
+      return Object.prototype.hasOwnProperty.call(ACCESSORY_REGISTRY, item.typeId);
     })
     .slice(0, 60)
     .map((item) => {
@@ -249,7 +255,9 @@ export function sanitizeRestoredSnapshot(
         Number.isFinite(item.x) ? item.x : 190,
         Number.isFinite(item.y) ? item.y : 60
       );
-      const scale = clampDecorScale(Number.isFinite(item.scale) ? item.scale : 1);
+      const scale = isPathBrushType(item.typeId)
+        ? clampPathBrushScale(Number.isFinite(item.scale) ? item.scale : 1)
+        : clampDecorScale(Number.isFinite(item.scale) ? item.scale : 1);
       const rotation = Number.isFinite(item.rotation)
         ? Math.round(item.rotation)
         : 0;
@@ -285,6 +293,11 @@ export function sanitizeRestoredSnapshot(
           ? {
               customText: sanitizeCustomStickerText(item.customText),
               textFontStyle: normalizeCustomTextFont(item.textFontStyle),
+            }
+          : {}),
+        ...(isPathBrushType(item.typeId)
+          ? {
+              curvePath: sanitizeDecorCurvePath(item.curvePath, item.typeId),
             }
           : {}),
       };

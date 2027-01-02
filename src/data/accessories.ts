@@ -1,5 +1,6 @@
 import { FRUITS_SWEETS_ACCESSORIES } from '@/data/accessoryPacks/fruitsSweets';
 import { NATURE_CHARM_ACCESSORIES } from '@/data/accessoryPacks/natureCharms';
+import { PATH_BRUSH_ACCESSORIES } from '@/data/accessoryPacks/pathBrushes';
 import { RIBBON_CRAFT_ACCESSORIES } from '@/data/accessoryPacks/ribbonCraft';
 import { STICKER_EXTRA_ACCESSORIES } from '@/data/accessoryPacks/stickerExtras';
 import { WINGS_HEADWEAR_ACCESSORIES } from '@/data/accessoryPacks/wingsHeadwear';
@@ -28,9 +29,10 @@ export interface AccessoryGroupDefinition {
   shortLabel: string;
 }
 
-/** 配件庫可摺疊分類定義（涵蓋批次 1 既有配件與批次 2 全部 14 大熱門配件類） */
+/** 配件庫可摺疊分類定義（含 M12.6 兩點拉弧筆刷與全部熱門配件類） */
 export const ACCESSORY_GROUPS: AccessoryGroupDefinition[] = [
-  { id: 'ribbons_chains', label: '蝴蝶結與鍊條', shortLabel: '緞帶鍊條' },
+  { id: 'path_brushes', label: '拉弧筆刷（兩點繪製）', shortLabel: '拉弧筆刷' },
+  { id: 'ribbons_chains', label: '蝴蝶結與緞帶', shortLabel: '蝴蝶結' },
   { id: 'gems_pearls', label: '珍珠、水鑽與皇冠', shortLabel: '珠鑽皇冠' },
   { id: 'wings_headwear', label: '翅膀與頭飾', shortLabel: '翅膀頭飾' },
   { id: 'fruits_sweets', label: '水果與甜點', shortLabel: '水果甜點' },
@@ -167,261 +169,6 @@ export const ACCESSORY_REGISTRY: Record<AccessoryTypeId, AccessoryDefinition> = 
       <path d="M 8 -4 L 56 -24 C 62 -14 63 18 54 27 L 8 11 Z" fill="${MANGA_SHADOW_FILL}" fill-opacity="0.18"/>
       <rect x="-7.5" y="-7.5" width="19" height="21" rx="5" fill="${MANGA_SHADOW_FILL}" fill-opacity="0.22"/>
     `,
-  },
-
-  /** 2. 垂墜長鍊條（直向流蘇珠鍊，適合掛在卡套兩側或蝴蝶結下方） */
-  chain_draped: {
-    typeId: 'chain_draped',
-    name: '垂墜長鍊條',
-    shortName: '垂墜鍊',
-    group: 'ribbons_chains',
-    category: 'ribbon_ita',
-    materialCategory: 'pearl_chain',
-    defaultScale: 1,
-    maxCount: 6,
-    hitRadius: 34,
-    previewViewBox: '-36 -66 72 132',
-    spawnSlots: [
-      { x: 22, y: 176, rotation: 0 },
-      { x: 358, y: 176, rotation: 0 },
-      { x: 22, y: 344, rotation: 0 },
-      { x: 358, y: 344, rotation: 0 },
-      { x: 54, y: 118, rotation: -8 },
-      { x: 326, y: 118, rotation: 8 },
-    ],
-    renderDecor: (item) => {
-      const t = buildMangaTokens(item.color, '#FFFFFF');
-      const beads = [
-        { cx: 0, cy: -48, r: 4.2 },
-        { cx: -2.2, cy: -34, r: 4.8 },
-        { cx: -3.2, cy: -19, r: 5.2 },
-        { cx: -1.5, cy: -3, r: 5.8 },
-        { cx: 1.8, cy: 13, r: 5.4 },
-        { cx: 2.6, cy: 28, r: 4.8 },
-        { cx: 0.4, cy: 42, r: 4.4 },
-      ];
-      // 串接金屬細鍊環
-      const chainSpine = `<path d="M 0 -58 Q -5 -26 0 -2 Q 5 22 0 54" fill="none" stroke="${t.ink}" stroke-width="2.1" stroke-linecap="round"/>
-        <path d="M 0 -58 Q -5 -26 0 -2 Q 5 22 0 54" fill="none" stroke="${t.fill}" stroke-width="0.9" stroke-linecap="round"/>`;
-      // 頂部掛扣圓環
-      const topClasp = `<circle cx="0" cy="-58" r="3.4" fill="none" stroke="${t.ink}" stroke-width="1.6"/>`;
-      // 每顆珍珠（黑邊 + 填色 + 賽璐璐下緣陰影 + 漫畫高光點）
-      const beadMarkup = beads
-        .map(
-          (b) => `
-          <circle cx="${b.cx}" cy="${b.cy}" r="${b.r}" fill="${t.fill}" stroke="${t.ink}" stroke-width="1.45"/>
-          ${
-            !t.isUncoloredWhite
-              ? `<path d="M ${(b.cx - b.r * 0.65).toFixed(1)} ${(b.cy + b.r * 0.35).toFixed(1)} A ${b.r} ${b.r} 0 0 0 ${(b.cx + b.r * 0.72).toFixed(1)} ${(b.cy + b.r * 0.15).toFixed(1)}" fill="none" stroke="${t.shade}" stroke-opacity="${(t.shadeOpacity * 0.9).toFixed(2)}" stroke-width="1.5" stroke-linecap="round"/>`
-              : ''
-          }
-          <circle cx="${(b.cx - b.r * 0.32).toFixed(1)}" cy="${(b.cy - b.r * 0.32).toFixed(1)}" r="${(b.r * 0.3).toFixed(1)}" fill="#FFFFFF"/>
-        `
-        )
-        .join('');
-      // 底部垂墜水滴珍珠尾飾
-      const dropTip = `
-        <path d="M 0 49 C -5 54 -5.8 60.5 0 62 C 5.8 60.5 5 54 0 49 Z" fill="${t.fill}" stroke="${t.ink}" stroke-width="1.45" stroke-linejoin="round"/>
-        <circle cx="-1.3" cy="56.2" r="1.3" fill="#FFFFFF"/>
-      `;
-      return `${chainSpine}${topClasp}${beadMarkup}${dropTip}`;
-    },
-    renderShadow: () => {
-      const beads = [
-        { cx: 1.8, cy: -46, r: 4.1 },
-        { cx: -0.4, cy: -32, r: 4.7 },
-        { cx: -1.4, cy: -17, r: 5.1 },
-        { cx: 0.3, cy: -1, r: 5.7 },
-        { cx: 3.6, cy: 15, r: 5.3 },
-        { cx: 4.4, cy: 30, r: 4.7 },
-        { cx: 2.2, cy: 44, r: 4.3 },
-        { cx: 1.8, cy: 57, r: 4.4 },
-      ];
-      return beads
-        .map(
-          (b) =>
-            `<circle cx="${b.cx}" cy="${b.cy}" r="${b.r}" fill="${MANGA_SHADOW_FILL}" fill-opacity="0.17"/>`
-        )
-        .join('');
-    },
-  },
-
-  /** 3. 縱向 U 型雙掛鍊（上下雙端向上懸吊之縱向深 U 字珠鍊，適合掛於蝴蝶結下方或卡套兩側） */
-  chain_vertical_u: {
-    typeId: 'chain_vertical_u',
-    name: '縱向雙掛鍊',
-    shortName: 'U型鍊',
-    group: 'ribbons_chains',
-    category: 'ribbon_ita',
-    materialCategory: 'pearl_chain',
-    defaultScale: 1,
-    maxCount: 6,
-    hitRadius: 38,
-    previewViewBox: '-40 -68 80 136',
-    spawnSlots: [
-      { x: 46, y: 152, rotation: 0 },
-      { x: 334, y: 152, rotation: 0 },
-      { x: 190, y: 92, rotation: 0 },
-      { x: 46, y: 368, rotation: 0 },
-      { x: 334, y: 368, rotation: 0 },
-      { x: 190, y: 446, rotation: 0 },
-    ],
-    renderDecor: (item) => {
-      const t = buildMangaTokens(item.color, '#FFFFFF');
-      // 雙邊頂端懸吊、深 U 字垂掛之對稱珠串座標
-      const beads = [
-        { cx: -24, cy: -44, r: 3.9 },
-        { cx: -24.5, cy: -30, r: 4.2 },
-        { cx: -24, cy: -15, r: 4.5 },
-        { cx: -22.5, cy: 0, r: 4.8 },
-        { cx: -19.5, cy: 15, r: 5.1 },
-        { cx: -14, cy: 29, r: 5.4 },
-        { cx: -6.8, cy: 40, r: 5.6 },
-        { cx: 0, cy: 44.5, r: 6.1 },
-        { cx: 6.8, cy: 40, r: 5.6 },
-        { cx: 14, cy: 29, r: 5.4 },
-        { cx: 19.5, cy: 15, r: 5.1 },
-        { cx: 22.5, cy: 0, r: 4.8 },
-        { cx: 24, cy: -15, r: 4.5 },
-        { cx: 24.5, cy: -30, r: 4.2 },
-        { cx: 24, cy: -44, r: 3.9 },
-      ];
-      // 雙端向上懸吊之深 U 字鍊骨與左右頂端掛扣環
-      const uChain = `
-        <path d="M -24 -54 C -25 -10 -24 44.5 0 44.5 C 24 44.5 25 -10 24 -54" fill="none" stroke="${t.ink}" stroke-width="2.1" stroke-linecap="round"/>
-        <path d="M -24 -54 C -25 -10 -24 44.5 0 44.5 C 24 44.5 25 -10 24 -54" fill="none" stroke="${t.fill}" stroke-width="0.9" stroke-linecap="round"/>
-        <circle cx="-24" cy="-55.5" r="3.1" fill="none" stroke="${t.ink}" stroke-width="1.5"/>
-        <circle cx="24" cy="-55.5" r="3.1" fill="none" stroke="${t.ink}" stroke-width="1.5"/>
-      `;
-      const beadMarkup = beads
-        .map(
-          (b) => `
-          <circle cx="${b.cx}" cy="${b.cy}" r="${b.r}" fill="${t.fill}" stroke="${t.ink}" stroke-width="1.4"/>
-          ${
-            !t.isUncoloredWhite
-              ? `<path d="M ${(b.cx - b.r * 0.62).toFixed(1)} ${(b.cy + b.r * 0.35).toFixed(1)} A ${b.r} ${b.r} 0 0 0 ${(b.cx + b.r * 0.68).toFixed(1)} ${(b.cy + b.r * 0.16).toFixed(1)}" fill="none" stroke="${t.shade}" stroke-opacity="${(t.shadeOpacity * 0.88).toFixed(2)}" stroke-width="1.4" stroke-linecap="round"/>`
-              : ''
-          }
-          <circle cx="${(b.cx - b.r * 0.32).toFixed(1)}" cy="${(b.cy - b.r * 0.32).toFixed(1)}" r="${(b.r * 0.3).toFixed(1)}" fill="#FFFFFF"/>
-        `
-        )
-        .join('');
-      // U 字底端正中水滴珍珠小吊飾
-      const bottomDrop = `
-        <line x1="0" y1="50.5" x2="0" y2="54.2" stroke="${t.ink}" stroke-width="1.35"/>
-        <path d="M 0 53.5 C -4 57.5 -4.4 62.6 0 64 C 4.4 62.6 4 57.5 0 53.5 Z" fill="${t.fill}" stroke="${t.ink}" stroke-width="1.35" stroke-linejoin="round"/>
-        <circle cx="-1" cy="59.3" r="1.05" fill="#FFFFFF"/>
-      `;
-      return `${uChain}${beadMarkup}${bottomDrop}`;
-    },
-    renderShadow: () => {
-      const beads = [
-        { cx: -22.2, cy: -42, r: 3.8 },
-        { cx: -22.7, cy: -28, r: 4.1 },
-        { cx: -22.2, cy: -13, r: 4.4 },
-        { cx: -20.7, cy: 2, r: 4.7 },
-        { cx: -17.7, cy: 17, r: 5 },
-        { cx: -12.2, cy: 31, r: 5.3 },
-        { cx: -5, cy: 42, r: 5.5 },
-        { cx: 1.8, cy: 46.5, r: 6 },
-        { cx: 8.6, cy: 42, r: 5.5 },
-        { cx: 15.8, cy: 31, r: 5.3 },
-        { cx: 21.3, cy: 17, r: 5 },
-        { cx: 24.3, cy: 2, r: 4.7 },
-        { cx: 25.8, cy: -13, r: 4.4 },
-        { cx: 26.3, cy: -28, r: 4.1 },
-        { cx: 25.8, cy: -42, r: 3.8 },
-        { cx: 1.8, cy: 60, r: 3.6 },
-      ];
-      return beads
-        .map(
-          (b) =>
-            `<circle cx="${b.cx}" cy="${b.cy}" r="${b.r}" fill="${MANGA_SHADOW_FILL}" fill-opacity="0.16"/>`
-        )
-        .join('');
-    },
-  },
-
-  /** 4. 橫向鍊條（橫跨頂端／底端或斜掛之弧形垂墜珠鍊） */
-  chain_horizontal: {
-    typeId: 'chain_horizontal',
-    name: '橫向鍊條',
-    shortName: '橫向鍊',
-    group: 'ribbons_chains',
-    category: 'ribbon_ita',
-    materialCategory: 'pearl_chain',
-    defaultScale: 1,
-    maxCount: 6,
-    hitRadius: 34,
-    previewViewBox: '-68 -36 136 72',
-    spawnSlots: [
-      { x: 190, y: 478, rotation: 0 },
-      { x: 190, y: 26, rotation: 0 },
-      { x: 102, y: 42, rotation: -16 },
-      { x: 278, y: 42, rotation: 16 },
-      { x: 102, y: 462, rotation: 16 },
-      { x: 278, y: 462, rotation: -16 },
-    ],
-    renderDecor: (item) => {
-      const t = buildMangaTokens(item.color, '#FFFFFF');
-      const beads = [
-        { cx: -56, cy: -10, r: 4.1 },
-        { cx: -43, cy: -3.5, r: 4.6 },
-        { cx: -29, cy: 1.8, r: 5.1 },
-        { cx: -14.5, cy: 5.2, r: 5.6 },
-        { cx: 0, cy: 6.4, r: 6.2 },
-        { cx: 14.5, cy: 5.2, r: 5.6 },
-        { cx: 29, cy: 1.8, r: 5.1 },
-        { cx: 43, cy: -3.5, r: 4.6 },
-        { cx: 56, cy: -10, r: 4.1 },
-      ];
-      // 柔和垂弧主鏈線 + 雙端扣環
-      const arcChain = `
-        <path d="M -62 -13 Q 0 18 62 -13" fill="none" stroke="${t.ink}" stroke-width="2.1" stroke-linecap="round"/>
-        <path d="M -62 -13 Q 0 18 62 -13" fill="none" stroke="${t.fill}" stroke-width="0.9" stroke-linecap="round"/>
-        <circle cx="-63" cy="-13.5" r="2.8" fill="none" stroke="${t.ink}" stroke-width="1.45"/>
-        <circle cx="63" cy="-13.5" r="2.8" fill="none" stroke="${t.ink}" stroke-width="1.45"/>
-      `;
-      const beadMarkup = beads
-        .map(
-          (b) => `
-          <circle cx="${b.cx}" cy="${b.cy}" r="${b.r}" fill="${t.fill}" stroke="${t.ink}" stroke-width="1.45"/>
-          ${
-            !t.isUncoloredWhite
-              ? `<path d="M ${(b.cx - b.r * 0.62).toFixed(1)} ${(b.cy + b.r * 0.36).toFixed(1)} A ${b.r} ${b.r} 0 0 0 ${(b.cx + b.r * 0.68).toFixed(1)} ${(b.cy + b.r * 0.16).toFixed(1)}" fill="none" stroke="${t.shade}" stroke-opacity="${(t.shadeOpacity * 0.88).toFixed(2)}" stroke-width="1.45" stroke-linecap="round"/>`
-              : ''
-          }
-          <circle cx="${(b.cx - b.r * 0.32).toFixed(1)}" cy="${(b.cy - b.r * 0.32).toFixed(1)}" r="${(b.r * 0.3).toFixed(1)}" fill="#FFFFFF"/>
-        `
-        )
-        .join('');
-      // 正中央迷你小垂墜珠
-      const centerDrop = `
-        <line x1="0" y1="12.6" x2="0" y2="17" stroke="${t.ink}" stroke-width="1.35"/>
-        <path d="M 0 16.5 C -4 20.5 -4.4 25.5 0 26.8 C 4.4 25.5 4 20.5 0 16.5 Z" fill="${t.fill}" stroke="${t.ink}" stroke-width="1.35" stroke-linejoin="round"/>
-        <circle cx="-1" cy="22.2" r="1" fill="#FFFFFF"/>
-      `;
-      return `${arcChain}${beadMarkup}${centerDrop}`;
-    },
-    renderShadow: () => {
-      const beads = [
-        { cx: -54, cy: -7.5, r: 4 },
-        { cx: -41, cy: -1, r: 4.5 },
-        { cx: -27, cy: 4.3, r: 5 },
-        { cx: -12.5, cy: 7.7, r: 5.5 },
-        { cx: 2, cy: 8.9, r: 6.1 },
-        { cx: 16.5, cy: 7.7, r: 5.5 },
-        { cx: 31, cy: 4.3, r: 5 },
-        { cx: 45, cy: -1, r: 4.5 },
-        { cx: 58, cy: -7.5, r: 4 },
-      ];
-      return beads
-        .map(
-          (b) =>
-            `<circle cx="${b.cx}" cy="${b.cy}" r="${b.r}" fill="${MANGA_SHADOW_FILL}" fill-opacity="0.17"/>`
-        )
-        .join('');
-    },
   },
 
   /** 舊版相容停用項目（確保既有 M7 分享連結與舊快取正常渲染，但不在新配件庫顯示） */
@@ -767,6 +514,7 @@ export const ACCESSORY_REGISTRY: Record<AccessoryTypeId, AccessoryDefinition> = 
 
   ...RIBBON_CRAFT_ACCESSORIES,
   ...STICKER_EXTRA_ACCESSORIES,
+  ...PATH_BRUSH_ACCESSORIES,
   ...WINGS_HEADWEAR_ACCESSORIES,
   ...FRUITS_SWEETS_ACCESSORIES,
   ...NATURE_CHARM_ACCESSORIES,

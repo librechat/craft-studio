@@ -41,6 +41,7 @@ import { createBuiltinOverlayState } from '@/data/overlayPresets';
 import {
   addAccessoryInstance,
   addCustomAccessoryInstance,
+  addPathBrushInstance,
   bringDecorItemToFront,
   clampDecorPosition,
   clampDecorScale,
@@ -50,7 +51,9 @@ import {
   recolorDesignPreservingLayout,
   recolorDesignWithPalette,
   toggleDecorFlipX,
+  updateDecorCurvePath,
   updateDecorCustomText,
+  updatePathBrushScale,
   updateRibbonBorderConfig,
 } from '@/data/templates';
 import { resolveStaticRoute } from '@/lib/adsense';
@@ -124,6 +127,13 @@ import {
 import { DEFAULT_PUBLIC_SITE_URL } from '@/lib/shareHelpers';
 import { resolvePublicSiteUrl } from '@/lib/siteOrigin';
 import {
+  getNearestPathBrushWidthPreset,
+  getPathBrushScaleForPreset,
+  isPathBrushType,
+  type PathBrushWidthPreset,
+  type Point2D,
+} from '@/lib/pathBrushRenderer';
+import {
   borderSegmentSupportsPattern,
   clampCustomTextureScale,
   normalizeRibbonPattern,
@@ -144,6 +154,7 @@ import type {
   CustomTextFontId,
   DecorColorChannel,
   InnerLayerControlMode,
+  PathBrushTypeId,
   PhotoTransform,
   RibbonBorderConfig,
   RibbonPatternId,
@@ -335,6 +346,10 @@ export function StudioWorkspace({
   const [selectedTarget, setSelectedTarget] = useState<SelectedTarget>(null);
   const [selectedColorChannel, setSelectedColorChannel] =
     useState<DecorColorChannel>('primary');
+  const [activeBrushType, setActiveBrushType] =
+    useState<PathBrushTypeId | null>(null);
+  const [brushWidthPreset, setBrushWidthPreset] =
+    useState<PathBrushWidthPreset>('medium');
 
   // Milestone 6：自定義配件、全版透明片與自訂布套紋理 ObjectURL 生命週期（保留至卸載或「恢復預設」再釋放，確保 Undo/Redo 絕不破圖）
   const [innerControlMode, setInnerControlMode] =
@@ -940,6 +955,9 @@ export function StudioWorkspace({
             isTopLayer: itemIndex === design.decorItems.length - 1,
             canFlip: !def?.disableFlip,
             flipX: Boolean(item.flipX) && !def?.disableFlip,
+            isPathBrush: isPathBrushType(item.typeId),
+            brushTypeId: isPathBrushType(item.typeId) ? item.typeId : undefined,
+            brushScale: isPathBrushType(item.typeId) ? item.scale : undefined,
           }
         : undefined,
       dualColor:
@@ -1037,7 +1055,7 @@ export function StudioWorkspace({
             if (item.typeId === 'custom_image') {
               return { ...item, color: upper, tintEnabled: true };
             }
-            const hasDual = Boolean(ACCESSORY_REGISTRY[item.typeId].dualColor);
+            const hasDual = Boolean(ACCESSORY_REGISTRY[item.typeId]?.dualColor);
             if (hasDual && selectedColorChannel === 'accent') {
               return { ...item, accentColor: upper };
             }
@@ -1724,6 +1742,7 @@ export function StudioWorkspace({
           swatches.map((s) => s.hex)
         );
     commitWorkspace((prev) => ({ ...prev, design: nextDesign }));
+    setActiveBrushType(null);
     setSelectedTarget(null);
     setColorPanelTab('global_recipe');
   };
@@ -1906,39 +1925,150 @@ export function StudioWorkspace({
 
     const result = addAccessoryInstance(design, sourceItem.typeId, sourceItem.color);
     if (!result.addedItem) return;
-    const clonedWithScale = {
-      ...result.design,
-      decorItems: result.design.decorItems.map((item) =>
-        item.instanceId === result.addedItem?.instanceId
-          ? {
-              ...item,
-              scale: sourceItem.scale,
-              rotation: sourceItem.rotation,
-              ...(sourceItem.flipX ? { flipX: true } : {}),
-              ...(sourceItem.accentColor
-                ? { accentColor: sourceItem.accentColor }
-                : {}),
-              ...(sourceItem.pattern ? { pattern: sourceItem.pattern } : {}),
-              ...(sourceItem.accentPattern
-                ? { accentPattern: sourceItem.accentPattern }
-                : {}),
-              ...(sourceItem.customText
-                ? { customText: sourceItem.customText }
-                : {}),
-              ...(sourceItem.textFontStyle
-                ? { textFontStyle: sourceItem.textFontStyle }
-                : {}),
-            }
-          : item
-      ),
-    };
-    commitWorkspace((prev) => ({ ...prev, design: clonedWithScale }));
+      commitWorkspace((prev) => ({
+        ...prev,
+        design: {
+          ...prev.design,
+          decorItems: result.design.decorItems.map((item) =>
+            item.instanceId === result.addedItem?.instanceId
+              ? {
+                  ...item,
+                  ...(isPathBrushType(sourceItem.typeId)
+                    ? clampDecorPosition(
+                        sourceItem.x + 18,
+                        sourceItem.y + 18,
+                        activeCarrier
+                      )
+                    : {}),
+                  scale: sourceItem.scale,
+                  rotation: sourceItem.rotation,
+                  ...(sourceItem.flipX ? { flipX: true } : {}),
+                  ...(sourceItem.accentColor
+                    ? { accentColor: sourceItem.accentColor }
+                    : {}),
+                  ...(sourceItem.pattern ? { pattern: sourceItem.pattern } : {}),
+                  ...(sourceItem.accentPattern
+                    ? { accentPattern: sourceItem.accentPattern }
+                    : {}),
+                  ...(sourceItem.customText
+                    ? { customText: sourceItem.customText }
+                    : {}),
+                  ...(sourceItem.textFontStyle
+                    ? { textFontStyle: sourceItem.textFontStyle }
+                    : {}),
+                  ...(sourceItem.curvePath
+                    ? { curvePath: { ...sourceItem.curvePath } }
+                    : {}),
+                }
+              : item
+          ),
+        },
+      }));
     setSelectedColorChannel('primary');
     setSelectedTarget({
       kind: 'decor_item',
       instanceId: result.addedItem.instanceId,
     });
     setColorPanelTab('part_color');
+  };
+
+  // --- Milestone 12.6 Phase 1：兩點拉弧路徑筆刷繪製、三點曲線編輯與粗細調整 ---
+  const handleSelectBrushType = (typeId: PathBrushTypeId) => {
+    flushPendingCustomColor();
+    setActiveBrushType((prev) => {
+      const next = prev === typeId ? null : typeId;
+      if (next) {
+        setSelectedTarget(null);
+        snapMobileDrawerFromTall();
+      }
+      return next;
+    });
+  };
+
+  const handleCommitPathBrush = (
+    typeId: PathBrushTypeId,
+    start: Point2D,
+    control: Point2D,
+    end: Point2D
+  ) => {
+    flushPendingCustomColor();
+    const smart = resolveSmartAccessoryColors(typeId, activePalette, supportSeedHex);
+    const initialScale = getPathBrushScaleForPreset(brushWidthPreset, typeId);
+    const result = addPathBrushInstance(
+      design,
+      typeId,
+      smart.color,
+      start,
+      control,
+      end,
+      activeCarrier,
+      initialScale
+    );
+    setActiveBrushType(null);
+    if (!result.addedItem) return;
+    commitWorkspace((prev) => ({ ...prev, design: result.design }));
+    setSelectedColorChannel('primary');
+    setSelectedTarget({
+      kind: 'decor_item',
+      instanceId: result.addedItem.instanceId,
+    });
+    setColorPanelTab('part_color');
+  };
+
+  const handleUpdatePathBrushCurve = (
+    instanceId: string,
+    start: Point2D,
+    control: Point2D,
+    end: Point2D
+  ) => {
+    commitWorkspace(
+      (prev) => ({
+        ...prev,
+        design: updateDecorCurvePath(
+          prev.design,
+          instanceId,
+          start,
+          control,
+          end,
+          resolveCarrierGeometry(prev.design.carrierId)
+        ),
+      }),
+      { coalesceKey: `curve:edit:${instanceId}` }
+    );
+  };
+
+  const handleChangePathBrushScale = (instanceId: string, scale: number) => {
+    const targetItem = design.decorItems.find((i) => i.instanceId === instanceId);
+    if (targetItem && isPathBrushType(targetItem.typeId)) {
+      setBrushWidthPreset(getNearestPathBrushWidthPreset(scale, targetItem.typeId));
+    }
+    commitWorkspace(
+      (prev) => ({
+        ...prev,
+        design: updatePathBrushScale(prev.design, instanceId, scale),
+      }),
+      { coalesceKey: `slider:brush-scale:${instanceId}` }
+    );
+  };
+
+  /** 從配件工具區（拉弧筆刷／使用中）直接切換細／中／粗：同時記憶為下筆粗細，並即時套用於目前選中的拉弧筆刷 */
+  const handleChangeBrushWidthPreset = (preset: PathBrushWidthPreset) => {
+    setBrushWidthPreset(preset);
+    if (effectiveTarget?.kind === 'decor_item') {
+      const targetItem = design.decorItems.find(
+        (i) => i.instanceId === effectiveTarget.instanceId
+      );
+      if (targetItem && isPathBrushType(targetItem.typeId)) {
+        const nextScale = getPathBrushScaleForPreset(preset, targetItem.typeId);
+        commitWorkspace(
+          (prev) => ({
+            ...prev,
+            design: updatePathBrushScale(prev.design, targetItem.instanceId, nextScale),
+          }),
+          { coalesceKey: `slider:brush-scale:${targetItem.instanceId}` }
+        );
+      }
+    }
   };
 
   // --- Milestone 6：自定義配件上傳與管理 ---
@@ -2448,6 +2578,7 @@ export function StudioWorkspace({
     setRecentCustomColors([]);
     setPaintedColorHistory(EMPTY_PAINTED_COLOR_HISTORY);
     setSelectedTarget(null);
+    setActiveBrushType(null);
     setColorPanelTab('global_recipe');
     setExtractNonce((n) => n + 1);
   };
@@ -2553,6 +2684,7 @@ export function StudioWorkspace({
     selectedDecorActions: selectedTargetInfo.decorActions,
     onBringDecorToFront: handleBringDecorToFront,
     onToggleDecorFlipX: handleToggleDecorFlipX,
+    onChangePathBrushScale: handleChangePathBrushScale,
     selectedTargetDualColor: selectedTargetInfo.dualColor,
     onChangeColorChannel: setSelectedColorChannel,
     selectedTargetPattern: selectedTargetInfo.ribbonPattern,
@@ -2601,6 +2733,10 @@ export function StudioWorkspace({
     onToggleCreamGlueMode: handleToggleCreamGlueMode,
     onCycleSelectAccessoryType: handleCycleSelectAccessoryType,
     onAddAccessory: handleAddAccessory,
+    activeBrushType,
+    brushWidthPreset,
+    onSelectBrushType: handleSelectBrushType,
+    onChangeBrushWidthPreset: handleChangeBrushWidthPreset,
     onBringDecorToFront: handleBringDecorToFront,
     onToggleDecorFlipX: handleToggleDecorFlipX,
     onChangeTargetCustomText: handleChangeTargetCustomText,
@@ -2985,6 +3121,23 @@ export function StudioWorkspace({
             onDuplicateDecorItem={handleDuplicateDecorItem}
             onRemoveDecorItem={handleRemoveDecorItem}
             onFileDrop={handleSelectFile}
+            activeBrushType={activeBrushType}
+            activeBrushPreviewColor={
+              activeBrushType
+                ? resolveSmartAccessoryColors(
+                    activeBrushType,
+                    activePalette,
+                    supportSeedHex
+                  ).color
+                : '#FFFFFF'
+            }
+            activeBrushPreviewScale={getPathBrushScaleForPreset(
+              brushWidthPreset,
+              activeBrushType
+            )}
+            onCancelBrushMode={() => setActiveBrushType(null)}
+            onCommitPathBrush={handleCommitPathBrush}
+            onUpdatePathBrushCurve={handleUpdatePathBrushCurve}
           />
         </div>
 

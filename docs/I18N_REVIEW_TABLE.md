@@ -174,6 +174,13 @@
 | `stage.resetTransformBtn` | 歸位 | リセット | 원위치 | Reset |
 | `stage.resetOverlayTooltip` | 重設透明片位置與縮放 | シートの位置と拡大率をリセット | 필름 위치와 크기 초기화 | Reset overlay position and zoom |
 | `stage.resetPhotoTooltip` | 重設底圖位置與縮放 | 写真の位置と拡大率をリセット | 포카 위치와 크기 초기화 | Reset photo position and zoom |
+| `stage.brushBannerLabel` | 兩點拉弧：{name} | ドラッグで描く：{name} | 드래그로 그리기: {name} | Drag to draw: {name} |
+| `stage.brushDoneBtn` | 完成 | 終了 | 완료 | Done |
+| `stage.brushDrawSurfaceAria` | 在畫布拖曳起點至終點繪製 {name} | キャンバス上をドラッグして {name} を描く | 캔버스에서 드래그해 {name} 그리기 | Drag across canvas to draw {name} |
+| `stage.curveStartHandleAria` | 拖拉調整起點 | 始点を移動 | 시작점 이동 | Drag start point |
+| `stage.curveMidHandleAria` | 拖拉調整弧度 | カーブを調整 | 곡선 휨 조절 | Drag curve arc |
+| `stage.curveEndHandleAria` | 拖拉調整終點 | 終点を移動 | 끝점 이동 | Drag end point |
+| `stage.flipLaceSideAria` | 翻轉蕾絲花邊朝向 | レースの向きを反転 | 레이스 방향 반전 | Flip lace side |
 
 ### 2.6 風格、三層邊框與配件庫（inspector）
 
@@ -221,6 +228,8 @@
 | `inspector.placedCountTitle` | 目前畫板 {count}/{max} 個 | 現在 {count}/{max} 個使用中 | 현재 {count}/{max}개 사용 중 | {count}/{max} placed |
 | `inspector.clickToCycleTitle` | 點擊輪替高亮畫板上的 {name} | 使用中の {name} を順に選択 | 캔버스의 {name} 차례로 선택 | Select next {name} on card |
 | `inspector.clickToAddTitle` | 點擊新增 {name} | {name} を追加 | {name} 추가 | Add {name} |
+| `inspector.clickToDrawBrushTitle` | 點選後於畫布兩點拖拉繪製 {name} | 選択してキャンバス上をドラッグし {name} を描く | 선택 후 캔버스에서 드래그해 {name} 그리기 | Select and drag on canvas to draw {name} |
+| `inspector.brushActiveBadge` | 繪製中 | 描画中 | 그리는 중 | Drawing |
 | `inspector.maxCountReached` | 已達上限 {max} 個 | 上限 {max} 個に達しました | 최대 {max}개까지 배치 가능 | Max {max} reached |
 
 ### 2.7 OKLCH 配色與單件換色面板（palette）
@@ -244,6 +253,10 @@
 | `palette.savedRecipeDeleteAria` | 刪除收藏配方 {name} | {name} を削除 | {name} 삭제 | Delete saved recipe {name} |
 | `palette.bringToFrontBtn` | 置頂圖層 | 最前面へ | 맨 앞으로 | Bring to Front |
 | `palette.flipHorizontalBtn` | 水平翻轉 | 左右反転 | 좌우 반전 | Flip Horizontally |
+| `palette.flipLaceSideBtn` | 翻轉花邊 | 向き反転 | 방향 반전 | Flip Side |
+| `palette.brushWidthLabel` | 筆刷粗細 | ブラシ太さ | 브러시 굵기 | Brush Width |
+| `palette.brushThicknessAria` | 調整路徑筆刷粗細 | ブラシの太さを調整 | 브러시 굵기 조절 | Adjust brush thickness |
+| `palette.brushWidthPresets` | [object Object] | [object Object] | [object Object] | [object Object] |
 | `palette.customTextInputAria` | 輸入自訂文字貼紙內容 | 文字シールのテキストを入力 | 커스텀 글자 스티커 입력 | Edit custom text sticker |
 | `palette.customTextFontGroupAria` | 選擇文字貼紙字型 | フォントスタイル | 글꼴 스타일 | Text sticker font style |
 | `palette.customTextFonts` | [object Object] | [object Object] | [object Object] | [object Object] |
@@ -520,6 +533,7 @@
 | `materials.customDecorQty` | 共 {count} 件 | {count} 個（ローカル画像） | {count}개 (로컬 이미지) | {count} pc(s) (local image) |
 | `materials.customDecorColor` | 自訂原圖／偏色 | 元の色／フィルター | 원본/색감 | Original / Tint |
 | `materials.decorItemQty` | 共 {count} 件 | {count} 個 | {count}개 | {count} pc(s) |
+| `materials.pathBrushQty` | {count} 條（約 {cm}cm） | {count}本（約{cm}cm） | {count}줄 (약 {cm}cm) | {count} pcs (~{cm}cm) |
 | `materials.colorListEtc` | 等 | ほか |  등 |  etc. |
 | `materials.colorJoiner` | ／ | ／ | / |  /  |
 
@@ -588,7 +602,8 @@
 
 | Group ID | 繁中（全名／膠囊短標） | 日本語 | 한국어 | English |
 | :--- | :--- | :--- | :--- | :--- |
-| `ribbons_chains` | 蝴蝶結與鍊條 / `緞帶鍊條` | リボン・チェーン / `リボン` | 리본 & 체인 / `리본·체인` | Ribbons & Chains / `Ribbons` |
+| `path_brushes` | 拉弧筆刷 / `拉弧筆刷` | カーブブラシ / `ブラシ` | 커브 브러시 / `브러시` | Curve Brushes / `Brushes` |
+| `ribbons_chains` | 蝴蝶結與緞帶 / `蝴蝶結` | リボン・パーツ / `リボン` | 리본 & 장식 / `리본` | Bows & Ribbons / `Bows` |
 | `gems_pearls` | 珍珠、水鑽與皇冠 / `珠鑽皇冠` | パール・ビジュー・王冠 / `ビジュー` | 진주 · 큐빅 · 왕관 / `진주·큐빅` | Pearls, Gems & Crowns / `Gems` |
 | `wings_headwear` | 翅膀與頭飾 / `翅膀頭飾` | 羽・けもみみ・角 / `羽・耳` | 날개 & 동물귀 / `날개·귀` | Wings & Ears / `Wings` |
 | `fruits_sweets` | 水果與甜點 / `水果甜點` | フルーツ・スイーツ / `スイーツ` | 과일 & 디저트 / `디저트` | Fruits & Sweets / `Sweets` |
@@ -596,22 +611,21 @@
 | `charms_metals` | 愛心、星星與金屬吊飾 / `吊飾金屬` | ハート・星・メタル / `チャーム` | 하트 · 별 · 메탈 참 / `참·메탈` | Hearts, Stars & Charms / `Charms` |
 | `stickers_deco` | 貼紙與應援文字 / `貼紙文字` | シール・文字タグ / `シール` | 스티커 & 레터링 / `스티커` | Stickers & Text / `Stickers` |
 
-### 3.5 全部 55 款配件（含雙色通道名稱）
+### 3.5 全部 54 款配件（含雙色通道名稱）
 
 | Accessory ID | 繁中 | 日本語 | 한국어 | English |
 | :--- | :--- | :--- | :--- | :--- |
+| `brush_pearl_chain` | 拉弧珍珠鍊 / `珍珠鍊` | カーブパールチェーン / `パール` | 커브 진주 체인 / `진주줄` | Curved Pearl Chain / `Pearls` |
+| `brush_metal_chain` | 拉弧金屬鍊 / `金屬鍊` | カーブメタルチェーン / `チェーン` | 커브 메탈 체인 / `메탈줄` | Curved Metal Chain / `Chain` |
+| `brush_lace_trim` | 單邊蕾絲條 / `單邊蕾絲` | 片山レース / `片山レース` | 한쪽 레이스 / `단면레이스` | Single-Edge Lace / `1-Side Lace` |
+| `brush_lace_double` | 雙邊蕾絲條 / `雙邊蕾絲` | 両山レース / `両山レース` | 양쪽 레이스 / `양면레이스` | Double-Edge Lace / `2-Side Lace` |
+| `brush_ribbon_pleat` | 拉弧褶皺帶 / `褶皺帶` | カーブフリルリボン / `フリル` | 커브 프릴 리본 / `프릴띠` | Curved Pleated Ribbon / `Pleated` |
+| `brush_ribbon_flat` | 拉弧平緞帶 / `平緞帶` | カーブサテンリボン / `サテン` | 커브 사틴 리본 / `리본띠` | Curved Flat Ribbon / `Ribbon` |
 | `bow` | 雙層有尾蝴蝶結 / `有尾結`<br>*(外層主色 / 內層輔色)* | タレ付き2重リボン / `大リボン`<br>*(外側メイン / 内側サブ)* | 2단 더블 리본 / `2단리본`<br>*(바깥 리본 / 안쪽 리본)* | Double Ribbon Bow / `Big Bow`<br>*(Outer / Inner)* |
 | `bow_tie` | 無尾領結 / `領結` | タレなしリボン / `リボン` | 보타이 리본 / `보타이` | Bow Tie / `Bow Tie` |
 | `ribbon_lace_up` | X形細帶 / `X形細帶` | 編み上げリボン / `編み上げ` | 레이스업 리본 / `레이스업` | Lace-Up Ribbon / `Lace-Up` |
-| `ribbon_lace_trim` | 蕾絲花邊條 / `蕾絲條` | レーステープ / `レース` | 레이스 라인 / `레이스` | Lace Trim / `Lace` |
 | `ribbon_lace_corner` | 三角蕾絲角飾 / `角蕾絲` | 三角コーナーレース / `角レース` | 삼각 코너 레이스 / `코너장식` | Corner Lace / `Corner` |
 | `ribbon_rose` | 緞帶折玫瑰 / `緞帶花` | 巻きバラリボン / `巻きバラ` | 리본 장미 / `리본장미` | Ribbon Rose / `Rosette` |
-| `chain_draped` | 垂墜長鍊條 / `垂墜鍊` | 垂れパールチェーン / `垂パール` | 드롭 진주 체인 / `드롭진주` | Pearl Drop Chain / `Beads` |
-| `chain_vertical_u` | 縱向雙掛鍊 / `U型鍊` | U字パールチェーン / `Uパール` | U자 진주 체인 / `U자진주` | Pearl Loop Chain / `U-Pearl` |
-| `chain_horizontal` | 橫向鍊條 / `橫向鍊` | 横パールチェーン / `横パール` | 가로 진주 체인 / `가로진주` | Draped Pearl Chain / `Pearl Arc` |
-| `chain_metal_draped` | 金屬垂墜鍊 / `金垂鍊` | 垂れメタルチェーン / `垂メタル` | 드롭 메탈 체인 / `드롭메탈` | Metal Drop Chain / `Chain` |
-| `chain_metal_u` | 金屬U型鍊 / `金U鍊` | U字メタルチェーン / `Uメタル` | U자 메탈 체인 / `U자메탈` | Metal Loop Chain / `U-Chain` |
-| `chain_metal_swag` | 金屬橫鍊 / `金橫鍊` | 横メタルチェーン / `横メタル` | 가로 메탈 체인 / `가로메탈` | Draped Metal Chain / `Metal Arc` |
 | `pearl_corner` | 珍珠轉角鏈（舊版） / `轉角鏈` | 角パールチェーン（旧） / `角パール` | 코너 진주 체인(구) / `코너진주` | Corner Pearl (Legacy) / `Pearl Trim` |
 | `pearl_dot` | 珍珠 / `珍珠` | 半円パール / `パール` | 반진주 / `진주` | Flatback Pearl / `Pearl` |
 | `rhinestone_gem` | 水鑽 / `水鑽` | ラインストーン / `ストーン` | 큐빅 스톤 / `큐빅` | Rhinestone / `Gem` |

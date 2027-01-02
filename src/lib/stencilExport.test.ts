@@ -43,12 +43,17 @@ describe('stencilExport (M5 1:1 physical B8 A4 stencil geometry)', () => {
     const rows = buildStencilPlacementRows(design);
 
     expect(rows).toHaveLength(design.decorItems.length);
-    // 頂部蝴蝶結在 viewBox x=190 (正中央) → 實體 76mm / 2 = 38.0 mm
+    // 右側 X形細帶在 viewBox (356, 252) → 實體 (71.2mm, 50.4mm)
     expect(rows[0].index).toBe(1);
-    expect(rows[0].xMm).toBeCloseTo(38.0, 1);
-    expect(rows[0].yMm).toBeCloseTo(5.2, 1); // 26 * 0.2 = 5.2 mm
+    expect(rows[0].xMm).toBeCloseTo(71.2, 1);
+    expect(rows[0].yMm).toBeCloseTo(50.4, 1);
     expect(rows[0].colorName.length).toBeGreaterThan(0);
-    expect(rows[0].scalePct).toBe(100);
+    expect(rows[0].scalePct).toBe(208);
+
+    const bowRow = rows.find((r) => r.instanceId === 'bow-1');
+    expect(bowRow?.xMm).toBeCloseTo(23.4, 1); // 117 * 0.2 = 23.4 mm
+    expect(bowRow?.yMm).toBeCloseTo(1.0, 1); // 5 * 0.2 = 1.0 mm
+    expect(bowRow?.scalePct).toBe(180);
   });
 
   it('formats custom uploaded accessory placement rows with asset name and original/tinted color status', () => {

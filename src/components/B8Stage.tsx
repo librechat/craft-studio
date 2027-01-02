@@ -12,6 +12,7 @@ import {
   Check,
   Image as ImageIcon,
   Layers,
+  PenTool,
   RotateCcw,
   Upload,
   ZoomIn,
@@ -19,11 +20,21 @@ import {
 import { ACCESSORY_REGISTRY } from '@/data/accessories';
 import { clampDecorPosition } from '@/data/templates';
 import {
+  getLocalizedAccessory,
   getLocalizedBorderSegmentLabel,
   getLocalizedCarrierName,
   getLocalizedDecorItemLabel,
 } from '@/i18n';
 import { useI18n } from '@/i18n/I18nProvider';
+import {
+  buildDefaultDragCurve,
+  buildLocalCurveFromWorldPoints,
+  computeControlPointForMidpoint,
+  getWorldCurvePoints,
+  isPathBrushType,
+  renderPathBrushDecor,
+  type Point2D,
+} from '@/lib/pathBrushRenderer';
 import { toCustomTextureContext } from '@/lib/ribbonPatterns';
 import {
   clampOverlayZoom,
@@ -49,6 +60,7 @@ import type {
   CustomFabricTextureState,
   CustomOverlayState,
   InnerLayerControlMode,
+  PathBrushTypeId,
   PhotoTransform,
   SelectedTarget,
 } from '@/types/canvas';
@@ -84,6 +96,23 @@ interface B8StageProps {
   onDuplicateDecorItem: (instanceId: string) => void;
   onRemoveDecorItem: (instanceId: string) => void;
   onFileDrop: (file: File) => void;
+  /** Milestone 12.6 Phase 1：兩點拉弧路徑筆刷繪製與三點調整 */
+  activeBrushType?: PathBrushTypeId | null;
+  activeBrushPreviewColor?: string;
+  activeBrushPreviewScale?: number;
+  onCancelBrushMode?: () => void;
+  onCommitPathBrush?: (
+    typeId: PathBrushTypeId,
+    start: Point2D,
+    control: Point2D,
+    end: Point2D
+  ) => void;
+  onUpdatePathBrushCurve?: (
+    instanceId: string,
+    start: Point2D,
+    control: Point2D,
+    end: Point2D
+  ) => void;
 }
 
 type TransformInteraction =
@@ -104,6 +133,15 @@ type TransformInteraction =
       startAngle: number;
       startScale: number;
       startRotation: number;
+    }
+  | {
+      mode: 'curve_handle';
+      instanceId: string;
+      pointerId: number;
+      handle: 'start' | 'mid' | 'end';
+      start: Point2D;
+      control: Point2D;
+      end: Point2D;
     };
 
 interface InnerLayerPanDrag {
@@ -186,14 +224,26 @@ export function B8Stage({
   onDuplicateDecorItem,
   onRemoveDecorItem,
   onFileDrop,
+  activeBrushType = null,
+  activeBrushPreviewColor = '#FFFFFF',
+  activeBrushPreviewScale = 1.5,
+  onCancelBrushMode,
+  onCommitPathBrush,
+  onUpdatePathBrushCurve,
 }: B8StageProps) {
   const { locale, messages, format } = useI18n();
   const st = messages.stage;
   const [isDraggingOver, setIsDraggingOver] = useState(false);
   const [isPanningInner, setIsPanningInner] = useState(false);
-  const [activeMode, setActiveMode] = useState<'move' | 'scale_rotate' | null>(null);
+  const [activeMode, setActiveMode] = useState<'move' | 'scale_rotate' | 'curve_handle' | null>(null);
   const [isAngleSnapped, setIsAngleSnapped] = useState(false);
   const [bgMenuOpen, setBgMenuOpen] = useState(false);
+  const [brushDraft, setBrushDraft] = useState<{
+    pointerId: number;
+    start: Point2D;
+    control: Point2D;
+    end: Point2D;
+  } | null>(null);
   /** 快取離屏 Canvas 偏色後的 DataURL（供自定義配件與全版透明片共用） */
   const [tintedUrls, setTintedUrls] = useState<Record<string, string>>({});
   const svgRef = useRef<SVGSVGElement | null>(null);
@@ -223,6 +273,19 @@ export function B8Stage({
       }),
     [carrier, customTextureCtx, design]
   );
+
+  // 按 Esc 鍵快速退出兩點拉弧筆刷模式
+  useEffect(() => {
+    if (!activeBrushType || !onCancelBrushMode) return;
+    const handleEsc = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setBrushDraft(null);
+        onCancelBrushMode();
+      }
+    };
+    document.addEventListener('keydown', handleEsc);
+    return () => document.removeEventListener('keydown', handleEsc);
+  }, [activeBrushType, onCancelBrushMode]);
 
   // 點擊選單外部或按 Esc 關閉角落畫布背景選單
   useEffect(() => {
@@ -525,6 +588,97 @@ export function B8Stage({
     capturePointerSafely(event.currentTarget, event.pointerId);
   };
 
+  const handleCurveHandlePointerDown = (
+    event: ReactPointerEvent<SVGGElement>,
+    instanceId: string,
+    handle: 'start' | 'mid' | 'end',
+    start: Point2D,
+    control: Point2D,
+    end: Point2D
+  ) => {
+    event.stopPropagation();
+    interactionRef.current = {
+      mode: 'curve_handle',
+      instanceId,
+      pointerId: event.pointerId,
+      handle,
+      start,
+      control,
+      end,
+    };
+    setActiveMode('curve_handle');
+    capturePointerSafely(event.currentTarget, event.pointerId);
+  };
+
+  const clampBrushPoint = (pt: Point2D): Point2D => ({
+    x: Math.max(-56, Math.min(carrier.viewBoxWidth + 56, pt.x)),
+    y: Math.max(-56, Math.min(carrier.viewBoxHeight + 56, pt.y)),
+  });
+
+  const handleBrushSurfacePointerDown = (
+    event: ReactPointerEvent<SVGRectElement>
+  ) => {
+    if (!activeBrushType) return;
+    event.stopPropagation();
+    const rawPt = clientToViewBox(event.clientX, event.clientY);
+    if (!rawPt) return;
+    const pt = clampBrushPoint(rawPt);
+    setBrushDraft({
+      pointerId: event.pointerId,
+      start: pt,
+      control: pt,
+      end: pt,
+    });
+    capturePointerSafely(event.currentTarget, event.pointerId);
+  };
+
+  const handleBrushSurfacePointerMove = (
+    event: ReactPointerEvent<SVGRectElement>
+  ) => {
+    if (!activeBrushType || !brushDraft || brushDraft.pointerId !== event.pointerId) {
+      return;
+    }
+    const rawPt = clientToViewBox(event.clientX, event.clientY);
+    if (!rawPt) return;
+    const end = clampBrushPoint(rawPt);
+    const next = buildDefaultDragCurve(activeBrushType, brushDraft.start, end);
+    setBrushDraft({
+      pointerId: brushDraft.pointerId,
+      start: next.start,
+      control: next.control,
+      end: next.end,
+    });
+  };
+
+  const handleBrushSurfacePointerUp = (
+    event: ReactPointerEvent<SVGRectElement>
+  ) => {
+    if (!activeBrushType || !brushDraft || brushDraft.pointerId !== event.pointerId) {
+      return;
+    }
+    releasePointerSafely(event.currentTarget, event.pointerId);
+    const rawPt = clientToViewBox(event.clientX, event.clientY);
+    const finalEnd = rawPt ? clampBrushPoint(rawPt) : brushDraft.end;
+    const finalCurve = buildDefaultDragCurve(
+      activeBrushType,
+      brushDraft.start,
+      finalEnd
+    );
+    const dist = Math.hypot(
+      finalCurve.end.x - finalCurve.start.x,
+      finalCurve.end.y - finalCurve.start.y
+    );
+    setBrushDraft(null);
+    if (dist >= 18 && onCommitPathBrush) {
+      onCommitPathBrush(
+        activeBrushType,
+        finalCurve.start,
+        finalCurve.control,
+        finalCurve.end
+      );
+    }
+  };
+
   const handleTransformPointerMove = (event: ReactPointerEvent<SVGGElement>) => {
     const active = interactionRef.current;
     if (!active || active.pointerId !== event.pointerId) return;
@@ -539,6 +693,47 @@ export function B8Stage({
         carrier
       );
       onMoveDecorItem(active.instanceId, next.x, next.y);
+      return;
+    }
+
+    if (active.mode === 'curve_handle' && onUpdatePathBrushCurve) {
+      const clamped = clampBrushPoint(pt);
+      const oldMidX = (active.start.x + active.end.x) * 0.5;
+      const oldMidY = (active.start.y + active.end.y) * 0.5;
+      const sagX = active.control.x - oldMidX;
+      const sagY = active.control.y - oldMidY;
+
+      if (active.handle === 'start') {
+        const nextMidX = (clamped.x + active.end.x) * 0.5;
+        const nextMidY = (clamped.y + active.end.y) * 0.5;
+        onUpdatePathBrushCurve(
+          active.instanceId,
+          clamped,
+          { x: nextMidX + sagX, y: nextMidY + sagY },
+          active.end
+        );
+      } else if (active.handle === 'end') {
+        const nextMidX = (active.start.x + clamped.x) * 0.5;
+        const nextMidY = (active.start.y + clamped.y) * 0.5;
+        onUpdatePathBrushCurve(
+          active.instanceId,
+          active.start,
+          { x: nextMidX + sagX, y: nextMidY + sagY },
+          clamped
+        );
+      } else {
+        const nextControl = computeControlPointForMidpoint(
+          active.start,
+          clamped,
+          active.end
+        );
+        onUpdatePathBrushCurve(
+          active.instanceId,
+          active.start,
+          nextControl,
+          active.end
+        );
+      }
       return;
     }
 
@@ -618,6 +813,49 @@ export function B8Stage({
   const canFlipSelected = selectedDecor
     ? !ACCESSORY_REGISTRY[selectedDecor.item.typeId]?.disableFlip
     : false;
+  const selectedIsPathBrush = selectedDecor
+    ? isPathBrushType(selectedDecor.item.typeId)
+    : false;
+  const selectedCurvePoints = useMemo(() => {
+    if (!selectedDecor || !selectedIsPathBrush) return null;
+    return getWorldCurvePoints(selectedDecor.item);
+  }, [selectedDecor, selectedIsPathBrush]);
+
+  const brushPreviewRender = useMemo(() => {
+    if (!activeBrushType || !brushDraft) return null;
+    const dist = Math.hypot(
+      brushDraft.end.x - brushDraft.start.x,
+      brushDraft.end.y - brushDraft.start.y
+    );
+    if (dist < 6) return null;
+    const local = buildLocalCurveFromWorldPoints(
+      brushDraft.start,
+      brushDraft.control,
+      brushDraft.end
+    );
+    const markup = renderPathBrushDecor(
+      {
+        instanceId: 'live-brush-preview',
+        typeId: activeBrushType,
+        label: '',
+        x: local.x,
+        y: local.y,
+        scale: activeBrushPreviewScale,
+        rotation: 0,
+        color: activeBrushPreviewColor,
+        curvePath: local.curvePath,
+      },
+      { customTexture: customTextureCtx }
+    );
+    return { x: local.x, y: local.y, markup };
+  }, [
+    activeBrushPreviewColor,
+    activeBrushPreviewScale,
+    activeBrushType,
+    brushDraft,
+    customTextureCtx,
+  ]);
+
   const isDarkStage = canvasBg === 'navy_velvet' || canvasBg === 'forest_velvet';
   const activeBgOption =
     CANVAS_BG_OPTIONS.find((opt) => opt.id === canvasBg) ?? CANVAS_BG_OPTIONS[0];
@@ -640,6 +878,34 @@ export function B8Stage({
             : 'border-[#e8d9bd]'
       }`}
     >
+      {/* 兩點拉弧筆刷啟用時的頂部浮動模式膠囊（醒目提示並可一鍵結束，杜絕模式誤觸） */}
+      {activeBrushType && (
+        <div
+          data-brush-banner="true"
+          onClick={(e) => e.stopPropagation()}
+          className="absolute top-2.5 left-1/2 z-40 flex max-w-[82%] -translate-x-1/2 items-center gap-2 rounded-full border border-rose-300/90 bg-rose-500/95 py-1 pr-1.5 pl-3 text-[11px] font-bold text-white shadow-md backdrop-blur-xs lg:top-3.5"
+        >
+          <PenTool className="h-3.5 w-3.5 shrink-0" />
+          <span className="truncate">
+            {format(st.brushBannerLabel, {
+              name: getLocalizedAccessory(activeBrushType, locale).shortName,
+            })}
+          </span>
+          {onCancelBrushMode && (
+            <button
+              type="button"
+              onClick={() => {
+                setBrushDraft(null);
+                onCancelBrushMode();
+              }}
+              className="shrink-0 cursor-pointer rounded-full bg-white px-2.5 py-0.5 text-[10.5px] font-bold text-rose-600 transition hover:bg-rose-50"
+            >
+              {st.brushDoneBtn}
+            </button>
+          )}
+        </div>
+      )}
+
       {/* 左上角（僅在啟用透明片時出現）：底圖 ↔ 透明片對位切換 */}
       {customOverlay && (
         <div
@@ -1122,7 +1388,9 @@ export function B8Stage({
                   }
                 }}
               >
-                <circle cx="0" cy="0" r={entry.hitRadius} fill="transparent" />
+                {!isPathBrushType(entry.item.typeId) && (
+                  <circle cx="0" cy="0" r={entry.hitRadius} fill="transparent" />
+                )}
                 <g dangerouslySetInnerHTML={{ __html: entry.decorMarkup }} />
               </g>
             );
@@ -1167,8 +1435,283 @@ export function B8Stage({
             </g>
           )}
 
-          {/* 選中裝飾配件時的可交互控制框（CP1：隨配件同步旋轉、移除頂部旋轉柄，保留四向直覺把手） */}
-          {selectedDecor && (
+          {/* 兩點拉弧路徑筆刷繪製層（覆蓋全畫布捕獲起終點拖曳，即時渲染向量預覽） */}
+          {activeBrushType && (
+            <g>
+              {brushPreviewRender && (
+                <g
+                  data-brush-live-preview="true"
+                  transform={`translate(${brushPreviewRender.x.toFixed(1)} ${brushPreviewRender.y.toFixed(1)})`}
+                  opacity="0.9"
+                  dangerouslySetInnerHTML={{ __html: brushPreviewRender.markup }}
+                />
+              )}
+              {brushDraft && (
+                <g className="pointer-events-none">
+                  <path
+                    d={`M ${brushDraft.start.x.toFixed(1)} ${brushDraft.start.y.toFixed(1)} Q ${brushDraft.control.x.toFixed(1)} ${brushDraft.control.y.toFixed(1)} ${brushDraft.end.x.toFixed(1)} ${brushDraft.end.y.toFixed(1)}`}
+                    fill="none"
+                    stroke="#F43F5E"
+                    strokeWidth="2"
+                    strokeDasharray="5 4"
+                  />
+                  <circle
+                    cx={brushDraft.start.x}
+                    cy={brushDraft.start.y}
+                    r="6"
+                    fill="#FFFFFF"
+                    stroke="#F43F5E"
+                    strokeWidth="2.2"
+                  />
+                  <circle
+                    cx={brushDraft.end.x}
+                    cy={brushDraft.end.y}
+                    r="6"
+                    fill="#F43F5E"
+                    stroke="#FFFFFF"
+                    strokeWidth="2.2"
+                  />
+                </g>
+              )}
+              <rect
+                data-brush-draw-surface="true"
+                role="application"
+                aria-label={format(st.brushDrawSurfaceAria, {
+                  name: getLocalizedAccessory(activeBrushType, locale).name,
+                })}
+                x={-carrier.exportBleed}
+                y={-carrier.exportBleed}
+                width={carrier.viewBoxWidth + carrier.exportBleed * 2}
+                height={carrier.viewBoxHeight + carrier.exportBleed * 2}
+                fill="transparent"
+                style={{ touchAction: 'none' }}
+                className="pointer-events-auto cursor-crosshair"
+                onClick={(e) => e.stopPropagation()}
+                onPointerDown={handleBrushSurfacePointerDown}
+                onPointerMove={handleBrushSurfacePointerMove}
+                onPointerUp={handleBrushSurfacePointerUp}
+                onPointerCancel={handleBrushSurfacePointerUp}
+              />
+            </g>
+          )}
+
+          {/* 選中兩點拉弧路徑筆刷時的專屬三點編輯把手（起點／線上弧度點／終點 ＋ 複製／翻轉／刪除） */}
+          {!activeBrushType && selectedDecor && selectedIsPathBrush && selectedCurvePoints && (() => {
+            const { start, control, end, midpoint } = selectedCurvePoints;
+            const actionCenterX = Math.max(
+              52,
+              Math.min(carrier.viewBoxWidth - 52, midpoint.x)
+            );
+            const minY = Math.min(start.y, midpoint.y, end.y);
+            const actionY = Math.max(18, minY - 26);
+            const actionCount = canFlipSelected ? 3 : 2;
+            const actionSpacing = 28;
+            const firstActionX =
+              actionCenterX - ((actionCount - 1) * actionSpacing) * 0.5;
+            const flipXPos = firstActionX + actionSpacing;
+            const removeXPos = firstActionX + (actionCount - 1) * actionSpacing;
+
+            return (
+              <g data-curve-selection="true">
+                {/* 柔和虛線引導弧線 */}
+                <path
+                  d={`M ${start.x.toFixed(1)} ${start.y.toFixed(1)} Q ${control.x.toFixed(1)} ${control.y.toFixed(1)} ${end.x.toFixed(1)} ${end.y.toFixed(1)}`}
+                  fill="none"
+                  stroke="#FFFFFF"
+                  strokeWidth="3.2"
+                  strokeOpacity="0.85"
+                />
+                <path
+                  d={`M ${start.x.toFixed(1)} ${start.y.toFixed(1)} Q ${control.x.toFixed(1)} ${control.y.toFixed(1)} ${end.x.toFixed(1)} ${end.y.toFixed(1)}`}
+                  fill="none"
+                  stroke="#F43F5E"
+                  strokeWidth="1.8"
+                  strokeDasharray="6 4"
+                />
+
+                {/* 起點拉點 */}
+                <g
+                  transform={`translate(${start.x.toFixed(1)} ${start.y.toFixed(1)})`}
+                  role="button"
+                  data-curve-handle="start"
+                  aria-label={st.curveStartHandleAria}
+                  style={{ touchAction: 'none' }}
+                  className="pointer-events-auto cursor-grab active:cursor-grabbing"
+                  onClick={(e) => e.stopPropagation()}
+                  onPointerDown={(e) =>
+                    handleCurveHandlePointerDown(
+                      e,
+                      selectedDecor.item.instanceId,
+                      'start',
+                      start,
+                      control,
+                      end
+                    )
+                  }
+                  onPointerMove={handleTransformPointerMove}
+                  onPointerUp={handleTransformPointerUp}
+                  onPointerCancel={handleTransformPointerUp}
+                >
+                  <title>{st.curveStartHandleAria}</title>
+                  <circle cx="0" cy="0" r="17" fill="transparent" />
+                  <circle cx="0" cy="0" r="8.5" fill="#FFFFFF" stroke="#F43F5E" strokeWidth="2.4" />
+                  <circle cx="0" cy="0" r="2.8" fill="#F43F5E" />
+                </g>
+
+                {/* 終點拉點 */}
+                <g
+                  transform={`translate(${end.x.toFixed(1)} ${end.y.toFixed(1)})`}
+                  role="button"
+                  data-curve-handle="end"
+                  aria-label={st.curveEndHandleAria}
+                  style={{ touchAction: 'none' }}
+                  className="pointer-events-auto cursor-grab active:cursor-grabbing"
+                  onClick={(e) => e.stopPropagation()}
+                  onPointerDown={(e) =>
+                    handleCurveHandlePointerDown(
+                      e,
+                      selectedDecor.item.instanceId,
+                      'end',
+                      start,
+                      control,
+                      end
+                    )
+                  }
+                  onPointerMove={handleTransformPointerMove}
+                  onPointerUp={handleTransformPointerUp}
+                  onPointerCancel={handleTransformPointerUp}
+                >
+                  <title>{st.curveEndHandleAria}</title>
+                  <circle cx="0" cy="0" r="17" fill="transparent" />
+                  <circle cx="0" cy="0" r="8.5" fill="#FFFFFF" stroke="#F43F5E" strokeWidth="2.4" />
+                  <circle cx="0" cy="0" r="2.8" fill="#F43F5E" />
+                </g>
+
+                {/* 中段弧度控制點（精準位於曲線本體 B(0.5)，拉到哪裡弧線就彎到哪裡） */}
+                <g
+                  transform={`translate(${midpoint.x.toFixed(1)} ${midpoint.y.toFixed(1)})`}
+                  role="button"
+                  data-curve-handle="mid"
+                  aria-label={st.curveMidHandleAria}
+                  style={{ touchAction: 'none' }}
+                  className="pointer-events-auto cursor-grab active:cursor-grabbing"
+                  onClick={(e) => e.stopPropagation()}
+                  onPointerDown={(e) =>
+                    handleCurveHandlePointerDown(
+                      e,
+                      selectedDecor.item.instanceId,
+                      'mid',
+                      start,
+                      control,
+                      end
+                    )
+                  }
+                  onPointerMove={handleTransformPointerMove}
+                  onPointerUp={handleTransformPointerUp}
+                  onPointerCancel={handleTransformPointerUp}
+                >
+                  <title>{st.curveMidHandleAria}</title>
+                  <circle cx="0" cy="0" r="18" fill="transparent" />
+                  <circle cx="0" cy="0" r="9.5" fill="#F43F5E" stroke="#FFFFFF" strokeWidth="2.4" />
+                  <circle cx="0" cy="0" r="3" fill="#FFFFFF" />
+                </g>
+
+                {/* 上方精簡浮動操作鈕：複製 ／（蕾絲專屬）翻轉花邊朝向 ／ 刪除 */}
+                <g
+                  transform={`translate(${firstActionX.toFixed(1)} ${actionY.toFixed(1)})`}
+                  role="button"
+                  aria-label={st.duplicateHandleAria}
+                  className={
+                    canDuplicateSelected
+                      ? 'pointer-events-auto cursor-pointer'
+                      : 'pointer-events-auto cursor-not-allowed opacity-45'
+                  }
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (canDuplicateSelected) {
+                      onDuplicateDecorItem(selectedDecor.item.instanceId);
+                    }
+                  }}
+                >
+                  <title>
+                    {canDuplicateSelected ? st.duplicateHandleTitle : st.duplicateLimitTitle}
+                  </title>
+                  <circle cx="0" cy="0" r="15" fill="transparent" />
+                  <circle cx="0" cy="0" r="10.5" fill="#18181B" stroke="#FFFFFF" strokeWidth="2" />
+                  <rect x="-4.2" y="-4.2" width="5.8" height="5.8" rx="1.1" fill="none" stroke="#FFFFFF" strokeWidth="1.4" />
+                  <rect x="-1.4" y="-1.4" width="5.8" height="5.8" rx="1.1" fill="#18181B" stroke="#FFFFFF" strokeWidth="1.4" />
+                </g>
+
+                {canFlipSelected && (
+                  <g
+                    transform={`translate(${flipXPos.toFixed(1)} ${actionY.toFixed(1)})`}
+                    role="button"
+                    data-flip-handle="true"
+                    aria-label={st.flipLaceSideAria}
+                    aria-pressed={Boolean(selectedDecor.item.flipX)}
+                    className="pointer-events-auto cursor-pointer"
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onToggleDecorFlipX(selectedDecor.item.instanceId);
+                    }}
+                  >
+                    <title>{st.flipLaceSideAria}</title>
+                    <circle cx="0" cy="0" r="15" fill="transparent" />
+                    <circle
+                      cx="0"
+                      cy="0"
+                      r="10.5"
+                      fill={selectedDecor.item.flipX ? '#F43F5E' : '#FFFFFF'}
+                      stroke={selectedDecor.item.flipX ? '#FFFFFF' : '#18181B'}
+                      strokeWidth="2"
+                    />
+                    <line
+                      x1="-4.5"
+                      y1="0"
+                      x2="4.5"
+                      y2="0"
+                      stroke={selectedDecor.item.flipX ? '#FFFFFF' : '#18181B'}
+                      strokeWidth="1.4"
+                      strokeLinecap="round"
+                    />
+                    <path
+                      d="M -3 -2.2 L 0 -5.4 L 3 -2.2 Z"
+                      fill={selectedDecor.item.flipX ? '#FFFFFF' : '#18181B'}
+                    />
+                    <path
+                      d="M -3 2.2 L 0 5.4 L 3 2.2 Z"
+                      fill="none"
+                      stroke={selectedDecor.item.flipX ? '#FFFFFF' : '#18181B'}
+                      strokeWidth="1.25"
+                      strokeLinejoin="round"
+                    />
+                  </g>
+                )}
+
+                <g
+                  transform={`translate(${removeXPos.toFixed(1)} ${actionY.toFixed(1)})`}
+                  role="button"
+                  aria-label={st.removeHandleAria}
+                  className="pointer-events-auto cursor-pointer"
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onRemoveDecorItem(selectedDecor.item.instanceId);
+                  }}
+                >
+                  <title>{st.removeHandleAria}</title>
+                  <circle cx="0" cy="0" r="15" fill="transparent" />
+                  <circle cx="0" cy="0" r="10.5" fill="#F43F5E" stroke="#FFFFFF" strokeWidth="2" />
+                  <path d="M -3.8 -3.8 L 3.8 3.8 M 3.8 -3.8 L -3.8 3.8" stroke="#FFFFFF" strokeWidth="2" strokeLinecap="round" />
+                </g>
+              </g>
+            );
+          })()}
+
+          {/* 選中一般裝飾配件時的可交互控制框（CP1：隨配件同步旋轉、移除頂部旋轉柄，保留四向直覺把手） */}
+          {!activeBrushType && selectedDecor && !selectedIsPathBrush && (
             <g>
               <g
                 data-selection-box="true"

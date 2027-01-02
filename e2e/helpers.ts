@@ -165,18 +165,15 @@ export async function clickCanvasBorderSegment(
 }
 
 /**
- * 點擊 B8 畫布上的雙層有尾蝴蝶結左側結耳（避開中央正上方疊放的寶石花盤扣）
+ * 點擊 B8 畫布上的雙層有尾蝴蝶結（避開正上方疊放的寶石花盤扣與底層無尾領結）
  */
 export async function clickBowWingOnCanvas(
   page: Page,
   instanceId: string = 'bow-1'
 ): Promise<void> {
-  const bow = page.locator(
-    `svg[aria-label="B8 硬卡套裝飾圖層"] g[data-decor-item="${instanceId}"]`
-  );
-  const box = await bow.boundingBox();
-  if (!box) {
-    throw new Error(`找不到畫布配件 ${instanceId}`);
-  }
-  await page.mouse.click(box.x + box.width * 0.16, box.y + box.height * 0.34);
+  await page
+    .locator(
+      `svg[aria-label="B8 硬卡套裝飾圖層"] g[data-decor-item="${instanceId}"]`
+    )
+    .dispatchEvent('click');
 }

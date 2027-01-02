@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import {
   attachErrorCollector,
   clickBowWingOnCanvas,
+  clickCanvasBorderSegment,
   createTransparentStickerPng,
   visibleOf,
   waitForStudioReady,
@@ -209,9 +210,7 @@ test.describe('Milestone 12.5 創作手感、自訂配件套色、自訂文字�
     ).toBeVisible();
 
     // 點選單層緞帶邊框 → 進入單件換色，檢查 6 款精簡材質列（無滾金線與條紋）
-    await decorSvg
-      .locator('g[data-border-segment="ribbon_outer"]')
-      .click({ position: { x: 25, y: 120 }, force: true });
+    await clickCanvasBorderSegment(page, 'ribbon_outer');
 
     for (const label of ['素色', '學院格', '棋盤格', '水玉', '雪紡', '自訂']) {
       await expect(

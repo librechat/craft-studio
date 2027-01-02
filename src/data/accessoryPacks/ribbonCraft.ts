@@ -6,100 +6,13 @@ import { resolveRibbonSurface } from '@/lib/ribbonPatterns';
 import type { AccessoryDefinition } from '@/types/canvas';
 
 /**
- * 輔助函式：沿任意路徑採樣點繪製細緻交錯金屬橢圓環鍊（用於金屬垂墜鍊／金屬 U 型鍊／金屬橫鍊）
- */
-function renderMetalLinksFromSamples(
-  samples: Array<{ x: number; y: number; deg: number }>,
-  ink: string,
-  fill: string
-): string {
-  return samples
-    .map((s, i) => {
-      const px = s.x.toFixed(1);
-      const py = s.y.toFixed(1);
-      const deg = s.deg.toFixed(1);
-      const isFlat = i % 2 === 0;
-      return isFlat
-        ? `<ellipse cx="${px}" cy="${py}" rx="4.2" ry="2.2" transform="rotate(${deg} ${px} ${py})" fill="none" stroke="${ink}" stroke-width="2.25"/>
-           <ellipse cx="${px}" cy="${py}" rx="4.2" ry="2.2" transform="rotate(${deg} ${px} ${py})" fill="none" stroke="${fill}" stroke-width="1"/>`
-        : `<line x1="${(s.x - 2.6).toFixed(1)}" y1="${py}" x2="${(s.x + 2.6).toFixed(1)}" y2="${py}" transform="rotate(${deg} ${px} ${py})" stroke="${ink}" stroke-width="2.4" stroke-linecap="round"/>
-           <line x1="${(s.x - 2.4).toFixed(1)}" y1="${py}" x2="${(s.x + 2.4).toFixed(1)}" y2="${py}" transform="rotate(${deg} ${px} ${py})" stroke="${fill}" stroke-width="1.1" stroke-linecap="round"/>`;
-    })
-    .join('');
-}
-
-function sampleQuadCurve(
-  x0: number,
-  y0: number,
-  cx: number,
-  cy: number,
-  x1: number,
-  y1: number,
-  steps: number
-): Array<{ x: number; y: number; deg: number }> {
-  const out: Array<{ x: number; y: number; deg: number }> = [];
-  for (let i = 0; i <= steps; i++) {
-    const u = i / steps;
-    const inv = 1 - u;
-    const x = inv * inv * x0 + 2 * inv * u * cx + u * u * x1;
-    const y = inv * inv * y0 + 2 * inv * u * cy + u * u * y1;
-    const dx = 2 * inv * (cx - x0) + 2 * u * (x1 - cx);
-    const dy = 2 * inv * (cy - y0) + 2 * u * (y1 - cy);
-    out.push({ x, y, deg: (Math.atan2(dy, dx) * 180) / Math.PI });
-  }
-  return out;
-}
-
-function sampleCubicCurve(
-  x0: number,
-  y0: number,
-  c1x: number,
-  c1y: number,
-  c2x: number,
-  c2y: number,
-  x1: number,
-  y1: number,
-  steps: number
-): Array<{ x: number; y: number; deg: number }> {
-  const out: Array<{ x: number; y: number; deg: number }> = [];
-  for (let i = 0; i <= steps; i++) {
-    const u = i / steps;
-    const inv = 1 - u;
-    const x =
-      inv * inv * inv * x0 +
-      3 * inv * inv * u * c1x +
-      3 * inv * u * u * c2x +
-      u * u * u * x1;
-    const y =
-      inv * inv * inv * y0 +
-      3 * inv * inv * u * c1y +
-      3 * inv * u * u * c2y +
-      u * u * u * y1;
-    const dx =
-      3 * inv * inv * (c1x - x0) +
-      6 * inv * u * (c2x - c1x) +
-      3 * u * u * (x1 - c2x);
-    const dy =
-      3 * inv * inv * (c1y - y0) +
-      6 * inv * u * (c2y - c1y) +
-      3 * u * u * (y1 - c2y);
-    out.push({ x, y, deg: (Math.atan2(dy, dx) * 180) / Math.PI });
-  }
-  return out;
-}
-
-/**
  * Milestone 6.5 批次 2B｜日系實體緞帶痛卡套（リボン硬質ケースデコ）核心元件組
  */
 export const RIBBON_CRAFT_ACCESSORIES: Record<
   | 'bow_tie'
   | 'ribbon_lace_up'
-  | 'ribbon_lace_trim'
   | 'ribbon_lace_corner'
   | 'ribbon_rose'
-  | 'chain_metal_draped'
-  | 'chain_metal_u'
-  | 'chain_metal_swag'
   | 'bijou_brooch',
   AccessoryDefinition
 > = {
@@ -265,50 +178,6 @@ export const RIBBON_CRAFT_ACCESSORIES: Record<
     },
   },
 
-  /** 3. 蕾絲花邊條（局部點綴用透空花瓣蕾絲條，可不對稱貼於單邊或墊在蝴蝶結下） */
-  ribbon_lace_trim: {
-    typeId: 'ribbon_lace_trim',
-    name: '蕾絲花邊條',
-    shortName: '蕾絲條',
-    group: 'ribbons_chains',
-    category: 'ribbon_ita',
-    materialCategory: 'ribbon_lace',
-    defaultScale: 1,
-    maxCount: 6,
-    hitRadius: 34,
-    previewViewBox: '-24 -70 48 140',
-    spawnSlots: [
-      { x: 34, y: 252, rotation: 0 },
-      { x: 346, y: 252, rotation: 0 },
-      { x: 34, y: 378, rotation: 0 },
-      { x: 346, y: 126, rotation: 0 },
-    ],
-    renderDecor: (item) => {
-      const t = buildMangaTokens(item.color, '#FFFFFF');
-      const petals: string[] = [];
-      const count = 8;
-      const span = 112;
-      for (let i = 0; i < count; i++) {
-        const cy = -span * 0.5 + (span * (i + 0.5)) / count;
-        petals.push(`
-          <g transform="translate(-4 ${cy.toFixed(1)})">
-            <path d="M 0 -7.2 C 9.5 -7.2 13.5 -3.6 13.5 0 C 13.5 3.6 9.5 7.2 0 7.2 Z" fill="${t.fill}" stroke="${t.ink}" stroke-width="1.3" stroke-linejoin="round"/>
-            <ellipse cx="6.2" cy="0" rx="2.6" ry="2" fill="#FFFFFF" stroke="${t.detailInk}" stroke-opacity="${(t.detailInkOpacity * 0.62).toFixed(2)}" stroke-width="0.8"/>
-            <circle cx="15.2" cy="0" r="1.4" fill="${t.fill}" stroke="${t.ink}" stroke-width="0.85"/>
-          </g>
-        `);
-      }
-      return `
-        ${petals.join('')}
-        <rect x="-10" y="-60" width="6.5" height="120" rx="2.5" fill="${t.fill}" stroke="${t.ink}" stroke-width="1.4"/>
-        <line x1="-6.8" y1="-56" x2="-6.8" y2="56" stroke="${t.detailInk}" stroke-opacity="${(t.detailInkOpacity * 0.5).toFixed(2)}" stroke-width="0.9" stroke-dasharray="3 2.5"/>
-      `;
-    },
-    renderShadow: () => `
-      <rect x="-8" y="-58" width="21" height="120" rx="8" fill="${MANGA_SHADOW_FILL}" fill-opacity="0.12"/>
-    `,
-  },
-
   /** 3B. 直角三角形蕾絲角飾（專為卡套四個角落設計，可旋轉 90°/180°/270° 貼合任意一角） */
   ribbon_lace_corner: {
     typeId: 'ribbon_lace_corner',
@@ -410,11 +279,6 @@ export const RIBBON_CRAFT_ACCESSORIES: Record<
             }
             <!-- 緞帶反折稜角線 -->
             <path d="M -4 -17 L 12 -14" fill="none" stroke="${t.detailInk}" stroke-opacity="${(t.detailInkOpacity * 0.65).toFixed(2)}" stroke-width="1" stroke-linecap="round"/>
-            ${
-              t.glintOpacity > 0 || s.isSheer
-                ? `<path d="M 1 -21 C 7 -20 13 -16 16 -10" fill="none" stroke="#FFFFFF" stroke-opacity="${s.isSheer ? '0.72' : (t.glintOpacity * 0.72).toFixed(2)}" stroke-width="1.8" stroke-linecap="round"/>`
-                : ''
-            }
           </g>
         `;
       }).join('');
@@ -440,134 +304,6 @@ export const RIBBON_CRAFT_ACCESSORIES: Record<
     },
     renderShadow: () => `
       <circle cx="2" cy="3" r="22.5" fill="${MANGA_SHADOW_FILL}" fill-opacity="0.2"/>
-    `,
-  },
-
-  /** 4A. 金屬垂墜鍊（直向單垂細金屬環鏈＋底端菱形小金屬垂飾） */
-  chain_metal_draped: {
-    typeId: 'chain_metal_draped',
-    name: '金屬垂墜鍊',
-    shortName: '金垂鍊',
-    group: 'ribbons_chains',
-    category: 'ribbon_ita',
-    materialCategory: 'pearl_chain',
-    defaultScale: 1,
-    maxCount: 6,
-    hitRadius: 34,
-    previewViewBox: '-30 -68 60 136',
-    spawnSlots: [
-      { x: 24, y: 184, rotation: 0 },
-      { x: 356, y: 184, rotation: 0 },
-      { x: 24, y: 348, rotation: 0 },
-      { x: 356, y: 348, rotation: 0 },
-      { x: 64, y: 120, rotation: 0 },
-      { x: 316, y: 120, rotation: 0 },
-    ],
-    renderDecor: (item) => {
-      const t = buildMangaTokens(item.color, '#FFFFFF');
-      const samples = sampleCubicCurve(0, -54, -4, -18, 4, 18, 0, 48, 17);
-      const links = renderMetalLinksFromSamples(samples, t.ink, t.fill);
-      const topClasp = `<circle cx="0" cy="-58" r="3.4" fill="none" stroke="${t.ink}" stroke-width="1.65"/>`;
-      // 底端精緻金屬菱鑽吊墜
-      const tipCharm = `
-        <polygon points="0,48 5.2,55.5 0,63 -5.2,55.5" fill="${t.fill}" stroke="${t.ink}" stroke-width="1.45" stroke-linejoin="round"/>
-        <circle cx="0" cy="55.5" r="1.6" fill="#FFFFFF"/>
-      `;
-      return `${topClasp}${links}${tipCharm}`;
-    },
-    renderShadow: () => `
-      <path d="M 2 -54 C -2 -18 6 18 2 52" fill="none" stroke="${MANGA_SHADOW_FILL}" stroke-opacity="0.15" stroke-width="5" stroke-linecap="round"/>
-      <circle cx="2" cy="57" r="4.8" fill="${MANGA_SHADOW_FILL}" fill-opacity="0.16"/>
-    `,
-  },
-
-  /** 4B. 金屬 U 型鍊（縱向雙邊頂端懸吊深 U 字細金屬環鍊＋底端小吊飾） */
-  chain_metal_u: {
-    typeId: 'chain_metal_u',
-    name: '金屬U型鍊',
-    shortName: '金U鍊',
-    group: 'ribbons_chains',
-    category: 'ribbon_ita',
-    materialCategory: 'pearl_chain',
-    defaultScale: 1,
-    maxCount: 6,
-    hitRadius: 38,
-    previewViewBox: '-40 -68 80 136',
-    spawnSlots: [
-      { x: 46, y: 152, rotation: 0 },
-      { x: 334, y: 152, rotation: 0 },
-      { x: 190, y: 92, rotation: 0 },
-      { x: 46, y: 368, rotation: 0 },
-      { x: 334, y: 368, rotation: 0 },
-      { x: 190, y: 446, rotation: 0 },
-    ],
-    renderDecor: (item) => {
-      const t = buildMangaTokens(item.color, '#FFFFFF');
-      const leftSamples = sampleCubicCurve(-24, -52, -25, -8, -22, 44, 0, 44, 17);
-      const rightSamples = sampleCubicCurve(0, 44, 22, 44, 25, -8, 24, -52, 17);
-      const links = renderMetalLinksFromSamples(
-        [...leftSamples, ...rightSamples.slice(1)],
-        t.ink,
-        t.fill
-      );
-      const clasps = `
-        <circle cx="-24" cy="-55.5" r="3.2" fill="none" stroke="${t.ink}" stroke-width="1.55"/>
-        <circle cx="24" cy="-55.5" r="3.2" fill="none" stroke="${t.ink}" stroke-width="1.55"/>
-      `;
-      const bottomCharm = `
-        <circle cx="0" cy="48.5" r="2.2" fill="none" stroke="${t.ink}" stroke-width="1.35"/>
-        <polygon points="0,50 4.8,57 0,63.5 -4.8,57" fill="${t.fill}" stroke="${t.ink}" stroke-width="1.4" stroke-linejoin="round"/>
-        <circle cx="-0.8" cy="55.8" r="1.2" fill="#FFFFFF"/>
-      `;
-      return `${clasps}${links}${bottomCharm}`;
-    },
-    renderShadow: () => `
-      <path d="M -22 -50 C -23 -6 -20 46 2 46 C 24 46 27 -6 26 -50" fill="none" stroke="${MANGA_SHADOW_FILL}" stroke-opacity="0.14" stroke-width="5" stroke-linecap="round"/>
-      <circle cx="2" cy="59" r="4.4" fill="${MANGA_SHADOW_FILL}" fill-opacity="0.16"/>
-    `,
-  },
-
-  /** 4C. 金屬橫鍊（橫向雙層優雅垂墜細金屬環鍊，適合掛於大蝴蝶結下或卡套上下緣） */
-  chain_metal_swag: {
-    typeId: 'chain_metal_swag',
-    name: '金屬橫鍊',
-    shortName: '金橫鍊',
-    group: 'ribbons_chains',
-    category: 'ribbon_ita',
-    materialCategory: 'pearl_chain',
-    defaultScale: 1,
-    maxCount: 6,
-    hitRadius: 34,
-    previewViewBox: '-64 -26 128 62',
-    spawnSlots: [
-      { x: 190, y: 74, rotation: 0 },
-      { x: 190, y: 444, rotation: 0 },
-      { x: 102, y: 84, rotation: 0 },
-      { x: 278, y: 84, rotation: 0 },
-      { x: 102, y: 422, rotation: 0 },
-      { x: 278, y: 422, rotation: 0 },
-    ],
-    renderDecor: (item) => {
-      const t = buildMangaTokens(item.color, '#FFFFFF');
-      const upperChain = renderMetalLinksFromSamples(
-        sampleQuadCurve(-52, -12, 0, 14, 52, -12, 16),
-        t.ink,
-        t.fill
-      );
-      const lowerChain = renderMetalLinksFromSamples(
-        sampleQuadCurve(-52, -12, 0, 38, 52, -12, 20),
-        t.ink,
-        t.fill
-      );
-      const clasps = `
-        <circle cx="-54" cy="-13" r="3.2" fill="${t.fill}" stroke="${t.ink}" stroke-width="1.45"/>
-        <circle cx="54" cy="-13" r="3.2" fill="${t.fill}" stroke="${t.ink}" stroke-width="1.45"/>
-      `;
-      return `${upperChain}${lowerChain}${clasps}`;
-    },
-    renderShadow: () => `
-      <path d="M -50 -9 Q 2 17 54 -9" fill="none" stroke="${MANGA_SHADOW_FILL}" stroke-opacity="0.14" stroke-width="4" stroke-linecap="round"/>
-      <path d="M -50 -9 Q 2 41 54 -9" fill="none" stroke="${MANGA_SHADOW_FILL}" stroke-opacity="0.14" stroke-width="4" stroke-linecap="round"/>
     `,
   },
 

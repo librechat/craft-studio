@@ -60,24 +60,24 @@ test.describe('復原／反復原操作歷史（M8.6，上限 10 步與手勢合
     await page.keyboard.press('Control+y');
     await expect(decorSvg.locator('g[data-border-segment="ribbon_mid"]')).toHaveCount(0);
 
-    // 4. 連續拖移手勢合併測試：長距離分 8 段拖拉右下無尾領結（無重疊物件），按 1 次 Undo 即一次回到原位
-    const bowTieGroup = decorSvg.locator('g[data-decor-item="bow_tie-1"]');
-    const beforeTransform = await bowTieGroup.getAttribute('transform');
-    const bowTieBox = await bowTieGroup.boundingBox();
-    expect(bowTieBox).not.toBeNull();
+    // 4. 連續拖移手勢合併測試：長距離分 8 段拖拉右下緞帶玫瑰（無重疊物件），按 1 次 Undo 即一次回到原位
+    const roseGroup = decorSvg.locator('g[data-decor-item="ribbon_rose-2"]');
+    const beforeTransform = await roseGroup.getAttribute('transform');
+    const roseBox = await roseGroup.boundingBox();
+    expect(roseBox).not.toBeNull();
 
-    const startX = bowTieBox!.x + bowTieBox!.width / 2;
-    const startY = bowTieBox!.y + bowTieBox!.height / 2;
+    const startX = roseBox!.x + roseBox!.width / 2;
+    const startY = roseBox!.y + roseBox!.height / 2;
     await page.mouse.move(startX, startY);
     await page.mouse.down();
     await page.mouse.move(startX - 45, startY - 30, { steps: 8 });
     await page.mouse.up();
 
-    const movedTransform = await bowTieGroup.getAttribute('transform');
+    const movedTransform = await roseGroup.getAttribute('transform');
     expect(movedTransform).not.toBe(beforeTransform);
 
     await undoBtn.click();
-    await expect(bowTieGroup).toHaveAttribute('transform', beforeTransform!);
+    await expect(roseGroup).toHaveAttribute('transform', beforeTransform!);
 
     // 5. 在單件換色 Hex 文字輸入框打字時按 Ctrl+Z，不可誤觸畫布 Undo
     const undoTitleBefore = await undoBtn.getAttribute('title');

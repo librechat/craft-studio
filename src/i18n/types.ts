@@ -146,6 +146,13 @@ export interface Messages {
     resetTransformBtn: string;
     resetOverlayTooltip: string;
     resetPhotoTooltip: string;
+    brushBannerLabel: string;
+    brushDoneBtn: string;
+    brushDrawSurfaceAria: string;
+    curveStartHandleAria: string;
+    curveMidHandleAria: string;
+    curveEndHandleAria: string;
+    flipLaceSideAria: string;
   };
   inspector: {
     borderSectionTitle: string;
@@ -190,6 +197,8 @@ export interface Messages {
     placedCountTitle: string;
     clickToCycleTitle: string;
     clickToAddTitle: string;
+    clickToDrawBrushTitle: string;
+    brushActiveBadge: string;
     maxCountReached: string;
   };
   palette: {
@@ -210,6 +219,14 @@ export interface Messages {
     savedRecipeDeleteAria: string;
     bringToFrontBtn: string;
     flipHorizontalBtn: string;
+    flipLaceSideBtn: string;
+    brushWidthLabel: string;
+    brushThicknessAria: string;
+    brushWidthPresets: {
+      thin: string;
+      medium: string;
+      thick: string;
+    };
     customTextInputAria: string;
     customTextFontGroupAria: string;
     customTextFonts: {
@@ -475,6 +492,7 @@ export interface Messages {
     customDecorQty: string;
     customDecorColor: string;
     decorItemQty: string;
+    pathBrushQty: string;
     colorListEtc: string;
     colorJoiner: string;
   };

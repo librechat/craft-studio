@@ -7,7 +7,11 @@ import {
   updateRibbonBorderConfig,
 } from '@/data/templates';
 import { DEFAULT_OVERLAY_TRANSFORM } from '@/lib/b8Geometry';
-import type { CustomAccessoryAsset, CustomOverlayState } from '@/types/canvas';
+import type {
+  CardDesignState,
+  CustomAccessoryAsset,
+  CustomOverlayState,
+} from '@/types/canvas';
 import {
   collectExtraBoardHexes,
   collectTopDesignSwatches,
@@ -30,13 +34,22 @@ describe('materialResolver', () => {
     expect(bowTieItem?.quantityHint).toBe('共 1 件');
 
     const laceUpItem = list.find((item) => item.id === 'mat-decor-ribbon_lace_up');
-    expect(laceUpItem?.quantityHint).toBe('共 1 件');
+    expect(laceUpItem?.quantityHint).toBe('共 2 件');
 
     const broochItem = list.find((item) => item.id === 'mat-decor-bijou_brooch');
     expect(broochItem?.quantityHint).toBe('共 1 件');
 
-    const chainItem = list.find((item) => item.id === 'mat-decor-chain_draped');
-    expect(chainItem?.quantityHint).toBe('共 1 件');
+    const laceTrimItem = list.find((item) => item.id === 'mat-decor-brush_lace_trim');
+    expect(laceTrimItem?.quantityHint).toMatch(/1 條（約 \d+cm）/);
+
+    const gemItem = list.find((item) => item.id === 'mat-decor-rhinestone_gem');
+    expect(gemItem?.quantityHint).toBe('共 2 件');
+
+    const roseItem = list.find((item) => item.id === 'mat-decor-ribbon_rose');
+    expect(roseItem?.quantityHint).toBe('共 4 件');
+
+    const textItem = list.find((item) => item.id === 'mat-decor-sticker_custom_text');
+    expect(textItem?.quantityHint).toBe('共 1 件');
 
     // 內建透明片應於材料摘要顯示具體款式名稱
     const builtinOverlay = createBuiltinOverlayState('polaroid_frame');
@@ -152,7 +165,10 @@ describe('materialResolver', () => {
   });
 
   it('collects top 5 highest-frequency accessory colors first and falls back to border colors when fewer than 5', () => {
-    let design = createTemplateDesign('ribbon_ita', ['#E87996', '#5B3A82', '#F3C969']);
+    let design: CardDesignState = {
+      ...createTemplateDesign('ribbon_ita', ['#E87996', '#5B3A82', '#F3C969']),
+      decorItems: [],
+    };
     design = addAccessoryInstance(design, 'cream_heart', '#112233').design;
     design = addAccessoryInstance(design, 'cream_heart', '#112233').design;
     design = addAccessoryInstance(design, 'cream_heart', '#112233').design;
@@ -162,11 +178,12 @@ describe('materialResolver', () => {
 
     const top5 = collectTopDesignSwatches(design, 5);
     expect(top5).toHaveLength(5);
-    // 配件最高頻的顏色優先排前面，且去重不超過 5 色
+    // 配件最高頻的顏色優先排前面，且不足 5 色時由底層邊框色補足
     const hexes = top5.map((s) => s.hex);
     expect(new Set(hexes).size).toBe(5);
-    expect(hexes.slice(0, 3)).toContain('#112233');
-    expect(hexes).not.toContain('#778899');
+    expect(hexes[0]).toBe('#112233');
+    expect(hexes[1]).toBe('#445566');
+    expect(hexes[2]).toBe('#778899');
   });
 
   it('resolves flat fabric cover material name and swatch size when ribbonLayers is "fabric"', () => {

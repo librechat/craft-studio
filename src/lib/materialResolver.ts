@@ -11,6 +11,10 @@ import {
 import { resolveCarrierGeometry } from '@/lib/carrierGeometry';
 import { classifyMaterialColor } from '@/lib/colorEngine';
 import {
+  computeDecorCurveLength,
+  isPathBrushType,
+} from '@/lib/pathBrushRenderer';
+import {
   normalizeRibbonBorderConfig,
   normalizeRibbonPattern,
 } from '@/lib/ribbonPatterns';
@@ -230,15 +234,22 @@ export function resolveMaterialSummary(
     });
   }
 
-  // 2. 彙總畫板上實際擺放的所有表層裝飾配件（含混搭配件與自定義上傳配件）
-  const grouped = new Map<AccessoryTypeId, { count: number; hexes: string[]; customLabels: string[] }>();
+  // 2. 彙總畫板上實際擺放的所有表層裝飾配件（含混搭配件、兩點拉弧路徑與自定義上傳配件）
+  const grouped = new Map<
+    AccessoryTypeId,
+    { count: number; totalCurvePx: number; hexes: string[]; customLabels: string[] }
+  >();
   for (const decor of design.decorItems) {
+    const decorDef = ACCESSORY_REGISTRY[decor.typeId];
+    if (!decorDef) continue;
+    const curvePx = isPathBrushType(decor.typeId) ? computeDecorCurveLength(decor) : 0;
     const entry = grouped.get(decor.typeId);
     if (entry) {
       entry.count += 1;
+      entry.totalCurvePx += curvePx;
       if (decor.typeId !== 'custom_image' || decor.tintEnabled) {
         entry.hexes.push(decor.color);
-        if (decor.accentColor && ACCESSORY_REGISTRY[decor.typeId].dualColor) {
+        if (decor.accentColor && decorDef.dualColor) {
           entry.hexes.push(decor.accentColor);
         }
       }
@@ -252,11 +263,12 @@ export function resolveMaterialSummary(
       const cleanName = decor.label.replace(/\s+#\d+$/, '');
       grouped.set(decor.typeId, {
         count: 1,
+        totalCurvePx: curvePx,
         hexes:
           decor.typeId !== 'custom_image' || decor.tintEnabled
             ? [
                 decor.color,
-                ...(decor.accentColor && ACCESSORY_REGISTRY[decor.typeId].dualColor
+                ...(decor.accentColor && decorDef.dualColor
                   ? [decor.accentColor]
                   : []),
               ]
@@ -266,8 +278,11 @@ export function resolveMaterialSummary(
     }
   }
 
+  const cmPerViewBoxPx = carrier.physicalOuterMm.width / carrier.viewBoxWidth / 10;
+
   for (const [typeId, group] of grouped.entries()) {
     const def = ACCESSORY_REGISTRY[typeId];
+    if (!def) continue;
     if (typeId === 'custom_image') {
       const names =
         group.customLabels.slice(0, 2).join(', ') +
@@ -292,6 +307,19 @@ export function resolveMaterialSummary(
 
     const { primaryHex, colorText } = summarizeColorNames(group.hexes, locale);
     const localizedAcc = getLocalizedAccessory(typeId, locale);
+    // 路徑筆刷依實際弧長換算公分（含 +20% 手作收邊餘量，最少 5cm）供精準採買
+    const estimatedCm =
+      isPathBrushType(typeId) && group.totalCurvePx > 0
+        ? Math.max(5, Math.ceil(group.totalCurvePx * cmPerViewBoxPx * 1.2))
+        : 0;
+    const quantityHint =
+      estimatedCm > 0
+        ? formatMessage(m.pathBrushQty, {
+            count: group.count,
+            cm: estimatedCm,
+          })
+        : formatMessage(m.decorItemQty, { count: group.count });
+
     items.push({
       id: `mat-decor-${typeId}`,
       category: def.materialCategory,
@@ -299,7 +327,7 @@ export function resolveMaterialSummary(
         locale === 'en'
           ? `${localizedAcc.name} (${colorText})`
           : `${localizedAcc.name}（${colorText}）`,
-      quantityHint: formatMessage(m.decorItemQty, { count: group.count }),
+      quantityHint,
       suggestedHex: primaryHex,
       suggestedColorName: colorText,
     });
@@ -359,7 +387,7 @@ export function collectExtraBoardHexes(
   for (const item of design.decorItems) {
     if (item.typeId === 'custom_image' && !item.tintEnabled) continue;
     maybeAdd(item.color);
-    if (item.accentColor && ACCESSORY_REGISTRY[item.typeId].dualColor) {
+    if (item.accentColor && ACCESSORY_REGISTRY[item.typeId]?.dualColor) {
       maybeAdd(item.accentColor);
     }
   }
@@ -387,7 +415,7 @@ export function collectTopDesignSwatches(
   for (const item of design.decorItems) {
     if (item.typeId === 'custom_image' && !item.tintEnabled) continue;
     bump(decorCounts, item.color);
-    if (item.accentColor && ACCESSORY_REGISTRY[item.typeId].dualColor) {
+    if (item.accentColor && ACCESSORY_REGISTRY[item.typeId]?.dualColor) {
       bump(decorCounts, item.accentColor);
     }
   }

@@ -110,6 +110,56 @@ describe('localMediaCache (M7 IndexedDB workspace & local media snapshot)', () =
     expect(buildCustomAssetMediaKey('custom-asset-7')).toBe('asset:custom-asset-7');
   });
 
+  it('prunes removed legacy accessory typeIds cleanly so old browser caches never crash', () => {
+    const base = createTemplateDesign('ribbon_ita');
+    const legacySnapshot = {
+      version: 1,
+      savedAt: Date.now(),
+      design: {
+        ...base,
+        decorItems: [
+          ...base.decorItems,
+          {
+            instanceId: 'chain_draped-1',
+            typeId: 'chain_draped',
+            label: '左側垂墜鍊條',
+            x: 24,
+            y: 248,
+            scale: 0.95,
+            rotation: 0,
+            color: '#FFFFFF',
+          },
+          {
+            instanceId: 'ribbon_lace_trim-1',
+            typeId: 'ribbon_lace_trim',
+            label: '蕾絲條 #1',
+            x: 190,
+            y: 460,
+            scale: 1,
+            rotation: 0,
+            color: '#FFFFFF',
+          },
+        ],
+      },
+      supportSeedHex: '#E87996',
+      supportSeedSource: 'extracted',
+      activePaletteStyleId: 'idol_stage',
+      recentCustomColors: [],
+      photoMeta: null,
+      customAssetsMeta: [],
+      customOverlayMeta: null,
+    };
+
+    const restored = sanitizeRestoredSnapshot(legacySnapshot, new Set());
+    expect(restored).not.toBeNull();
+    expect(
+      restored?.design.decorItems.some(
+        (i) => (i.typeId as string) === 'chain_draped' || (i.typeId as string) === 'ribbon_lace_trim'
+      )
+    ).toBe(false);
+    expect(restored?.design.decorItems.length).toBe(base.decorItems.length);
+  });
+
   it('rejects malformed or wrong-version snapshots cleanly', () => {
     expect(sanitizeRestoredSnapshot(null, new Set())).toBeNull();
     expect(sanitizeRestoredSnapshot({ version: 2 }, new Set())).toBeNull();

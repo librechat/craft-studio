@@ -91,9 +91,9 @@ test.describe('手機／窄版 RWD 一屏雙區工作台（M8.5）', () => {
     await expect(accessoriesTab).toHaveAttribute('aria-pressed', 'true');
     await expect(paletteTab).toHaveAttribute('aria-pressed', 'false');
 
-    //    (B) 切換橫向分類膠囊「緞帶鍊條」並新增一顆配件 → 自動從「加高 62%」縮回「標準 35%」看畫布
-    await pillList.getByRole('tab', { name: /緞帶鍊條/ }).click();
-    await visibleOf(page.getByRole('button', { name: '緞帶花', exact: true })).click();
+    //    (B) 切換橫向分類膠囊「蝴蝶結」並新增一顆配件 → 自動從「加高 62%」縮回「標準 35%」看畫布
+    await pillList.getByRole('tab', { name: /蝴蝶結/ }).click();
+    await visibleOf(page.getByRole('button', { name: /緞帶花/ })).click();
     await expect(drawer).toHaveAttribute('data-drawer-height', 'standard');
 
     //    (C) 直接點擊畫板上的「配件（蝴蝶結）」→ 停留在配件頁並浮現情境快選色條（預設含 3 配方色 ＋ 金／銀／玫金金屬色）

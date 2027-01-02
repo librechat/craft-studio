@@ -34,6 +34,10 @@ import {
 } from '@/lib/imageTint';
 import { resolveMaterialSummary } from '@/lib/materialResolver';
 import {
+  getWorldCurvePoints,
+  isPathBrushType,
+} from '@/lib/pathBrushRenderer';
+import {
   buildSinglePageA4PdfBlob,
   jpegDataUrlToBytes,
 } from '@/lib/pdfBuilder';
@@ -155,8 +159,10 @@ export function buildStencilPlacementRows(
   const mmPerViewBoxX = carrier.physicalOuterMm.width / carrier.viewBoxWidth;
   const mmPerViewBoxY = carrier.physicalOuterMm.height / carrier.viewBoxHeight;
 
-  return design.decorItems.map((item, idx) => {
-    const def = ACCESSORY_REGISTRY[item.typeId];
+  return design.decorItems
+    .filter((item) => Boolean(ACCESSORY_REGISTRY[item.typeId]))
+    .map((item, idx) => {
+      const def = ACCESSORY_REGISTRY[item.typeId];
     const isCustom = item.typeId === 'custom_image';
     const customAsset =
       isCustom && item.customAssetId ? customAssets?.[item.customAssetId] : undefined;
@@ -169,6 +175,11 @@ export function buildStencilPlacementRows(
       : item.typeId === 'sticker_custom_text'
         ? `${localizedAcc.shortName}「${sanitizeCustomStickerText(item.customText)}」`
         : localizedAcc.name;
+
+    // 路徑筆刷的 1:1 描圖定位點改標示於實際弧線中點 B(0.5)，讓手作對位更準確
+    const markerPt = isPathBrushType(item.typeId)
+      ? getWorldCurvePoints(item).midpoint
+      : { x: item.x, y: item.y };
 
     return {
       index: idx + 1,
@@ -190,8 +201,8 @@ export function buildStencilPlacementRows(
       isOriginalImage,
       scalePct: Math.round(item.scale * 100),
       rotationDeg: Math.round(item.rotation),
-      xMm: Number((item.x * mmPerViewBoxX).toFixed(1)),
-      yMm: Number((item.y * mmPerViewBoxY).toFixed(1)),
+      xMm: Number((markerPt.x * mmPerViewBoxX).toFixed(1)),
+      yMm: Number((markerPt.y * mmPerViewBoxY).toFixed(1)),
       footprintRadiusMm: Number(
         (def.hitRadius * item.scale * mmPerViewBoxX).toFixed(1)
       ),

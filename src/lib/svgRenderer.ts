@@ -8,6 +8,7 @@ import {
   renderTemplateBorderSegments,
   type RenderedBorderSegment,
 } from '@/lib/borderRenderers';
+import { isPathBrushType } from '@/lib/pathBrushRenderer';
 import { hoistSvgDefs } from '@/lib/ribbonPatterns';
 import type {
   CardDesignState,
@@ -51,8 +52,11 @@ export interface TwoLayerSvgStrings {
 /** 預設出血邊（90px）：確保位於卡緣且放大至 300% 的表層配件於 PNG 匯出時不被裁切 */
 export const DEFAULT_EXPORT_BLEED = DEFAULT_CARRIER_GEOMETRY.exportBleed;
 
-/** 計算單一配件的標準 SVG transform 字串（支援水平鏡像翻轉，文字貼紙強制不翻轉） */
+/** 計算單一配件的標準 SVG transform 字串（路徑筆刷僅平移中心，粗細與朝向由路徑引擎直接控制） */
 export function buildDecorTransform(item: DecorItemInstance): string {
+  if (isPathBrushType(item.typeId)) {
+    return `translate(${item.x.toFixed(1)} ${item.y.toFixed(1)})`;
+  }
   const def = ACCESSORY_REGISTRY[item.typeId];
   const flipX = Boolean(item.flipX) && !def?.disableFlip;
   const scaleExpr = flipX
@@ -77,15 +81,18 @@ export function buildTwoLayerRenderModel(
     carrier,
     options
   );
-  const items: RenderedDecorItem[] = design.decorItems.map((item) => {
+  const items: RenderedDecorItem[] = design.decorItems.flatMap((item) => {
     const def = ACCESSORY_REGISTRY[item.typeId];
-    return {
-      item,
-      hitRadius: def.hitRadius,
-      transform: buildDecorTransform(item),
-      decorMarkup: def.renderDecor(item, options),
-      shadowMarkup: def.renderShadow(item),
-    };
+    if (!def) return [];
+    return [
+      {
+        item,
+        hitRadius: def.hitRadius,
+        transform: buildDecorTransform(item),
+        decorMarkup: def.renderDecor(item, options),
+        shadowMarkup: def.renderShadow(item),
+      },
+    ];
   });
 
   return { borders, items };

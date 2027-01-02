@@ -18,6 +18,12 @@ import {
 } from '@/lib/customTextSticker';
 import { clampOverlayOpacity, clampTintStrength } from '@/lib/imageTint';
 import {
+  clampPathBrushScale,
+  isPathBrushType,
+  resolveItemCurvePath,
+  sanitizeDecorCurvePath,
+} from '@/lib/pathBrushRenderer';
+import {
   DEFAULT_RIBBON_BORDER_CONFIG,
   normalizeRibbonBorderConfig,
   normalizeRibbonPattern,
@@ -108,15 +114,8 @@ const ACCESSORY_TO_CODE: Record<ShareableAccessoryTypeId, string> = {
   bow: 'b',
   bow_tie: 'bt',
   ribbon_lace_up: 'rl',
-  ribbon_lace_trim: 'rt',
   ribbon_lace_corner: 'rc',
   ribbon_rose: 'rr',
-  chain_draped: 'cd',
-  chain_vertical_u: 'cu',
-  chain_horizontal: 'ch',
-  chain_metal_draped: 'md',
-  chain_metal_u: 'mu',
-  chain_metal_swag: 'cm',
   pearl_corner: 'p',
   pearl_dot: 'pd',
   rhinestone_gem: 'rg',
@@ -159,6 +158,12 @@ const ACCESSORY_TO_CODE: Record<ShareableAccessoryTypeId, string> = {
   sticker_word_cute: 'kc',
   sticker_word_angel: 'ka',
   sticker_custom_text: 'tx',
+  brush_pearl_chain: 'bp',
+  brush_metal_chain: 'bm',
+  brush_lace_trim: 'bl',
+  brush_lace_double: 'bd',
+  brush_ribbon_pleat: 'br',
+  brush_ribbon_flat: 'bf',
 };
 
 const CODE_TO_ACCESSORY: Record<string, ShareableAccessoryTypeId> = Object.fromEntries(
@@ -368,14 +373,17 @@ export function encodeRecipeToParam(payload: SharedRecipePayload): string {
           ? encodeHexWithPattern(accentHex ?? '#FFFFFF', accentPat, 'FFFFFF')
           : '';
       const def = ACCESSORY_REGISTRY[item.typeId];
-      const flagsToken = item.flipX && !def.disableFlip ? 'f' : '';
-      const textToken =
-        item.typeId === 'sticker_custom_text'
-          ? `${TEXT_FONT_TO_CODE[normalizeCustomTextFont(item.textFontStyle)]}:${encodeURIComponent(sanitizeCustomStickerText(item.customText))}`
-          : '';
+      const flagsToken = item.flipX && !def?.disableFlip ? 'f' : '';
+      let extraToken = '';
+      if (item.typeId === 'sticker_custom_text') {
+        extraToken = `${TEXT_FONT_TO_CODE[normalizeCustomTextFont(item.textFontStyle)]}:${encodeURIComponent(sanitizeCustomStickerText(item.customText))}`;
+      } else if (isPathBrushType(item.typeId)) {
+        const cp = resolveItemCurvePath(item);
+        extraToken = `${Math.round(cp.sx)}~${Math.round(cp.sy)}~${Math.round(cp.cx)}~${Math.round(cp.cy)}~${Math.round(cp.ex)}~${Math.round(cp.ey)}`;
+      }
 
-      if (textToken) {
-        return `${code},${pos.x},${pos.y},${scalePct},${rot},${color},${accentToken},${flagsToken},${textToken}`;
+      if (extraToken) {
+        return `${code},${pos.x},${pos.y},${scalePct},${rot},${color},${accentToken},${flagsToken},${extraToken}`;
       }
       if (flagsToken) {
         return `${code},${pos.x},${pos.y},${scalePct},${rot},${color},${accentToken},${flagsToken}`;
@@ -517,7 +525,9 @@ export function decodeRecipeFromParam(rawParam: string): DecodeRecipeResult {
       const seq = usedCount + 1;
       perTypeCount.set(typeId, seq);
       const pos = clampDecorPosition(xNum, yNum);
-      const scale = clampDecorScale(scalePct / 100);
+      const scale = isPathBrushType(typeId)
+        ? clampPathBrushScale(scalePct / 100)
+        : clampDecorScale(scalePct / 100);
       const rotation = normalizeRotation(rotNum);
       const accentParsed = parseHexWithPattern(fields[6]);
       const accentColor = accentParsed.hex ?? undefined;
@@ -525,6 +535,7 @@ export function decodeRecipeFromParam(rawParam: string): DecodeRecipeResult {
 
       let customText: string | undefined;
       let textFontStyle: CustomTextFontId | undefined;
+      let curvePath: import('@/types/canvas').DecorCurvePath | undefined;
       if (typeId === 'sticker_custom_text') {
         const rawTextField = fields[8] ?? '';
         const colonIdx = rawTextField.indexOf(':');
@@ -541,6 +552,22 @@ export function decodeRecipeFromParam(rawParam: string): DecodeRecipeResult {
           textFontStyle = DEFAULT_CUSTOM_TEXT_FONT;
           customText = sanitizeCustomStickerText(undefined);
         }
+      } else if (isPathBrushType(typeId)) {
+        const rawCurve = (fields[8] ?? '').split('~').map(Number);
+        curvePath =
+          rawCurve.length === 6
+            ? sanitizeDecorCurvePath(
+                {
+                  sx: rawCurve[0],
+                  sy: rawCurve[1],
+                  cx: rawCurve[2],
+                  cy: rawCurve[3],
+                  ex: rawCurve[4],
+                  ey: rawCurve[5],
+                },
+                typeId
+              )
+            : sanitizeDecorCurvePath(undefined, typeId);
       }
 
       decorItems.push({
@@ -562,6 +589,7 @@ export function decodeRecipeFromParam(rawParam: string): DecodeRecipeResult {
           : {}),
         ...(customText ? { customText } : {}),
         ...(textFontStyle ? { textFontStyle } : {}),
+        ...(curvePath ? { curvePath } : {}),
       });
     }
   }

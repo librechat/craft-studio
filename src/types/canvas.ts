@@ -115,6 +115,7 @@ export interface BorderSegmentState {
 
 /** 模組化裝飾配件分類（供可展開精簡圖示配件庫分組使用） */
 export type AccessoryGroupId =
+  | 'path_brushes'
   | 'ribbons_chains'
   | 'gems_pearls'
   | 'wings_headwear'
@@ -123,20 +124,33 @@ export type AccessoryGroupId =
   | 'charms_metals'
   | 'stickers_deco';
 
+/** Milestone 12.6 Phase 1：兩點拉弧路徑筆刷款式（珍珠鍊／金屬環鍊／單邊鏤空蕾絲／雙邊鏤空蕾絲／褶皺緞帶／平帶緞帶） */
+export type PathBrushTypeId =
+  | 'brush_pearl_chain'
+  | 'brush_metal_chain'
+  | 'brush_lace_trim'
+  | 'brush_lace_double'
+  | 'brush_ribbon_pleat'
+  | 'brush_ribbon_flat';
+
+/** 二次貝茲兩點拉弧路徑（相對配件中心 (item.x, item.y) 之局部座標偏移，支援整條拖移與三點拉調） */
+export interface DecorCurvePath {
+  sx: number;
+  sy: number;
+  cx: number;
+  cy: number;
+  ex: number;
+  ey: number;
+}
+
 /** 模組化裝飾配件類型（登錄檔 Key，便於擴充管理） */
 export type AccessoryTypeId =
+  | PathBrushTypeId
   | 'bow'
   | 'bow_tie'
   | 'ribbon_lace_up'
-  | 'ribbon_lace_trim'
   | 'ribbon_lace_corner'
   | 'ribbon_rose'
-  | 'chain_draped'
-  | 'chain_vertical_u'
-  | 'chain_horizontal'
-  | 'chain_metal_draped'
-  | 'chain_metal_u'
-  | 'chain_metal_swag'
   | 'pearl_corner'
   | 'pearl_dot'
   | 'rhinestone_gem'
@@ -267,6 +281,8 @@ export interface DecorItemInstance {
   customText?: string;
   /** 當 typeId === 'sticker_custom_text' 時之貼紙字體風格 */
   textFontStyle?: CustomTextFontId;
+  /** 當 typeId 屬 PathBrushTypeId 時之二次貝茲兩點拉弧局部路徑（相對 item.x / item.y） */
+  curvePath?: DecorCurvePath;
 }
 
 export interface AccessoryDefinition {
@@ -293,6 +309,8 @@ export interface AccessoryDefinition {
   supportsRibbonPattern?: boolean;
   /** 是否禁用水平翻轉（如自訂文字貼紙避免左右鏡像顛倒） */
   disableFlip?: boolean;
+  /** 是否為 Milestone 12.6 兩點拉弧路徑筆刷（於畫布拖曳起終點繪製，選中後顯示起點／弧度／終點三拉點） */
+  isPathBrush?: boolean;
   /** 舊版相容停用標記（仍可渲染舊連結／舊快取，但不於新配件庫顯示） */
   deprecated?: boolean;
   /** 新增同款配件時預設的邊緣安全落點（避開中央 65% 臉部區） */
