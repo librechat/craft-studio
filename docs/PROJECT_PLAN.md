@@ -50,7 +50,7 @@ e:\CraftStudio
 ├── next.config.ts                  # output: 'export', images: { unoptimized: true }
 ├── package.json
 ├── public/
-│   └── demo-card.svg               # 預設無版權示範小卡圖（本機靜態檔，零 CORS 問題）
+│   └── demo-card.png               # 預設無版權極簡人物佔位小卡圖（690×980 本機靜態 PNG，零 CORS 問題）
 └── src/
     ├── app/
     │   ├── layout.tsx              # 字型、Metadata、OG 設定

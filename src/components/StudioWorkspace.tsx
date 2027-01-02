@@ -198,7 +198,7 @@ import { SwatchPanel, type ColorPanelTab } from './SwatchPanel';
 type MobileToolTab = 'border' | 'accessories' | 'palette' | 'overlay';
 type MobileDrawerHeight = 'collapsed' | 'standard' | 'tall';
 
-const DEMO_CARD_URL = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ''}/demo-card.svg`;
+const DEMO_CARD_URL = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ''}/demo-card.png`;
 
 interface CardSourceState {
   url: string;
