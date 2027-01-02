@@ -8,29 +8,51 @@ import {
   normalizeRibbonPattern,
   RIBBON_PATTERN_LIST,
   resolveRibbonSurface,
+  VISIBLE_RIBBON_PATTERNS,
 } from './ribbonPatterns';
 
 describe('ribbonPatterns (Milestone 8.7 緞帶花色與三層邊框設定引擎)', () => {
-  it('收錄完整 6 款緞帶花色且產生唯一無碰撞的 pattern ID', () => {
+  it('收錄完整 8 款緞帶花色（介面精簡 6 款）且產生唯一無碰撞的 pattern ID', () => {
     expect(RIBBON_PATTERN_LIST.map((p) => p.id)).toEqual([
       'solid',
       'gold_edge',
       'plaid',
       'gingham',
       'stripe',
+      'polka_dot',
       'sheer_organdy',
+      'custom_texture',
     ]);
+    expect(VISIBLE_RIBBON_PATTERNS.map((p) => p.id)).toEqual([
+      'solid',
+      'plaid',
+      'gingham',
+      'polka_dot',
+      'sheer_organdy',
+      'custom_texture',
+    ]);
+
+    const sampleCustomTex = {
+      href: 'data:image/png;base64,iVBORw0KGgo=',
+      naturalWidth: 128,
+      naturalHeight: 128,
+      tileScale: 1.2,
+    };
 
     const ids = new Set<string>();
     for (const def of RIBBON_PATTERN_LIST) {
-      const surface = resolveRibbonSurface('bow-1-p', '#E87996', def.id);
+      const surface = resolveRibbonSurface('bow-1-p', '#E87996', def.id, {
+        customTexture: sampleCustomTex,
+      });
       if (def.id === 'solid' || def.id === 'gold_edge') {
         expect(surface.defs).toBe('');
         expect(surface.fill).toBe('#E87996');
+        expect(surface.hasCustomTexture).toBe(false);
       } else {
         expect(surface.defs).toContain('<defs>');
         expect(surface.defs).toContain('patternUnits="userSpaceOnUse"');
         expect(surface.fill).toMatch(/^url\(#rp-bow-1-p-/);
+        expect(surface.hasCustomTexture).toBe(def.id === 'custom_texture');
         ids.add(surface.fill);
       }
       // 不可含 filter / foreignObject / text / NaN / undefined
@@ -39,7 +61,18 @@ describe('ribbonPatterns (Milestone 8.7 緞帶花色與三層邊框設定引擎)
       expect(surface.defs).not.toContain('NaN');
       expect(surface.defs).not.toContain('undefined');
     }
-    expect(ids.size).toBe(4);
+    expect(ids.size).toBe(6);
+
+    // 尚未上傳自訂圖片時，custom_texture 應安全退回純色填色且 hasCustomTexture 為 false
+    const customNoImg = resolveRibbonSurface('bow-1-p', '#E87996', 'custom_texture');
+    expect(customNoImg.defs).toBe('');
+    expect(customNoImg.fill).toBe('#E87996');
+    expect(customNoImg.hasCustomTexture).toBe(false);
+
+    // 水玉圓點在純白未上色狀態下應保留清晰描邊圓點，無灰底
+    const whiteDots = resolveRibbonSurface('ribbon_outer', '#FFFFFF', 'polka_dot');
+    expect(whiteDots.defs).toContain('<circle');
+    expect(whiteDots.defs).not.toContain('NaN');
 
     // 不同元件即使選同色同花紋，pattern ID 亦不可碰撞
     const a = resolveRibbonSurface('bow-1-p', '#E87996', 'plaid');
@@ -92,7 +125,13 @@ describe('ribbonPatterns (Milestone 8.7 緞帶花色與三層邊框設定引擎)
     expect(body).toContain('fill="url(#p2)"');
   });
 
-  it('產生 6 款即時套色預覽 SVG 縮圖皆無 NaN 或非法標籤', () => {
+  it('產生 8 款即時套色預覽 SVG 縮圖（含自訂紋理有無圖片兩狀態）皆無 NaN 或非法標籤', () => {
+    const sampleCustomTex = {
+      href: 'data:image/png;base64,iVBORw0KGgo=',
+      naturalWidth: 128,
+      naturalHeight: 128,
+      tileScale: 1,
+    };
     for (const def of RIBBON_PATTERN_LIST) {
       const svg = buildRibbonPatternPreviewSvg(def.id, '#FFFFFF', 'test');
       expect(svg).toContain('<svg');
@@ -100,5 +139,13 @@ describe('ribbonPatterns (Milestone 8.7 緞帶花色與三層邊框設定引擎)
       expect(svg).not.toContain('undefined');
       expect(svg).not.toContain('<text');
     }
+    const customWithImg = buildRibbonPatternPreviewSvg(
+      'custom_texture',
+      '#E87996',
+      'test',
+      sampleCustomTex
+    );
+    expect(customWithImg).toContain('data:image/png;base64,iVBORw0KGgo=');
+    expect(customWithImg).not.toContain('NaN');
   });
 });

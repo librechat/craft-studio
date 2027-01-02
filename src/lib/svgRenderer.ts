@@ -12,6 +12,7 @@ import { hoistSvgDefs } from '@/lib/ribbonPatterns';
 import type {
   CardDesignState,
   CarrierGeometry,
+  CustomTextureRenderContext,
   DecorItemInstance,
 } from '@/types/canvas';
 
@@ -65,14 +66,16 @@ export function buildDecorTransform(item: DecorItemInstance): string {
  */
 export function buildTwoLayerRenderModel(
   design: CardDesignState,
-  carrierOverride?: CarrierGeometry
+  carrierOverride?: CarrierGeometry,
+  options?: { customTexture?: CustomTextureRenderContext | null }
 ): TwoLayerRenderModel {
   const carrier = carrierOverride ?? resolveCarrierGeometry(design.carrierId);
   const borders = renderTemplateBorderSegments(
     design.templateId,
     design.borderSegments,
     design.ribbonBorderConfig,
-    carrier
+    carrier,
+    options
   );
   const items: RenderedDecorItem[] = design.decorItems.map((item) => {
     const def = ACCESSORY_REGISTRY[item.typeId];
@@ -80,7 +83,7 @@ export function buildTwoLayerRenderModel(
       item,
       hitRadius: def.hitRadius,
       transform: buildDecorTransform(item),
-      decorMarkup: def.renderDecor(item),
+      decorMarkup: def.renderDecor(item, options),
       shadowMarkup: def.renderShadow(item),
     };
   });
@@ -95,10 +98,11 @@ export function buildTwoLayerRenderModel(
 export function buildTwoLayerSvgStrings(
   design: CardDesignState,
   bleed?: number,
-  carrierOverride?: CarrierGeometry
+  carrierOverride?: CarrierGeometry,
+  options?: { customTexture?: CustomTextureRenderContext | null }
 ): TwoLayerSvgStrings {
   const carrier = carrierOverride ?? resolveCarrierGeometry(design.carrierId);
-  const { borders, items } = buildTwoLayerRenderModel(design, carrier);
+  const { borders, items } = buildTwoLayerRenderModel(design, carrier, options);
   const safeBleed = Math.max(0, Math.round(bleed ?? carrier.exportBleed));
   const width = carrier.viewBoxWidth + safeBleed * 2;
   const height = carrier.viewBoxHeight + safeBleed * 2;
@@ -168,10 +172,11 @@ export type CanvasDecorChunk =
 export function buildOrderedCanvasItemChunks(
   design: CardDesignState,
   bleed?: number,
-  carrierOverride?: CarrierGeometry
+  carrierOverride?: CarrierGeometry,
+  options?: { customTexture?: CustomTextureRenderContext | null }
 ): CanvasDecorChunk[] {
   const carrier = carrierOverride ?? resolveCarrierGeometry(design.carrierId);
-  const { items } = buildTwoLayerRenderModel(design, carrier);
+  const { items } = buildTwoLayerRenderModel(design, carrier, options);
   const safeBleed = Math.max(0, Math.round(bleed ?? carrier.exportBleed));
   const width = carrier.viewBoxWidth + safeBleed * 2;
   const height = carrier.viewBoxHeight + safeBleed * 2;

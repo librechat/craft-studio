@@ -105,6 +105,11 @@ export function resolveAutoSelectedBorderSegment(
   } else if (patch.ribbonLayers === 2 && prevConfig.ribbonLayers !== 2) {
     candidate = 'ribbon_mid';
   } else if (
+    patch.ribbonLayers === 'fabric' &&
+    prevConfig.ribbonLayers !== 'fabric'
+  ) {
+    candidate = 'ribbon_outer';
+  } else if (
     patch.innerTrim !== undefined &&
     patch.innerTrim !== 'none' &&
     patch.innerTrim !== prevConfig.innerTrim

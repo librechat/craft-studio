@@ -10,6 +10,7 @@ import {
   createTemplateDesign,
   pushRecentCustomColor,
 } from '@/data/templates';
+import { clampFabricTileScale } from '@/lib/borderRenderers';
 import {
   clampOverlayZoom,
   clampPhotoZoom,
@@ -31,6 +32,7 @@ import type {
   CanvasBackgroundId,
   CardDesignState,
   CustomAccessoryAsset,
+  CustomFabricTextureState,
   CustomOverlayState,
   PhotoTransform,
   RibbonPatternId,
@@ -46,6 +48,7 @@ const STATE_KEY = 'latest';
 
 export const MEDIA_KEY_PHOTOCARD = 'photocard';
 export const MEDIA_KEY_OVERLAY = 'overlay';
+export const MEDIA_KEY_FABRIC_TEXTURE = 'fabric_texture';
 
 export function buildCustomAssetMediaKey(assetId: string): string {
   return `asset:${assetId}`;
@@ -71,6 +74,13 @@ export interface PersistedCustomOverlayMeta {
   transform: PhotoTransform;
 }
 
+export interface PersistedCustomFabricTextureMeta {
+  fileName: string;
+  naturalWidth: number;
+  naturalHeight: number;
+  tileScale: number;
+}
+
 export interface PersistedWorkspaceSnapshot {
   version: 1;
   savedAt: number;
@@ -90,6 +100,7 @@ export interface PersistedWorkspaceSnapshot {
   };
   customAssetsMeta: PersistedCustomAssetMeta[];
   customOverlayMeta: PersistedCustomOverlayMeta | null;
+  customFabricTextureMeta?: PersistedCustomFabricTextureMeta | null;
 }
 
 export interface RestoredLocalWorkspace {
@@ -117,6 +128,11 @@ export interface RestoredLocalWorkspace {
     | (Omit<CustomOverlayState, 'objectUrl'> & {
         /** 本機上傳透明片為 Blob；內建預設透明片為 null（直接由 presetId 還原） */
         blob: Blob | null;
+      })
+    | null;
+  customFabricTexture:
+    | (Omit<CustomFabricTextureState, 'objectUrl'> & {
+        blob: Blob;
       })
     | null;
   hasAnyRestoredMedia: boolean;
@@ -148,7 +164,11 @@ export function sanitizeRestoredSnapshot(
   availableAssetIds: Set<string>
 ): Omit<
   RestoredLocalWorkspace,
-  'photo' | 'customAssets' | 'customOverlay' | 'hasAnyRestoredMedia'
+  | 'photo'
+  | 'customAssets'
+  | 'customOverlay'
+  | 'customFabricTexture'
+  | 'hasAnyRestoredMedia'
 > | null {
   if (!raw || typeof raw !== 'object') return null;
   const snap = raw as Partial<PersistedWorkspaceSnapshot>;
@@ -493,12 +513,15 @@ export async function loadWorkspaceFromIdb(): Promise<RestoredLocalWorkspace | n
         isBuiltinOverlayPresetId(rawSnapshot.customOverlayMeta.presetId)
     );
 
-    const [photoBlob, overlayBlob, assetBlobEntries] = await Promise.all([
+    const [photoBlob, overlayBlob, fabricBlob, assetBlobEntries] = await Promise.all([
       rawSnapshot.photoMeta?.hasUploadedPhoto
         ? idbGet<Blob>(db, STORE_BLOBS, MEDIA_KEY_PHOTOCARD)
         : Promise.resolve(undefined),
       rawSnapshot.customOverlayMeta && !isBuiltinOverlay
         ? idbGet<Blob>(db, STORE_BLOBS, MEDIA_KEY_OVERLAY)
+        : Promise.resolve(undefined),
+      rawSnapshot.customFabricTextureMeta
+        ? idbGet<Blob>(db, STORE_BLOBS, MEDIA_KEY_FABRIC_TEXTURE)
         : Promise.resolve(undefined),
       Promise.all(
         assetMetas.map(async (meta) => {
@@ -594,15 +617,38 @@ export async function loadWorkspaceFromIdb(): Promise<RestoredLocalWorkspace | n
       }
     }
 
+    const restoredFabricTexture: RestoredLocalWorkspace['customFabricTexture'] =
+      rawSnapshot.customFabricTextureMeta && fabricBlob instanceof Blob
+        ? {
+            blob: fabricBlob,
+            fileName: rawSnapshot.customFabricTextureMeta.fileName || 'fabric.png',
+            naturalWidth: Math.max(
+              1,
+              rawSnapshot.customFabricTextureMeta.naturalWidth || 256
+            ),
+            naturalHeight: Math.max(
+              1,
+              rawSnapshot.customFabricTextureMeta.naturalHeight || 256
+            ),
+            tileScale: clampFabricTileScale(
+              typeof rawSnapshot.customFabricTextureMeta.tileScale === 'number'
+                ? rawSnapshot.customFabricTextureMeta.tileScale
+                : 1
+            ),
+          }
+        : null;
+
     return {
       ...sanitized,
       photo: restoredPhoto,
       customAssets: restoredAssets,
       customOverlay: restoredOverlay,
+      customFabricTexture: restoredFabricTexture,
       hasAnyRestoredMedia: Boolean(
         restoredPhoto ||
           restoredAssets.length > 0 ||
-          (restoredOverlay && restoredOverlay.blob)
+          (restoredOverlay && restoredOverlay.blob) ||
+          restoredFabricTexture
       ),
     };
   } catch {

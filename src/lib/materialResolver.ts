@@ -109,21 +109,35 @@ export function resolveMaterialSummary(
     if (outer) {
       const info = classifyMaterialColor(outer.color, locale);
       const patPrefix = formatRibbonPatternSuffix(outer.pattern, locale);
-      items.push({
-        id: 'mat-border-ribbon-outer',
-        category: 'ribbon_lace',
-        itemName: formatMessage(m.ribbonOuterName, {
-          prefix:
-            cfg.ribbonLayers === 2
-              ? m.ribbonOuterDualPrefix
-              : m.ribbonOuterSinglePrefix,
-          pattern: patPrefix,
-          color: info.name,
-        }),
-        quantityHint: m.ribbonOuterQty,
-        suggestedHex: outer.color,
-        suggestedColorName: info.name,
-      });
+      if (cfg.ribbonLayers === 'fabric') {
+        items.push({
+          id: 'mat-border-ribbon-outer',
+          category: 'ribbon_lace',
+          itemName: formatMessage(m.fabricBorderName, {
+            pattern: patPrefix,
+            color: info.name,
+          }),
+          quantityHint: m.fabricBorderQty,
+          suggestedHex: outer.color,
+          suggestedColorName: info.name,
+        });
+      } else {
+        items.push({
+          id: 'mat-border-ribbon-outer',
+          category: 'ribbon_lace',
+          itemName: formatMessage(m.ribbonOuterName, {
+            prefix:
+              cfg.ribbonLayers === 2
+                ? m.ribbonOuterDualPrefix
+                : m.ribbonOuterSinglePrefix,
+            pattern: patPrefix,
+            color: info.name,
+          }),
+          quantityHint: m.ribbonOuterQty,
+          suggestedHex: outer.color,
+          suggestedColorName: info.name,
+        });
+      }
     }
     if (cfg.ribbonLayers === 2 && mid) {
       const info = classifyMaterialColor(mid.color, locale);

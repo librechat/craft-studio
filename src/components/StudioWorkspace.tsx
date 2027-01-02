@@ -80,6 +80,7 @@ import {
   clampTintStrength,
   loadLocalImageElement,
   purgeTintCacheForUrl,
+  rasterizeTextureTileDataUrl,
 } from '@/lib/imageTint';
 import { collectTopDesignSwatches } from '@/lib/materialResolver';
 import {
@@ -94,6 +95,7 @@ import {
   clearAllLocalCacheIdb,
   computeNextCustomAssetSeq,
   loadWorkspaceFromIdb,
+  MEDIA_KEY_FABRIC_TEXTURE,
   MEDIA_KEY_OVERLAY,
   MEDIA_KEY_PHOTOCARD,
   saveCachedMediaBlob,
@@ -123,6 +125,7 @@ import { DEFAULT_PUBLIC_SITE_URL } from '@/lib/shareHelpers';
 import { resolvePublicSiteUrl } from '@/lib/siteOrigin';
 import {
   borderSegmentSupportsPattern,
+  clampCustomTextureScale,
   normalizeRibbonPattern,
 } from '@/lib/ribbonPatterns';
 import {
@@ -136,6 +139,7 @@ import type {
   CanvasBackgroundId,
   CardDesignState,
   CustomAccessoryAsset,
+  CustomFabricTextureState,
   CustomOverlayState,
   CustomTextFontId,
   DecorColorChannel,
@@ -198,6 +202,7 @@ interface WorkspaceSnapshot {
   photoTransform: PhotoTransform;
   customAssets: Record<string, CustomAccessoryAsset>;
   customOverlay: CustomOverlayState | null;
+  customFabricTexture: CustomFabricTextureState | null;
 }
 
 function createDefaultWorkspaceSnapshot(
@@ -218,6 +223,7 @@ function createDefaultWorkspaceSnapshot(
     photoTransform: DEFAULT_PHOTO_TRANSFORM,
     customAssets: {},
     customOverlay: null,
+    customFabricTexture: null,
   };
 }
 
@@ -323,18 +329,20 @@ export function StudioWorkspace({
     photoTransform,
     customAssets,
     customOverlay,
+    customFabricTexture,
   } = workspace;
 
   const [selectedTarget, setSelectedTarget] = useState<SelectedTarget>(null);
   const [selectedColorChannel, setSelectedColorChannel] =
     useState<DecorColorChannel>('primary');
 
-  // Milestone 6：自定義配件與全版透明片 ObjectURL 生命週期（保留至卸載或「恢復預設」再釋放，確保 Undo/Redo 絕不破圖）
+  // Milestone 6：自定義配件、全版透明片與自訂布套紋理 ObjectURL 生命週期（保留至卸載或「恢復預設」再釋放，確保 Undo/Redo 絕不破圖）
   const [innerControlMode, setInnerControlMode] =
     useState<InnerLayerControlMode>('photo');
   const customAssetSeqRef = useRef<number>(1);
   const customAssetUrlsRef = useRef<Set<string>>(new Set());
   const retainedOverlayUrlsRef = useRef<Set<string>>(new Set());
+  const retainedFabricUrlsRef = useRef<Set<string>>(new Set());
 
   // Milestone 7：URL 配方分享與本機 localStorage 自動暫存狀態
   const [shareBaseUrl, setShareBaseUrl] = useState<string>(DEFAULT_PUBLIC_SITE_URL);
@@ -529,6 +537,26 @@ export function StudioWorkspace({
           }
         }
 
+        let restoredFabricTexture: CustomFabricTextureState | null = null;
+        if (restored.customFabricTexture) {
+          const fabricUrl = URL.createObjectURL(restored.customFabricTexture.blob);
+          retainedFabricUrlsRef.current.add(fabricUrl);
+          const restoredTexImg = await loadLocalImageElement(fabricUrl).catch(
+            () => null
+          );
+          if (cancelled) return;
+          restoredFabricTexture = {
+            objectUrl: fabricUrl,
+            dataUrl: restoredTexImg
+              ? rasterizeTextureTileDataUrl(restoredTexImg, 256)
+              : undefined,
+            fileName: restored.customFabricTexture.fileName,
+            naturalWidth: restored.customFabricTexture.naturalWidth,
+            naturalHeight: restored.customFabricTexture.naturalHeight,
+            tileScale: restored.customFabricTexture.tileScale,
+          };
+        }
+
         resetWorkspace({
           design: restored.design,
           supportSeedHex: restored.supportSeedHex,
@@ -540,6 +568,7 @@ export function StudioWorkspace({
           photoTransform: restoredPhotoTransform,
           customAssets: restoredMap,
           customOverlay: restoredOverlay,
+          customFabricTexture: restoredFabricTexture,
         });
         setCanvasBg(restored.canvasBg);
         if (restored.recentCustomColors.length > 0) {
@@ -649,6 +678,14 @@ export function StudioWorkspace({
               transform: customOverlay.transform,
             }
           : null,
+        customFabricTextureMeta: customFabricTexture
+          ? {
+              fileName: customFabricTexture.fileName,
+              naturalWidth: customFabricTexture.naturalWidth,
+              naturalHeight: customFabricTexture.naturalHeight,
+              tileScale: customFabricTexture.tileScale,
+            }
+          : null,
       });
     }, 260);
     return () => window.clearTimeout(timer);
@@ -659,6 +696,7 @@ export function StudioWorkspace({
     cardSource.fileName,
     cardSource.source,
     customAssets,
+    customFabricTexture,
     customOverlay,
     customRecipeHexes,
     design,
@@ -673,6 +711,7 @@ export function StudioWorkspace({
   useEffect(() => {
     const assetUrls = customAssetUrlsRef.current;
     const overlayUrls = retainedOverlayUrlsRef.current;
+    const fabricUrls = retainedFabricUrlsRef.current;
     return () => {
       if (objectUrlRef.current) {
         URL.revokeObjectURL(objectUrlRef.current);
@@ -683,6 +722,10 @@ export function StudioWorkspace({
         URL.revokeObjectURL(url);
       }
       overlayUrls.clear();
+      for (const url of fabricUrls) {
+        URL.revokeObjectURL(url);
+      }
+      fabricUrls.clear();
       for (const url of assetUrls) {
         purgeTintCacheForUrl(url);
         URL.revokeObjectURL(url);
@@ -1228,7 +1271,9 @@ export function StudioWorkspace({
           ),
         },
       }));
-      snapMobileDrawerFromTall();
+      if (normalized !== 'custom_texture') {
+        snapMobileDrawerFromTall();
+      }
       return;
     }
 
@@ -1254,7 +1299,9 @@ export function StudioWorkspace({
           }),
         },
       }));
-      snapMobileDrawerFromTall();
+      if (normalized !== 'custom_texture') {
+        snapMobileDrawerFromTall();
+      }
     }
   };
 
@@ -2152,6 +2199,63 @@ export function StudioWorkspace({
     }));
   };
 
+  // --- 自訂材質紋理上傳、縮放與移除（布套與緞帶共用；內嵌壓縮 PNG dataUrl 供純本機離線匯出；ObjectURL 保留至卸載或恢復預設確保 Undo/Redo 無損） ---
+  const handleUploadFabricTexture = async (file: File) => {
+    if (!file.type.startsWith('image/')) {
+      setErrorMessage(messages.errors.invalidFabricFile);
+      return;
+    }
+
+    const objectUrl = URL.createObjectURL(file);
+    try {
+      const img = await loadLocalImageElement(objectUrl);
+      const naturalWidth = img.naturalWidth || img.width || 256;
+      const naturalHeight = img.naturalHeight || img.height || 256;
+      const dataUrl = rasterizeTextureTileDataUrl(img, 256);
+
+      retainedFabricUrlsRef.current.add(objectUrl);
+      void saveCachedMediaBlob(MEDIA_KEY_FABRIC_TEXTURE, file);
+
+      commitWorkspace((prev) => ({
+        ...prev,
+        customFabricTexture: {
+          objectUrl,
+          dataUrl,
+          fileName: file.name,
+          naturalWidth,
+          naturalHeight,
+          tileScale: prev.customFabricTexture?.tileScale ?? 1,
+        },
+      }));
+      setErrorMessage(null);
+    } catch (err: unknown) {
+      URL.revokeObjectURL(objectUrl);
+      setErrorMessage(
+        err instanceof Error ? err.message : messages.errors.fabricLoadFailed
+      );
+    }
+  };
+
+  const handleChangeFabricTextureScale = (scale: number) => {
+    const safe = clampCustomTextureScale(scale);
+    commitWorkspace(
+      (prev) => ({
+        ...prev,
+        customFabricTexture: prev.customFabricTexture
+          ? { ...prev.customFabricTexture, tileScale: safe }
+          : prev.customFabricTexture,
+      }),
+      { coalesceKey: 'slider:fabric-tile-scale' }
+    );
+  };
+
+  const handleRemoveFabricTexture = () => {
+    commitWorkspace((prev) => ({
+      ...prev,
+      customFabricTexture: null,
+    }));
+  };
+
   const ambientGlowHex =
     selectedTargetInfo.color ??
     activePalette?.swatches.primary.hex ??
@@ -2173,6 +2277,7 @@ export function StudioWorkspace({
         activePalette,
         customAssets,
         customOverlay,
+        customFabricTexture,
         canvasBg,
         locale,
       });
@@ -2213,6 +2318,7 @@ export function StudioWorkspace({
         activePalette,
         customAssets,
         customOverlay,
+        customFabricTexture,
         colorMode: mode,
         locale,
       });
@@ -2266,8 +2372,9 @@ export function StudioWorkspace({
   );
 
   const nonShareableSummary = useMemo(
-    () => countNonShareableCustomLayers(design, customOverlay),
-    [customOverlay, design]
+    () =>
+      countNonShareableCustomLayers(design, customOverlay, customFabricTexture),
+    [customFabricTexture, customOverlay, design]
   );
 
   const handleCopyFooterRecipeLink = async () => {
@@ -2312,6 +2419,10 @@ export function StudioWorkspace({
       URL.revokeObjectURL(url);
     }
     retainedOverlayUrlsRef.current.clear();
+    for (const url of retainedFabricUrlsRef.current) {
+      URL.revokeObjectURL(url);
+    }
+    retainedFabricUrlsRef.current.clear();
     for (const url of customAssetUrlsRef.current) {
       purgeTintCacheForUrl(url);
       URL.revokeObjectURL(url);
@@ -2446,6 +2557,12 @@ export function StudioWorkspace({
     onChangeColorChannel: setSelectedColorChannel,
     selectedTargetPattern: selectedTargetInfo.ribbonPattern,
     onChangeTargetPattern: handleChangeTargetPattern,
+    customFabricTexture,
+    onUploadFabricTexture: (file: File) => {
+      void handleUploadFabricTexture(file);
+    },
+    onChangeFabricTextureScale: handleChangeFabricTextureScale,
+    onRemoveFabricTexture: handleRemoveFabricTexture,
     selectedTargetTintInfo: selectedTargetInfo.tintInfo,
     selectedTargetTextInfo: selectedTargetInfo.textInfo,
     onChangeTargetCustomText: handleChangeTargetCustomText,
@@ -2845,6 +2962,7 @@ export function StudioWorkspace({
             design={design}
             customAssets={customAssets}
             customOverlay={customOverlay}
+            customFabricTexture={customFabricTexture}
             innerControlMode={innerControlMode}
             photoTransform={photoTransform}
             photoNaturalSize={photoNaturalSize}

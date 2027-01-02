@@ -555,10 +555,15 @@ describe('M2 two-layer SVG templates and modular accessories', () => {
     // 1. 檢查全部 3 套邊框（包含絲帶三層開啟＋細緞帶／細蕾絲）於無上色 #FFFFFF 狀態下：零灰底、零半透白底
     const whiteBorderConfigs: Array<{
       templateId: 'ribbon_ita' | 'cream_glue' | 'korean_guka';
-      patch?: { outerLace?: boolean; ribbonLayers?: 1 | 2; innerTrim?: 'none' | 'satin' | 'lace' };
+      patch?: {
+        outerLace?: boolean;
+        ribbonLayers?: 1 | 2 | 'fabric';
+        innerTrim?: 'none' | 'satin' | 'lace';
+      };
     }> = [
       { templateId: 'ribbon_ita', patch: { outerLace: true, ribbonLayers: 2, innerTrim: 'satin' } },
       { templateId: 'ribbon_ita', patch: { outerLace: true, ribbonLayers: 2, innerTrim: 'lace' } },
+      { templateId: 'ribbon_ita', patch: { outerLace: true, ribbonLayers: 'fabric', innerTrim: 'lace' } },
       { templateId: 'cream_glue' },
       { templateId: 'korean_guka' },
     ];
@@ -665,5 +670,88 @@ describe('M2 two-layer SVG templates and modular accessories', () => {
     const laceOverlay = BUILTIN_OVERLAY_LIST.find((p) => p.id === 'lace_window')!;
     expect(laceOverlay.defaultOpacity).toBe(1);
     expect(laceOverlay.svgString).not.toMatch(/fill="#FFFFFF"\s+fill-opacity="0\.[1-9]/);
+  });
+
+  it('supports polka_dot & custom_texture uniformly across flat fabric, pleated ribbons, and bows, plus continuous openwork inner/outer lace', () => {
+    const sampleTex = {
+      href: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=',
+      naturalWidth: 128,
+      naturalHeight: 128,
+      tileScale: 1.25,
+    };
+
+    // 1. 平布套＋重繪內外連續鏤空蕾絲＋自訂材質紋理
+    let fabricDesign = createTemplateDesign('ribbon_ita', ['#E87996', '#5B3A82', '#F3C969']);
+    fabricDesign = updateRibbonBorderConfig(fabricDesign, {
+      outerLace: true,
+      ribbonLayers: 'fabric',
+      innerTrim: 'lace',
+    });
+    fabricDesign = {
+      ...fabricDesign,
+      borderSegments: fabricDesign.borderSegments.map((s) =>
+        s.id === 'ribbon_outer' ? { ...s, pattern: 'custom_texture' } : s
+      ),
+      decorItems: fabricDesign.decorItems.map((item) =>
+        item.instanceId === 'bow-1'
+          ? { ...item, pattern: 'polka_dot', accentPattern: 'custom_texture' }
+          : item
+      ),
+    };
+
+    expect(fabricDesign.borderSegments.map((s) => s.id)).toEqual([
+      'ribbon_lace_skirt',
+      'ribbon_outer',
+      'ribbon_inner',
+    ]);
+    expect(
+      fabricDesign.borderSegments.find((s) => s.id === 'ribbon_outer')?.label
+    ).toBe('平布套邊框');
+
+    const fabricSvgs = buildTwoLayerSvgStrings(fabricDesign, undefined, undefined, {
+      customTexture: sampleTex,
+    });
+    expect(fabricSvgs.borderDecorSvg).toContain('data-border-segment="ribbon_lace_skirt"');
+    expect(fabricSvgs.borderDecorSvg).toContain('data-border-segment="ribbon_outer"');
+    expect(fabricSvgs.borderDecorSvg).toContain('data-border-segment="ribbon_inner"');
+    // 新版內圈細蕾絲與底層大蕾絲皆採 fill-rule="evenodd" 連續鏤空花邊
+    expect(fabricSvgs.borderDecorSvg).toContain('fill-rule="evenodd"');
+    expect(fabricSvgs.borderDecorSvg).toContain('rp-border-ribbon_outer-custom-');
+    expect(fabricSvgs.borderDecorSvg).toContain(sampleTex.href);
+    expect(fabricSvgs.borderDecorSvg).not.toContain('blob:');
+    expect(fabricSvgs.borderDecorSvg).not.toContain('NaN');
+    expect(fabricSvgs.borderDecorSvg).not.toContain('undefined');
+
+    // 雙層蝴蝶結同時支援主層水玉圓點與輔層自訂材質，且零 blob: URL
+    expect(fabricSvgs.itemDecorSvg).toContain('rp-bow-1-p-polka_dot-');
+    expect(fabricSvgs.itemDecorSvg).toContain('rp-bow-1-a-custom-');
+    expect(fabricSvgs.itemDecorSvg).toContain(sampleTex.href);
+    expect(fabricSvgs.itemDecorSvg).not.toContain('blob:');
+    expect(fabricSvgs.itemDecorSvg).not.toContain('NaN');
+
+    // 2. 傳統褶皺緞帶（單層／雙層）同樣原生支援自訂材質紋理與水玉
+    let pleatedDesign = createTemplateDesign('ribbon_ita', ['#E87996', '#5B3A82', '#F3C969']);
+    pleatedDesign = updateRibbonBorderConfig(pleatedDesign, {
+      outerLace: false,
+      ribbonLayers: 2,
+      innerTrim: 'satin',
+    });
+    pleatedDesign = {
+      ...pleatedDesign,
+      borderSegments: pleatedDesign.borderSegments.map((s) =>
+        s.id === 'ribbon_outer'
+          ? { ...s, pattern: 'custom_texture' }
+          : s.id === 'ribbon_mid'
+            ? { ...s, pattern: 'polka_dot' }
+            : s
+      ),
+    };
+    const pleatedSvgs = buildTwoLayerSvgStrings(pleatedDesign, undefined, undefined, {
+      customTexture: sampleTex,
+    });
+    expect(pleatedSvgs.borderDecorSvg).toContain('rp-border-ribbon_outer-custom-');
+    expect(pleatedSvgs.borderDecorSvg).toContain('rp-border-ribbon_mid-polka_dot-');
+    expect(pleatedSvgs.borderDecorSvg).not.toContain('blob:');
+    expect(pleatedSvgs.borderDecorSvg).not.toContain('NaN');
   });
 });

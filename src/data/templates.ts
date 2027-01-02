@@ -124,7 +124,12 @@ export function buildRibbonBorderSegments(
   const prevOuter = byId.get('ribbon_outer');
   segments.push({
     id: 'ribbon_outer',
-    label: cfg.ribbonLayers === 2 ? '外層緞帶裙邊' : '外側粗緞帶裙邊',
+    label:
+      cfg.ribbonLayers === 'fabric'
+        ? '平布套邊框'
+        : cfg.ribbonLayers === 2
+          ? '外層緞帶裙邊'
+          : '外側粗緞帶裙邊',
     color: prevOuter?.color ?? primary,
     opacity: prevOuter?.opacity ?? 1,
     ...(prevOuter?.pattern ? { pattern: prevOuter.pattern } : {}),

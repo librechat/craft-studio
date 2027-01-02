@@ -74,15 +74,18 @@ export const ACCESSORY_REGISTRY: Record<AccessoryTypeId, AccessoryDefinition> = 
       { x: 64, y: 454, rotation: 0 },
       { x: 316, y: 454, rotation: 0 },
     ],
-    renderDecor: (item) => {
+    renderDecor: (item, options) => {
       const p = buildMangaTokens(item.color, '#FFFFFF');
       const a = buildMangaTokens(item.accentColor ?? '#FFFFFF', '#FFFFFF');
-      const ps = resolveRibbonSurface(`${item.instanceId}-p`, item.color, item.pattern);
+      const ps = resolveRibbonSurface(`${item.instanceId}-p`, item.color, item.pattern, {
+        patternScale: 0.85,
+        customTexture: options?.customTexture,
+      });
       const as = resolveRibbonSurface(
         `${item.instanceId}-a`,
         item.accentColor ?? '#FFFFFF',
         item.accentPattern,
-        { patternScale: 0.85 }
+        { patternScale: 0.72, customTexture: options?.customTexture }
       );
 
       const outerGoldTrim = ps.hasGoldEdge
@@ -121,7 +124,7 @@ export const ACCESSORY_REGISTRY: Record<AccessoryTypeId, AccessoryDefinition> = 
         <!-- 外層結耳立體厚度摺緣與下緣暗面 -->
         <path d="M -51 -22 C -47 -12 -47 10 -50 20 M 51 -22 C 47 -12 47 10 50 20" fill="none" stroke="${p.detailInk}" stroke-opacity="${(p.detailInkOpacity * 0.48).toFixed(2)}" stroke-width="1.1" stroke-linecap="round"/>
         ${
-          !p.isUncoloredWhite && !ps.isSheer
+          !p.isUncoloredWhite && !ps.isSheer && !ps.hasCustomTexture
             ? `<path d="M -10 5 L -50 21 C -53 16 -53 10 -50 5 L -11 1.5 Z" fill="${p.shade}" fill-opacity="${(p.shadeOpacity * 0.72).toFixed(2)}"/>
                <path d="M 10 5 L 50 21 C 53 16 53 10 50 5 L 11 1.5 Z" fill="${p.shade}" fill-opacity="${(p.shadeOpacity * 0.72).toFixed(2)}"/>`
             : ''
@@ -139,7 +142,7 @@ export const ACCESSORY_REGISTRY: Record<AccessoryTypeId, AccessoryDefinition> = 
         <path d="M 5 -5 L 38 -18 C 42 -11 42 11 37 16 L 5 5 Z" fill="${as.fill}" fill-opacity="${as.fillOpacity}" stroke="${a.ink}" stroke-width="1.6" stroke-linejoin="round"/>
         ${innerGoldTrim}
         ${
-          !a.isUncoloredWhite && !as.isSheer
+          !a.isUncoloredWhite && !as.isSheer && !as.hasCustomTexture
             ? `<path d="M -8 3 L -35 14 C -37 10 -37 6 -35 3 L -9 0.5 Z" fill="${a.shade}" fill-opacity="${(a.shadeOpacity * 0.7).toFixed(2)}"/>
                <path d="M 8 3 L 35 14 C 37 10 37 6 35 3 L 9 0.5 Z" fill="${a.shade}" fill-opacity="${(a.shadeOpacity * 0.7).toFixed(2)}"/>`
             : ''

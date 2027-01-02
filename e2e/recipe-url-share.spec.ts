@@ -27,7 +27,7 @@ test.describe('URL 配方分享與跨環境還原（M7 + M8.7）', () => {
     await visibleOf(page.getByRole('button', { name: '學院格', exact: true })).click();
 
     await clickCanvasBorderSegment(page, 'ribbon_mid');
-    await visibleOf(page.getByRole('button', { name: '微透雪紡', exact: true })).click();
+    await visibleOf(page.getByRole('button', { name: '雪紡', exact: true })).click();
 
     await clickBowWingOnCanvas(page, 'bow-1');
     await visibleOf(page.getByRole('button', { name: '棋盤格', exact: true })).click();

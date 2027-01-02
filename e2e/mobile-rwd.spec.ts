@@ -118,7 +118,7 @@ test.describe('手機／窄版 RWD 一屏雙區工作台（M8.5）', () => {
     await expect(page.getByText('圖色1')).toHaveCount(0);
 
     // 展開最下方自訂顏色：左半色碼＋套用、右半顯示用過的自訂色
-    await visibleOf(page.getByRole('button', { name: '自訂', exact: true })).click();
+    await visibleOf(page.getByRole('button', { name: '自訂色', exact: true })).click();
     const hexInput = visibleOf(page.getByRole('textbox', { name: '手動輸入此部件 Hex 色碼' }));
     await hexInput.fill('#11AA99');
     await visibleOf(page.getByRole('button', { name: '套用', exact: true })).click();

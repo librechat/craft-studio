@@ -48,6 +48,7 @@ import type {
   DecorItemInstance,
   RibbonBorderConfig,
   RibbonInnerTrimStyle,
+  RibbonMiddleStyle,
   RibbonPatternId,
   SelectedTarget,
   TemplateStyleId,
@@ -334,11 +335,11 @@ export function LayerInspector({
               </div>
 
               {/* 第 1 層：底層大蕾絲裙邊（選配，超出 B8 邊框） */}
-              <div className="flex items-center justify-between gap-2 text-[11px]">
+              <div className="flex items-center justify-between gap-1.5 text-[11px]">
                 <span className="shrink-0 font-medium text-zinc-600">
                   {ins.outerLaceLabel}
                 </span>
-                <div className="grid w-36 grid-cols-2 gap-0.5 rounded-lg bg-zinc-200/70 p-0.5">
+                <div className="grid w-[154px] shrink-0 grid-cols-2 gap-0.5 rounded-lg bg-zinc-200/70 p-0.5">
                   {(
                     [
                       { label: ins.optNone, value: false },
@@ -354,7 +355,7 @@ export function LayerInspector({
                           onUpdateRibbonBorderConfig({ outerLace: opt.value })
                         }
                         aria-pressed={active}
-                        className={`cursor-pointer rounded-md py-0.5 text-[10.5px] font-semibold transition ${
+                        className={`cursor-pointer rounded-md px-1 py-0.5 text-[10px] font-semibold whitespace-nowrap transition ${
                           active
                             ? 'bg-white text-rose-600 shadow-2xs'
                             : 'text-zinc-500 hover:text-zinc-800'
@@ -367,28 +368,29 @@ export function LayerInspector({
                 </div>
               </div>
 
-              {/* 第 2 層：中層緞帶裙邊（必選：單層／雙層） */}
-              <div className="flex items-center justify-between gap-2 text-[11px]">
+              {/* 第 2 層：中層主框（單層／雙層緞帶裙邊，或無皺褶平布套） */}
+              <div className="flex items-center justify-between gap-1.5 text-[11px]">
                 <span className="shrink-0 font-medium text-zinc-600">
                   {ins.ribbonLayersLabel}
                 </span>
-                <div className="grid w-36 grid-cols-2 gap-0.5 rounded-lg bg-zinc-200/70 p-0.5">
+                <div className="grid w-[154px] shrink-0 grid-cols-3 gap-0.5 rounded-lg bg-zinc-200/70 p-0.5">
                   {(
                     [
-                      { label: ins.optSingle, value: 1 as const },
-                      { label: ins.optDual, value: 2 as const },
+                      { label: ins.optSingle, value: 1 as RibbonMiddleStyle },
+                      { label: ins.optDual, value: 2 as RibbonMiddleStyle },
+                      { label: ins.optFabric, value: 'fabric' as RibbonMiddleStyle },
                     ] as const
                   ).map((opt) => {
                     const active = resolvedRibbonConfig.ribbonLayers === opt.value;
                     return (
                       <button
-                        key={opt.value}
+                        key={String(opt.value)}
                         type="button"
                         onClick={() =>
                           onUpdateRibbonBorderConfig({ ribbonLayers: opt.value })
                         }
                         aria-pressed={active}
-                        className={`cursor-pointer rounded-md py-0.5 text-[10.5px] font-semibold transition ${
+                        className={`cursor-pointer rounded-md px-1 py-0.5 text-[10px] font-semibold whitespace-nowrap transition ${
                           active
                             ? 'bg-white text-rose-600 shadow-2xs'
                             : 'text-zinc-500 hover:text-zinc-800'
@@ -402,11 +404,11 @@ export function LayerInspector({
               </div>
 
               {/* 第 3 層：最內圈細帶滾邊（無／細緞帶／細蕾絲） */}
-              <div className="flex items-center justify-between gap-2 text-[11px]">
+              <div className="flex items-center justify-between gap-1.5 text-[11px]">
                 <span className="shrink-0 font-medium text-zinc-600">
                   {ins.innerTrimLabel}
                 </span>
-                <div className="grid w-36 grid-cols-3 gap-0.5 rounded-lg bg-zinc-200/70 p-0.5">
+                <div className="grid w-[154px] shrink-0 grid-cols-3 gap-0.5 rounded-lg bg-zinc-200/70 p-0.5">
                   {(
                     [
                       { label: ins.optNone, value: 'none' as RibbonInnerTrimStyle },
@@ -423,7 +425,7 @@ export function LayerInspector({
                           onUpdateRibbonBorderConfig({ innerTrim: opt.value })
                         }
                         aria-pressed={active}
-                        className={`cursor-pointer rounded-md py-0.5 text-[10.5px] font-semibold transition ${
+                        className={`cursor-pointer rounded-md px-1 py-0.5 text-[10px] font-semibold whitespace-nowrap transition ${
                           active
                             ? 'bg-white text-rose-600 shadow-2xs'
                             : 'text-zinc-500 hover:text-zinc-800'

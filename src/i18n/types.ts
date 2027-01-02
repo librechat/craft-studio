@@ -161,6 +161,7 @@ export interface Messages {
     optOn: string;
     optSingle: string;
     optDual: string;
+    optFabric: string;
     optSatin: string;
     optLace: string;
     creamSingleBtn: string;
@@ -265,6 +266,13 @@ export interface Messages {
     ribbonPatternTitle: string;
     ribbonPatternHint: string;
     ribbonPatternChannelHint: string;
+    customTextureTitle: string;
+    customTextureUploadBtn: string;
+    customTextureChangeBtn: string;
+    customTextureRemoveAria: string;
+    customTextureScaleLabel: string;
+    customTextureScaleAria: string;
+    customTextureInputAria: string;
     groupRecipeColors: string;
     groupCardColors: string;
     commonColorsTitle: string;
@@ -330,6 +338,7 @@ export interface Messages {
     nonShareableWarning: string;
     nonShareableDecor: string;
     nonShareableOverlay: string;
+    nonShareableFabric: string;
     recipeLinkLabel: string;
     copyRecipeBtn: string;
     copiedShort: string;
@@ -441,6 +450,8 @@ export interface Messages {
     ribbonOuterSinglePrefix: string;
     ribbonOuterName: string;
     ribbonOuterQty: string;
+    fabricBorderName: string;
+    fabricBorderQty: string;
     ribbonMidName: string;
     ribbonMidQty: string;
     innerSatinName: string;
@@ -471,8 +482,10 @@ export interface Messages {
     invalidPhotoFile: string;
     invalidCustomAccessoryFile: string;
     invalidOverlayFile: string;
+    invalidFabricFile: string;
     customAccessoryLoadFailed: string;
     overlayLoadFailed: string;
+    fabricLoadFailed: string;
     extractFailed: string;
     exportFailed: string;
     stencilFailed: string;

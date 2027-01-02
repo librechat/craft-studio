@@ -4,7 +4,36 @@ import {
   mixHex,
   sanitizeHex,
 } from '@/lib/mangaVectorStyle';
-import type { RibbonBorderConfig, RibbonPatternId } from '@/types/canvas';
+import type {
+  CustomFabricTextureState,
+  CustomTextureRenderContext,
+  RibbonBorderConfig,
+  RibbonPatternId,
+} from '@/types/canvas';
+
+/** 限制自訂材質紋理縮放倍率（0.4..2.5，預設 1） */
+export function clampCustomTextureScale(scale: number): number {
+  if (!Number.isFinite(scale)) return 1;
+  return Number(Math.max(0.4, Math.min(2.5, scale)).toFixed(2));
+}
+
+/** 將工作區自訂紋理狀態轉為渲染上下文（匯出模式嚴格要求僅使用內嵌 DataURL，絕不寫入 blob: URL） */
+export function toCustomTextureContext(
+  texture: CustomFabricTextureState | null | undefined,
+  options?: { requireDataUrl?: boolean }
+): CustomTextureRenderContext | null {
+  if (!texture) return null;
+  const href = options?.requireDataUrl
+    ? texture.dataUrl
+    : texture.dataUrl || texture.objectUrl;
+  if (!href) return null;
+  return {
+    href,
+    naturalWidth: Math.max(1, texture.naturalWidth || 256),
+    naturalHeight: Math.max(1, texture.naturalHeight || 256),
+    tileScale: clampCustomTextureScale(texture.tileScale),
+  };
+}
 
 /** 絲帶痛卡套預設三層邊框設定（向後相容舊版：無底層大蕾絲＋單層緞帶＋內圈細緞帶） */
 export const DEFAULT_RIBBON_BORDER_CONFIG: RibbonBorderConfig = {
@@ -52,17 +81,42 @@ export const RIBBON_PATTERN_LIST: RibbonPatternDefinition[] = [
     description: '沿緞帶延伸的俐落雙色條紋織帶',
   },
   {
+    id: 'polka_dot',
+    name: '水玉圓點',
+    shortName: '水玉',
+    description: '可愛復古交錯圓點水玉印花材質',
+  },
+  {
     id: 'sheer_organdy',
     name: '微透雪紡',
-    shortName: '微透雪紡',
+    shortName: '雪紡',
     description: '半透明歐根紗輕盈薄紗＋細網格與實邊鎖線',
   },
+  {
+    id: 'custom_texture',
+    name: '自訂材質',
+    shortName: '自訂',
+    description: '上傳本機布料或花紋圖片，自由套用於緞帶與平布套',
+  },
+];
+
+/** 單件換色面板可見之 6 款材質列（依序：素色／學院格／棋盤格／水玉／雪紡／自訂；滾金線與條紋退居底層相容） */
+export const VISIBLE_RIBBON_PATTERN_IDS: RibbonPatternId[] = [
+  'solid',
+  'plaid',
+  'gingham',
+  'polka_dot',
+  'sheer_organdy',
+  'custom_texture',
 ];
 
 export const RIBBON_PATTERN_META: Record<RibbonPatternId, RibbonPatternDefinition> =
   Object.fromEntries(
     RIBBON_PATTERN_LIST.map((def) => [def.id, def])
   ) as Record<RibbonPatternId, RibbonPatternDefinition>;
+
+export const VISIBLE_RIBBON_PATTERNS: RibbonPatternDefinition[] =
+  VISIBLE_RIBBON_PATTERN_IDS.map((id) => RIBBON_PATTERN_META[id]);
 
 const VALID_PATTERN_SET = new Set<string>(RIBBON_PATTERN_LIST.map((d) => d.id));
 
@@ -82,7 +136,12 @@ export function normalizeRibbonBorderConfig(
     return { ...DEFAULT_RIBBON_BORDER_CONFIG };
   }
   const outerLace = Boolean(raw.outerLace);
-  const ribbonLayers: 1 | 2 = raw.ribbonLayers === 2 ? 2 : 1;
+  const ribbonLayers: RibbonBorderConfig['ribbonLayers'] =
+    raw.ribbonLayers === 2
+      ? 2
+      : raw.ribbonLayers === 'fabric'
+        ? 'fabric'
+        : 1;
   const innerTrim =
     raw.innerTrim === 'none' || raw.innerTrim === 'lace' || raw.innerTrim === 'satin'
       ? raw.innerTrim
@@ -125,12 +184,18 @@ export interface ResolvedRibbonSurface {
   goldHighlight: string;
   /** 是否為微透雪紡／歐根紗款（渲染器加上細鎖邊實線與輕盈陰影） */
   isSheer: boolean;
+  /** 是否實際套用自訂上傳材質圖片（供渲染器避免覆蓋雜色陰影色偏） */
+  hasCustomTexture: boolean;
   /** 陰影層不透明度縮放倍率（微透雪紡陰影更輕柔） */
   shadowFactor: number;
 }
 
 function sanitizeScopeId(raw: string): string {
   return raw.replace(/[^a-zA-Z0-9_-]/g, '_');
+}
+
+function escapeXmlAttr(value: string): string {
+  return value.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
 }
 
 /**
@@ -144,7 +209,10 @@ export function resolveRibbonSurface(
   scopeId: string,
   rawHex: string,
   rawPattern?: RibbonPatternId | null,
-  options?: { patternScale?: number }
+  options?: {
+    patternScale?: number;
+    customTexture?: CustomTextureRenderContext | null;
+  }
 ): ResolvedRibbonSurface {
   const hex = sanitizeHex(rawHex, '#FFFFFF');
   const pattern = normalizeRibbonPattern(rawPattern);
@@ -153,6 +221,56 @@ export function resolveRibbonSurface(
 
   const goldStroke = '#E4BA52';
   const goldHighlight = '#FFF3C4';
+
+  const customTex = options?.customTexture;
+  if (pattern === 'custom_texture') {
+    if (customTex?.href) {
+      const safeScope = sanitizeScopeId(scopeId);
+      const safeTileScale = clampCustomTextureScale(customTex.tileScale);
+      const tileW = Math.max(18, Number((120 * safeTileScale * scale).toFixed(1)));
+      const aspect =
+        Math.max(1, customTex.naturalHeight) / Math.max(1, customTex.naturalWidth);
+      const tileH = Math.max(18, Number((tileW * aspect).toFixed(1)));
+      const patId = `rp-${safeScope}-custom-${Math.round(tileW)}x${Math.round(tileH)}`;
+      const safeHref = escapeXmlAttr(customTex.href);
+      const patternBody = `<pattern id="${patId}" width="${tileW}" height="${tileH}" patternUnits="userSpaceOnUse"><image href="${safeHref}" x="0" y="0" width="${tileW}" height="${tileH}" preserveAspectRatio="xMidYMid slice"/></pattern>`;
+      const fillUrl = `url(#${patId})`;
+      return {
+        pattern,
+        defs: `<defs>${patternBody}</defs>`,
+        fill: fillUrl,
+        recessedFill: fillUrl,
+        fillOpacity: '1',
+        recessedOpacity: '1',
+        hasGoldEdge: false,
+        goldStroke,
+        goldHighlight,
+        isSheer: false,
+        hasCustomTexture: true,
+        shadowFactor: 1,
+      };
+    }
+
+    // 尚未上傳自訂材質圖時安全退回素色顯示，不中斷渲染
+    return {
+      pattern,
+      defs: '',
+      fill: tokens.fill,
+      recessedFill: tokens.isUncoloredWhite
+        ? '#FFFFFF'
+        : tokens.isVeryDark
+          ? '#0A080D'
+          : mixHex(hex, '#1A1420', 0.1),
+      fillOpacity: '1',
+      recessedOpacity: '1',
+      hasGoldEdge: false,
+      goldStroke,
+      goldHighlight,
+      isSheer: false,
+      hasCustomTexture: false,
+      shadowFactor: 1,
+    };
+  }
 
   if (pattern === 'solid' || pattern === 'gold_edge') {
     return {
@@ -170,6 +288,7 @@ export function resolveRibbonSurface(
       goldStroke,
       goldHighlight,
       isSheer: false,
+      hasCustomTexture: false,
       shadowFactor: 1,
     };
   }
@@ -252,6 +371,26 @@ export function resolveRibbonSurface(
         <line x1="0" y1="${thinY}" x2="${size}" y2="${thinY}" stroke="${stripeColor}" stroke-opacity="${(Number(stripeOpacity) * 0.72).toFixed(2)}" stroke-width="${(0.95 * scale).toFixed(2)}"/>
       </pattern>
     `;
+  } else if (pattern === 'polka_dot') {
+    // 水玉（圓點）：45° 交錯無縫白圓點；未上色白底呈現漫畫描邊空心點、極淺色則補淡描邊確保圓點清晰可辨
+    const size = Number((16 * scale).toFixed(2));
+    const q1 = Number((size * 0.25).toFixed(2));
+    const q3 = Number((size * 0.75).toFixed(2));
+    const dotR = Number((2.45 * scale).toFixed(2));
+    const dotStroke = tokens.isUncoloredWhite
+      ? `stroke="${tokens.detailInk}" stroke-opacity="0.56" stroke-width="${(0.8 * scale).toFixed(2)}"`
+      : isVeryLight
+        ? `stroke="${mixHex(hex, '#2A1D36', 0.34)}" stroke-opacity="0.45" stroke-width="${(0.65 * scale).toFixed(2)}"`
+        : 'stroke="none"';
+    const dotOpacity = tokens.isUncoloredWhite ? '1' : '0.92';
+
+    patternBody = `
+      <pattern id="${patId}" width="${size}" height="${size}" patternUnits="userSpaceOnUse">
+        <rect width="${size}" height="${size}" fill="${tokens.fill}"/>
+        <circle cx="${q1}" cy="${q1}" r="${dotR}" fill="#FFFFFF" fill-opacity="${dotOpacity}" ${dotStroke}/>
+        <circle cx="${q3}" cy="${q3}" r="${dotR}" fill="#FFFFFF" fill-opacity="${dotOpacity}" ${dotStroke}/>
+      </pattern>
+    `;
   } else {
     // 微透雪紡／歐根紗（sheer_organdy）：半透緞面底色＋超細斜向紗網交織＋柔和絲光斜紋
     const size = Number((7 * scale).toFixed(2));
@@ -282,20 +421,35 @@ export function resolveRibbonSurface(
     goldStroke,
     goldHighlight,
     isSheer,
+    hasCustomTexture: false,
     shadowFactor: isSheer ? 0.45 : 1,
   };
 }
 
 /**
- * 產生調色盤「緞帶花色選擇器」用的迷你 SVG 縮圖字串（即時套用目前選中部件顏色）
+ * 產生調色盤「緞帶花色選擇器」用的迷你 SVG 縮圖字串（即時套用目前選中部件顏色或已上傳之自訂材質縮圖）
  */
 export function buildRibbonPatternPreviewSvg(
   pattern: RibbonPatternId,
   rawHex: string,
-  scopeKey: string = 'ui-preview'
+  scopeKey: string = 'ui-preview',
+  customTexture?: CustomTextureRenderContext | null
 ): string {
   const hex = sanitizeHex(rawHex, '#E87996');
   const tokens = buildMangaTokens(hex, '#FFFFFF');
+
+  // 「自訂」縮圖：已上傳紋理時即時預覽紋理磚；尚未上傳時顯示清晰上傳圖示框
+  if (pattern === 'custom_texture') {
+    if (customTexture?.href) {
+      const surface = resolveRibbonSurface(`${scopeKey}-custom`, hex, 'custom_texture', {
+        patternScale: 0.28,
+        customTexture,
+      });
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 28" class="h-full w-full">${surface.defs}<rect x="2" y="2" width="44" height="24" rx="5" fill="${surface.fill}" stroke="none"/><rect x="2" y="2" width="44" height="24" rx="5" fill="none" stroke="${tokens.ink}" stroke-width="1.5"/></svg>`;
+    }
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 28" class="h-full w-full"><rect x="2.5" y="2.5" width="43" height="23" rx="5" fill="#FFF8F9" stroke="#F43F5E" stroke-opacity="0.7" stroke-width="1.35" stroke-dasharray="3.2 2.2"/><path d="M 18 19 L 22.5 13.5 L 26 17 L 28.8 14 L 32 19 Z" fill="#F43F5E" fill-opacity="0.45"/><circle cx="19.5" cy="10.2" r="2" fill="#F43F5E" fill-opacity="0.7"/></svg>`;
+  }
+
   const surface = resolveRibbonSurface(`${scopeKey}-${pattern}`, hex, pattern, {
     patternScale: 0.9,
   });

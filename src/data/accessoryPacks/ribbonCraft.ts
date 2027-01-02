@@ -124,9 +124,12 @@ export const RIBBON_CRAFT_ACCESSORIES: Record<
       { x: 304, y: 44, rotation: 0 },
       { x: 190, y: 472, rotation: 0 },
     ],
-    renderDecor: (item) => {
+    renderDecor: (item, options) => {
       const t = buildMangaTokens(item.color, '#FFFFFF');
-      const s = resolveRibbonSurface(item.instanceId, item.color, item.pattern);
+      const s = resolveRibbonSurface(item.instanceId, item.color, item.pattern, {
+        patternScale: 0.82,
+        customTexture: options?.customTexture,
+      });
       const goldTrim = s.hasGoldEdge
         ? `
           <path d="M -8 -4.5 L -42 -19.8 M -8 4.8 L -42 19.8 M 8 -4.5 L 42 -19.8 M 8 4.8 L 42 19.8" fill="none" stroke="${s.goldStroke}" stroke-width="2.2" stroke-linecap="round"/>
@@ -144,7 +147,7 @@ export const RIBBON_CRAFT_ACCESSORIES: Record<
         <!-- 內緣立體摺疊厚度邊（呈現實體緞帶對摺後的管狀深度） -->
         <path d="M -42 -18 C -39 -10 -39 10 -42 18 M 42 -18 C 39 -10 39 10 42 18" fill="none" stroke="${t.detailInk}" stroke-opacity="${(t.detailInkOpacity * 0.52).toFixed(2)}" stroke-width="1.1" stroke-linecap="round"/>
         ${
-          !t.isUncoloredWhite && !s.isSheer
+          !t.isUncoloredWhite && !s.isSheer && !s.hasCustomTexture
             ? `<path d="M -9 4 L -43 19 C -45 14 -45 8 -43 4 L -10 1 Z" fill="${t.shade}" fill-opacity="${(t.shadeOpacity * 0.72).toFixed(2)}"/>
                <path d="M 9 4 L 43 19 C 45 14 45 8 43 4 L 10 1 Z" fill="${t.shade}" fill-opacity="${(t.shadeOpacity * 0.72).toFixed(2)}"/>`
             : ''
@@ -191,10 +194,11 @@ export const RIBBON_CRAFT_ACCESSORIES: Record<
       { x: 24, y: 356, rotation: 0 },
       { x: 356, y: 356, rotation: 0 },
     ],
-    renderDecor: (item) => {
+    renderDecor: (item, options) => {
       const t = buildMangaTokens(item.color, '#FFFFFF');
       const s = resolveRibbonSurface(item.instanceId, item.color, item.pattern, {
         patternScale: 0.7,
+        customTexture: options?.customTexture,
       });
       // 4 組連續 X 交叉細帶（總高 124px、寬 30px，適合貼合卡套側邊緞帶，旋轉 90° 可貼上下邊）
       const halfW = 14.5;
@@ -221,7 +225,7 @@ export const RIBBON_CRAFT_ACCESSORIES: Record<
         // 交叉壓痕陰影（未上色純白時不疊灰斑，保留俐落交錯墨線；上色時輕柔壓暗下層細帶）
         const midY = (y0 + y1) * 0.5 - 1.5;
         const crossShade =
-          !t.isUncoloredWhite && !s.isSheer
+          !t.isUncoloredWhite && !s.isSheer && !s.hasCustomTexture
             ? `<circle cx="0" cy="${midY.toFixed(1)}" r="4.2" fill="${t.shade}" fill-opacity="${(t.shadeOpacity * 0.85).toFixed(2)}"/>`
             : '';
 
@@ -382,10 +386,11 @@ export const RIBBON_CRAFT_ACCESSORIES: Record<
       { x: 288, y: 154, rotation: 0 },
       { x: 92, y: 356, rotation: 0 },
     ],
-    renderDecor: (item) => {
+    renderDecor: (item, options) => {
       const t = buildMangaTokens(item.color, '#FFFFFF');
       const s = resolveRibbonSurface(item.instanceId, item.color, item.pattern, {
         patternScale: 0.78,
+        customTexture: options?.customTexture,
       });
       // 實體緞帶手摺玫瑰（巻きバラ）：支援全 6 款緞帶花色
       const outerPetals = Array.from({ length: 5 }, (_, i) => {
@@ -394,7 +399,7 @@ export const RIBBON_CRAFT_ACCESSORIES: Record<
           <g transform="rotate(${deg})">
             <path d="M -11 -13 L 2 -24 C 12 -22 21 -14 22 -4 L 11 4 L -6 -3 Z" fill="${s.fill}" fill-opacity="${s.fillOpacity}" stroke="${t.ink}" stroke-width="1.6" stroke-linejoin="round"/>
             ${
-              !t.isUncoloredWhite && !s.isSheer
+              !t.isUncoloredWhite && !s.isSheer && !s.hasCustomTexture
                 ? `<path d="M -7 -10 L 3 -19 C 9 -18 14 -13 16 -7 L 9 -3 Z" fill="${t.shade}" fill-opacity="${(t.shadeOpacity * 0.48).toFixed(2)}"/>`
                 : ''
             }

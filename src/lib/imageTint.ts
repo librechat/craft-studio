@@ -184,6 +184,26 @@ export async function getTintedImageDataUrl(
   return dataUrl;
 }
 
+/** 將本機材質圖縮放繪製為精簡 PNG DataURL（最大邊長 256px），供 SVG <pattern> 與 Canvas 2D 離線匯出零外部依賴 */
+export function rasterizeTextureTileDataUrl(
+  sourceImg: HTMLImageElement,
+  maxDimension: number = 256
+): string {
+  const natW = Math.max(1, sourceImg.naturalWidth || sourceImg.width || 128);
+  const natH = Math.max(1, sourceImg.naturalHeight || sourceImg.height || 128);
+  const downScale = Math.min(1, maxDimension / Math.max(natW, natH));
+  const w = Math.max(1, Math.round(natW * downScale));
+  const h = Math.max(1, Math.round(natH * downScale));
+
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return '';
+  ctx.drawImage(sourceImg, 0, 0, w, h);
+  return canvas.toDataURL('image/png');
+}
+
 /** 當本機 ObjectURL 被釋放時同步清理對應偏色快取，避免記憶體殘留 */
 export function purgeTintCacheForUrl(sourceUrl: string): void {
   const prefix = `${sourceUrl}|`;

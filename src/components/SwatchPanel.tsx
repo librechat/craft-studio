@@ -16,6 +16,7 @@ import {
   Copy,
   FlipHorizontal2,
   History,
+  ImagePlus,
   MousePointerClick,
   Paintbrush,
   Palette,
@@ -52,7 +53,8 @@ import {
 import { clampTintStrength } from '@/lib/imageTint';
 import {
   buildRibbonPatternPreviewSvg,
-  RIBBON_PATTERN_LIST,
+  toCustomTextureContext,
+  VISIBLE_RIBBON_PATTERNS,
 } from '@/lib/ribbonPatterns';
 import {
   MAX_SAVED_RECIPE_NAME_LENGTH,
@@ -62,6 +64,7 @@ import {
 import { CustomTextStickerEditor } from './CustomTextStickerEditor';
 import { HorizontalScrollStrip } from './HorizontalScrollStrip';
 import type {
+  CustomFabricTextureState,
   CustomTextFontId,
   DecorColorChannel,
   RibbonPatternId,
@@ -171,9 +174,14 @@ interface SwatchPanelProps {
     activeChannel: DecorColorChannel;
   };
   onChangeColorChannel?: (channel: DecorColorChannel) => void;
-  /** 當選取對象支援緞帶花色（絲帶邊框緞帶分區／緞帶類配件）時，提供目前花色與切換回呼 */
+  /** 當選取對象支援緞帶／布料花色（絲帶邊框分區／緞帶類配件）時，提供目前花色與切換回呼 */
   selectedTargetPattern?: RibbonPatternId | null;
   onChangeTargetPattern?: (pattern: RibbonPatternId) => void;
+  /** 自訂材質紋理（套用於任一選取「自訂」花色的布套、緞帶邊框或緞帶配件） */
+  customFabricTexture?: CustomFabricTextureState | null;
+  onUploadFabricTexture?: (file: File) => void;
+  onChangeFabricTextureScale?: (scale: number) => void;
+  onRemoveFabricTexture?: () => void;
   /** 自定義上傳配件（custom_image）與全版透明片（customOverlay）共用偏色濾鏡狀態與強度控制 */
   selectedTargetTintInfo?: {
     isTintable: boolean;
@@ -235,6 +243,10 @@ export function SwatchPanel({
   onChangeColorChannel,
   selectedTargetPattern,
   onChangeTargetPattern,
+  customFabricTexture,
+  onUploadFabricTexture,
+  onChangeFabricTextureScale,
+  onRemoveFabricTexture,
   selectedTargetTintInfo,
   selectedTargetTextInfo,
   onChangeTargetCustomText,
@@ -278,6 +290,116 @@ export function SwatchPanel({
   const [activeCustomSlot, setActiveCustomSlot] = useState<0 | 1 | 2>(0);
   const [eyedropperSlot, setEyedropperSlot] = useState<0 | 1 | 2 | null>(null);
   const activePickingSlot = isCustomRecipeActive ? eyedropperSlot : null;
+  const customTextureInputRef = useRef<HTMLInputElement | null>(null);
+
+  const customTextureCtx = useMemo(
+    () => toCustomTextureContext(customFabricTexture),
+    [customFabricTexture]
+  );
+
+  const handleCustomTextureFileChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file && onUploadFabricTexture) {
+      onUploadFabricTexture(file);
+    }
+    event.target.value = '';
+  };
+
+  /** 僅於材質列選取「自訂」時向下展開上傳與紋理縮放介面，切換至其他材質自動收合 */
+  const renderCustomTextureDrawer = (compact: boolean) => {
+    if (selectedTargetPattern !== 'custom_texture' || !onUploadFabricTexture) {
+      return null;
+    }
+    return (
+      <div
+        data-custom-texture-drawer="true"
+        className={`rounded-xl border border-rose-200/80 bg-rose-50/50 ${
+          compact ? 'mt-1.5 p-2' : 'mt-2 p-2.5'
+        }`}
+      >
+        <input
+          ref={customTextureInputRef}
+          type="file"
+          accept="image/*"
+          onChange={handleCustomTextureFileChange}
+          className="sr-only"
+          aria-label={pm.customTextureInputAria}
+        />
+        {customFabricTexture ? (
+          <div className="flex flex-col gap-2">
+            <div className="flex items-center gap-2">
+              <img
+                src={customFabricTexture.objectUrl}
+                alt={customFabricTexture.fileName}
+                className={`${
+                  compact ? 'h-7 w-7' : 'h-8 w-8'
+                } shrink-0 rounded-lg border border-zinc-200 object-cover`}
+              />
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[10.5px] font-bold text-zinc-700">
+                  {pm.customTextureTitle}
+                </p>
+                <p className="truncate text-[10px] text-zinc-500">
+                  {customFabricTexture.fileName}
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={!hasTarget}
+                onClick={() => customTextureInputRef.current?.click()}
+                className="shrink-0 cursor-pointer rounded-md border border-zinc-200 bg-white px-2 py-1 text-[10px] font-semibold text-zinc-600 transition hover:border-rose-300 hover:text-rose-600"
+              >
+                {pm.customTextureChangeBtn}
+              </button>
+              {onRemoveFabricTexture && (
+                <button
+                  type="button"
+                  disabled={!hasTarget}
+                  onClick={onRemoveFabricTexture}
+                  aria-label={pm.customTextureRemoveAria}
+                  title={pm.customTextureRemoveAria}
+                  className="inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md border border-zinc-200 bg-white text-zinc-400 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-600"
+                >
+                  <Trash2 className="h-3 w-3" />
+                </button>
+              )}
+            </div>
+            {onChangeFabricTextureScale && (
+              <div className="flex items-center gap-2">
+                <span className="shrink-0 text-[10px] font-semibold text-zinc-600">
+                  {pm.customTextureScaleLabel}
+                </span>
+                <input
+                  type="range"
+                  min={0.4}
+                  max={2.5}
+                  step={0.05}
+                  value={customFabricTexture.tileScale}
+                  disabled={!hasTarget}
+                  onChange={(e) => onChangeFabricTextureScale(Number(e.target.value))}
+                  aria-label={pm.customTextureScaleAria}
+                  className="h-1.5 flex-1 cursor-pointer accent-rose-500"
+                />
+                <span className="w-8 shrink-0 text-right font-mono text-[10px] font-bold text-rose-700">
+                  {Math.round(customFabricTexture.tileScale * 100)}%
+                </span>
+              </div>
+            )}
+          </div>
+        ) : (
+          <button
+            type="button"
+            disabled={!hasTarget}
+            onClick={() => customTextureInputRef.current?.click()}
+            className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-dashed border-rose-300 bg-white px-2.5 py-2 text-[11px] font-semibold text-rose-700 transition hover:border-rose-400 hover:bg-rose-50/70"
+          >
+            <ImagePlus className="h-3.5 w-3.5 shrink-0" />
+            <span>{pm.customTextureUploadBtn}</span>
+          </button>
+        )}
+      </div>
+    );
+  };
 
   const applyCustomSlotColor = (slotIdx: 0 | 1 | 2, hex: string) => {
     const upper = hex.toUpperCase();
@@ -1868,46 +1990,50 @@ export function SwatchPanel({
               hasTarget ? 'opacity-100' : 'pointer-events-none opacity-45'
             }`}
           >
-            {/* 單排 6 款精簡緞帶花色 */}
+            {/* 單排 6 款材質列（素色／學院格／棋盤格／水玉／雪紡／自訂），選自訂時展開上傳與縮放 */}
             {selectedTargetPattern && onChangeTargetPattern && (
-              <div className="grid grid-cols-6 gap-1">
-                {RIBBON_PATTERN_LIST.map((pat) => {
-                  const isActivePat = selectedTargetPattern === pat.id;
-                  const locPat = getLocalizedRibbonPattern(pat.id, locale);
-                  const previewSvg = buildRibbonPatternPreviewSvg(
-                    pat.id,
-                    effectivePartHex,
-                    'swatch-mc'
-                  );
-                  return (
-                    <button
-                      key={`mc-pat-${pat.id}`}
-                      type="button"
-                      disabled={!hasTarget}
-                      onClick={() => onChangeTargetPattern(pat.id)}
-                      aria-pressed={isActivePat}
-                      title={`${locPat.name}: ${locPat.description}`}
-                      className={`flex cursor-pointer flex-col items-center gap-0.5 rounded-lg border px-0.5 py-1 transition ${
-                        isActivePat
-                          ? 'border-rose-500 bg-rose-50/80 ring-1 ring-rose-300'
-                          : 'border-zinc-200 bg-white'
-                      }`}
-                    >
-                      <span
-                        className="h-4.5 w-8 overflow-hidden rounded-xs"
-                        aria-hidden="true"
-                        dangerouslySetInnerHTML={{ __html: previewSvg }}
-                      />
-                      <span
-                        className={`max-w-full truncate text-[9px] leading-tight font-bold ${
-                          isActivePat ? 'text-rose-700' : 'text-zinc-600'
+              <div>
+                <div className="grid grid-cols-6 gap-1">
+                  {VISIBLE_RIBBON_PATTERNS.map((pat) => {
+                    const isActivePat = selectedTargetPattern === pat.id;
+                    const locPat = getLocalizedRibbonPattern(pat.id, locale);
+                    const previewSvg = buildRibbonPatternPreviewSvg(
+                      pat.id,
+                      effectivePartHex,
+                      'swatch-mc',
+                      customTextureCtx
+                    );
+                    return (
+                      <button
+                        key={`mc-pat-${pat.id}`}
+                        type="button"
+                        disabled={!hasTarget}
+                        onClick={() => onChangeTargetPattern(pat.id)}
+                        aria-pressed={isActivePat}
+                        title={`${locPat.name}: ${locPat.description}`}
+                        className={`flex cursor-pointer flex-col items-center gap-0.5 rounded-lg border px-0.5 py-1 transition ${
+                          isActivePat
+                            ? 'border-rose-500 bg-rose-50/80 ring-1 ring-rose-300'
+                            : 'border-zinc-200 bg-white'
                         }`}
                       >
-                        {locPat.shortName}
-                      </span>
-                    </button>
-                  );
-                })}
+                        <span
+                          className="h-4.5 w-8 overflow-hidden rounded-xs"
+                          aria-hidden="true"
+                          dangerouslySetInnerHTML={{ __html: previewSvg }}
+                        />
+                        <span
+                          className={`max-w-full truncate text-[9px] leading-tight font-bold ${
+                            isActivePat ? 'text-rose-700' : 'text-zinc-600'
+                          }`}
+                        >
+                          {locPat.shortName}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+                {renderCustomTextureDrawer(true)}
               </div>
             )}
 
@@ -2287,13 +2413,14 @@ export function SwatchPanel({
                   </span>
                 </div>
                 <div className="grid grid-cols-3 gap-1.5">
-                  {RIBBON_PATTERN_LIST.map((pat) => {
+                  {VISIBLE_RIBBON_PATTERNS.map((pat) => {
                     const isActivePat = selectedTargetPattern === pat.id;
                     const locPat = getLocalizedRibbonPattern(pat.id, locale);
                     const previewSvg = buildRibbonPatternPreviewSvg(
                       pat.id,
                       effectivePartHex,
-                      `swatch-${borderless ? 'm' : 'd'}`
+                      `swatch-${borderless ? 'm' : 'd'}`,
+                      customTextureCtx
                     );
                     return (
                       <button
@@ -2325,6 +2452,7 @@ export function SwatchPanel({
                     );
                   })}
                 </div>
+                {renderCustomTextureDrawer(false)}
               </div>
             )}
 

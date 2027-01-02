@@ -54,7 +54,7 @@ test.describe('桌機核心主線：免上傳試玩、三層絲帶邊框、6 款
     await expect(visibleOf(page.getByText('正在上色：雙層有尾蝴蝶結 #1'))).toBeVisible();
     await visibleOf(page.getByRole('button', { name: '棋盤格', exact: true })).click();
     await visibleOf(page.getByRole('button', { name: /內層輔色/ })).click();
-    await visibleOf(page.getByRole('button', { name: '微透雪紡', exact: true })).click();
+    await visibleOf(page.getByRole('button', { name: '雪紡', exact: true })).click();
     await expect(decorSvg.locator('pattern[id^="rp-bow-1-p-gingham-"]')).toHaveCount(1);
     await expect(
       decorSvg.locator('pattern[id^="rp-bow-1-a-sheer_organdy-"]')

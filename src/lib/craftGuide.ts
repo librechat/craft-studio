@@ -194,7 +194,19 @@ export function buildCraftActionSteps(
     if (design.templateId === 'ribbon_ita') {
       const cfg = normalizeRibbonBorderConfig(design.ribbonBorderConfig);
       const innerName = cfg.innerTrim === 'lace' ? '細レース' : '細サテンリボン';
-      if (cfg.outerLace && cfg.ribbonLayers === 2) {
+      if (cfg.ribbonLayers === 'fabric') {
+        if (cfg.outerLace) {
+          step2 =
+            cfg.innerTrim !== 'none'
+              ? `土台ワイドレースを貼り、窓を切り抜いた布カバーで枠を包んで内枠を${innerName}で仕上げます。`
+              : '外周に土台ワイドレースを貼り、窓を切り抜いた布カバーを四隅にシワなく貼ります。';
+        } else {
+          step2 =
+            cfg.innerTrim !== 'none'
+              ? `中央を切り抜いた布カバーで${carrier.code}枠を包み、内枠を${innerName}で整えます。`
+              : `中央を切り抜いた布カバーを${carrier.code}枠に両面テープでシワなく貼り付けます。`;
+        }
+      } else if (cfg.outerLace && cfg.ribbonLayers === 2) {
         step2 =
           cfg.innerTrim !== 'none'
             ? `土台ワイドレース→2重フリルリボンを順に貼り、内枠を${innerName}で仕上げます。`
@@ -238,7 +250,19 @@ export function buildCraftActionSteps(
     if (design.templateId === 'ribbon_ita') {
       const cfg = normalizeRibbonBorderConfig(design.ribbonBorderConfig);
       const innerName = cfg.innerTrim === 'lace' ? '얇은 레이스' : '얇은 새틴 리본';
-      if (cfg.outerLace && cfg.ribbonLayers === 2) {
+      if (cfg.ribbonLayers === 'fabric') {
+        if (cfg.outerLace) {
+          step2 =
+            cfg.innerTrim !== 'none'
+              ? `바깥 와이드 레이스를 붙인 뒤 중앙을 오린 패브릭 원단으로 감싸고 안쪽을 ${innerName}로 마감해요.`
+              : '외곽에 와이드 레이스를 붙이고 중앙 창을 오린 패브릭 원단을 모서리 주름 없이 붙여요.';
+        } else {
+          step2 =
+            cfg.innerTrim !== 'none'
+              ? `중앙을 오린 패브릭 원단으로 ${carrier.code} 테두리를 감싸고 안쪽을 ${innerName}로 정리해요.`
+              : `중앙을 오린 패브릭 원단을 ${carrier.code} 테두리에 양면테이프로 매끈하게 감싸 붙여요.`;
+        }
+      } else if (cfg.outerLace && cfg.ribbonLayers === 2) {
         step2 =
           cfg.innerTrim !== 'none'
             ? `바깥 와이드 레이스 → 2단 프릴 리본 순으로 붙이고 안쪽을 ${innerName}로 마감해요.`
@@ -282,7 +306,19 @@ export function buildCraftActionSteps(
     if (design.templateId === 'ribbon_ita') {
       const cfg = normalizeRibbonBorderConfig(design.ribbonBorderConfig);
       const innerName = cfg.innerTrim === 'lace' ? 'slim lace' : 'narrow satin trim';
-      if (cfg.outerLace && cfg.ribbonLayers === 2) {
+      if (cfg.ribbonLayers === 'fabric') {
+        if (cfg.outerLace) {
+          step2 =
+            cfg.innerTrim !== 'none'
+              ? `Glue outer wide lace, wrap the cut-window fabric cover cleanly around the frame, and finish inside with ${innerName}.`
+              : 'Glue outer wide lace first, then adhere the cut-window flat fabric cover smoothly around all edges.';
+        } else {
+          step2 =
+            cfg.innerTrim !== 'none'
+              ? `Wrap the cut-window flat fabric cover smoothly over the ${carrier.code} border, then seal the inner seam with ${innerName}.`
+              : `Adhere the cut-window flat fabric cover cleanly around the ${carrier.code} frame with clear tape & glue.`;
+        }
+      } else if (cfg.outerLace && cfg.ribbonLayers === 2) {
         step2 =
           cfg.innerTrim !== 'none'
             ? `Glue outer wide lace, layer both pleated ribbons, then seal the inner seam with ${innerName}.`
@@ -326,7 +362,19 @@ export function buildCraftActionSteps(
   if (design.templateId === 'ribbon_ita') {
     const cfg = normalizeRibbonBorderConfig(design.ribbonBorderConfig);
     const innerName = cfg.innerTrim === 'lace' ? '細蕾絲' : '細緞帶';
-    if (cfg.outerLace && cfg.ribbonLayers === 2) {
+    if (cfg.ribbonLayers === 'fabric') {
+      if (cfg.outerLace) {
+        step2 =
+          cfg.innerTrim !== 'none'
+            ? `先沿外緣貼上底層大蕾絲裙邊，再包覆挖空中央窗格的平布套邊框，最後用${innerName}收齊內圈。`
+            : '先沿外緣貼上底層大蕾絲裙邊，再將挖空中央窗格的平布套平整黏貼於卡套外框。';
+      } else {
+        step2 =
+          cfg.innerTrim !== 'none'
+            ? `將挖空中央窗格的平布套平整包覆 ${carrier.code} 邊框，再以${innerName}滾邊修飾內圈收口。`
+            : `將挖空中央窗格的平布套沿 ${carrier.code} 邊緣以雙面膠平整貼合，四角修剪服貼不翹邊。`;
+      }
+    } else if (cfg.outerLace && cfg.ribbonLayers === 2) {
       step2 =
         cfg.innerTrim !== 'none'
           ? `依序貼上底層大蕾絲 → 疊貼雙層打褶緞帶裙 → 內圈以${innerName}滾邊遮蓋接縫。`
@@ -372,30 +420,39 @@ export function buildTutorialSearchUrl(
   locale: Locale = DEFAULT_LOCALE
 ): { url: string; query: string } {
   const cfg = normalizeRibbonBorderConfig(design.ribbonBorderConfig);
+  const isFabric = cfg.ribbonLayers === 'fabric';
   const hasRichRibbon = cfg.outerLace || cfg.ribbonLayers === 2;
 
   let query: string;
   if (design.templateId === 'ribbon_ita') {
     switch (locale) {
       case 'ja':
-        query = hasRichRibbon
-          ? '硬質ケースデコ リボン レース フリル 作り方'
-          : '硬質ケースデコ リボン フリル 作り方';
+        query = isFabric
+          ? '硬質ケースデコ ツイード 布 カバー 作り方'
+          : hasRichRibbon
+            ? '硬質ケースデコ リボン レース フリル 作り方'
+            : '硬質ケースデコ リボン フリル 作り方';
         break;
       case 'ko':
-        query = hasRichRibbon
-          ? 'B8 리본 레이스 탑꾸 만들기 주름'
-          : 'B8 리본 탑꾸 만들기 주름';
+        query = isFabric
+          ? 'B8 패브릭 트위드 탑꾸 만들기'
+          : hasRichRibbon
+            ? 'B8 리본 레이스 탑꾸 만들기 주름'
+            : 'B8 리본 탑꾸 만들기 주름';
         break;
       case 'en':
-        query = hasRichRibbon
-          ? 'B8 ribbon lace toploader deco tutorial'
-          : 'B8 ribbon toploader deco tutorial';
+        query = isFabric
+          ? 'B8 fabric tweed toploader deco diy tutorial'
+          : hasRichRibbon
+            ? 'B8 ribbon lace toploader deco tutorial'
+            : 'B8 ribbon toploader deco tutorial';
         break;
       default:
-        query = hasRichRibbon
-          ? 'B8 緞帶 蕾絲 硬卡套 教學 折褶'
-          : 'B8 緞帶 硬卡套 教學 折褶';
+        query = isFabric
+          ? 'B8 布套 硬卡套 手作 教學'
+          : hasRichRibbon
+            ? 'B8 緞帶 蕾絲 硬卡套 教學 折褶'
+            : 'B8 緞帶 硬卡套 教學 折褶';
         break;
     }
   } else if (design.templateId === 'korean_guka') {

@@ -127,6 +127,7 @@ describe('recipeShare (M7 URL recipe codec & localStorage auto-save)', () => {
     expect(summary).toEqual({
       customDecorCount: 1,
       hasCustomOverlay: true,
+      hasCustomFabricTexture: false,
       hasAny: true,
     });
 
@@ -207,6 +208,7 @@ describe('recipeShare (M7 URL recipe codec & localStorage auto-save)', () => {
     expect(countNonShareableCustomLayers(design, builtinOverlay)).toEqual({
       customDecorCount: 0,
       hasCustomOverlay: false,
+      hasCustomFabricTexture: false,
       hasAny: false,
     });
 
@@ -446,5 +448,91 @@ describe('recipeShare (M7 URL recipe codec & localStorage auto-save)', () => {
     expect(restoredText?.accentColor).toBe('#FFFDF7');
     expect(restoredText?.flipX).toBeUndefined();
     expect(decoded.recipe.builtinOverlay?.presetId).toBe('holo_prism');
+  });
+
+  it('round-trips flat fabric border & polka_dot pattern while tracking active custom_texture usage as non-shareable', () => {
+    let design = createTemplateDesign('ribbon_ita', ['#E87996', '#5B3A82', '#F3C969']);
+    design = updateRibbonBorderConfig(design, {
+      outerLace: true,
+      ribbonLayers: 'fabric',
+      innerTrim: 'lace',
+    });
+
+    const fabricTex = {
+      objectUrl: 'blob:http://localhost/tweed-pattern',
+      fileName: 'tweed.png',
+      naturalWidth: 256,
+      naturalHeight: 256,
+      tileScale: 1.2,
+    };
+
+    // 若尚未將任何邊框或緞帶配件設為 custom_texture，已上傳暫存的自訂紋理不應計入不可分享清單
+    expect(countNonShareableCustomLayers(design, null, fabricTex)).toEqual({
+      customDecorCount: 0,
+      hasCustomOverlay: false,
+      hasCustomFabricTexture: false,
+      hasAny: false,
+    });
+
+    // 邊框套用 custom_texture → 計入不可分享清單；蝴蝶結套用水玉圓點 → 可完整寫入連結
+    const withCustomOnBorder: CardDesignState = {
+      ...design,
+      borderSegments: design.borderSegments.map((s) =>
+        s.id === 'ribbon_outer' ? { ...s, pattern: 'custom_texture' } : s
+      ),
+      decorItems: design.decorItems.map((i) =>
+        i.instanceId === 'bow-1' ? { ...i, pattern: 'polka_dot' } : i
+      ),
+    };
+    expect(
+      countNonShareableCustomLayers(withCustomOnBorder, null, fabricTex)
+    ).toEqual({
+      customDecorCount: 0,
+      hasCustomOverlay: false,
+      hasCustomFabricTexture: true,
+      hasAny: true,
+    });
+
+    // 緞帶配件套用 custom_texture（即便邊框為傳統素色緞帶）也同樣計入不可分享清單
+    const withCustomOnBow: CardDesignState = {
+      ...updateRibbonBorderConfig(design, { ribbonLayers: 1 }),
+      decorItems: design.decorItems.map((i) =>
+        i.instanceId === 'bow-1' ? { ...i, accentPattern: 'custom_texture' } : i
+      ),
+    };
+    expect(
+      countNonShareableCustomLayers(withCustomOnBow, null, fabricTex)
+    ).toEqual({
+      customDecorCount: 0,
+      hasCustomOverlay: false,
+      hasCustomFabricTexture: true,
+      hasAny: true,
+    });
+
+    const encoded = encodeRecipeToParam({
+      design: withCustomOnBorder,
+      supportSeedHex: '#E87996',
+      supportSeedSource: 'extracted',
+      activePaletteStyleId: 'idol_stage',
+    });
+    const decoded = decodeRecipeFromParam(encoded);
+    expect(decoded.ok).toBe(true);
+    if (!decoded.ok) return;
+
+    expect(decoded.recipe.design.ribbonBorderConfig).toEqual({
+      outerLace: true,
+      ribbonLayers: 'fabric',
+      innerTrim: 'lace',
+    });
+    const restoredOuter = decoded.recipe.design.borderSegments.find(
+      (s) => s.id === 'ribbon_outer'
+    );
+    expect(restoredOuter?.label).toBe('平布套邊框');
+    // custom_texture 不寫入分享連結，安全退回預設素色（undefined）
+    expect(restoredOuter?.pattern).toBeUndefined();
+    // polka_dot（~d）完整無損還原
+    expect(
+      decoded.recipe.design.decorItems.find((i) => i.instanceId === 'bow-1')?.pattern
+    ).toBe('polka_dot');
   });
 });

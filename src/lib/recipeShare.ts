@@ -26,6 +26,7 @@ import type {
   AccessoryTypeId,
   BuiltinOverlayPresetId,
   CardDesignState,
+  CustomFabricTextureState,
   CustomOverlayState,
   CustomTextFontId,
   DecorItemInstance,
@@ -69,6 +70,7 @@ export type DecodeRecipeResult =
 export interface NonShareableCustomSummary {
   customDecorCount: number;
   hasCustomOverlay: boolean;
+  hasCustomFabricTexture: boolean;
   hasAny: boolean;
 }
 
@@ -193,11 +195,12 @@ const CODE_TO_TEXT_FONT: Record<string, CustomTextFontId> = {
   s: 'serif',
 };
 
-const PATTERN_TO_CODE: Record<Exclude<RibbonPatternId, 'solid'>, string> = {
+const PATTERN_TO_CODE: Partial<Record<RibbonPatternId, string>> = {
   gold_edge: 'g',
   plaid: 'p',
   gingham: 'k',
   stripe: 't',
+  polka_dot: 'd',
   sheer_organdy: 'o',
 };
 
@@ -206,6 +209,7 @@ const CODE_TO_PATTERN: Record<string, RibbonPatternId> = {
   p: 'plaid',
   k: 'gingham',
   t: 'stripe',
+  d: 'polka_dot',
   o: 'sheer_organdy',
 };
 
@@ -216,8 +220,9 @@ function encodeHexWithPattern(
 ): string {
   const cleanHex = stripHashHex(hex, fallback);
   const norm = normalizeRibbonPattern(pattern);
-  if (norm === 'solid') return cleanHex;
-  return `${cleanHex}~${PATTERN_TO_CODE[norm]}`;
+  const code = PATTERN_TO_CODE[norm];
+  if (!code) return cleanHex;
+  return `${cleanHex}~${code}`;
 }
 
 function parseHexWithPattern(raw: string | undefined): {
@@ -241,7 +246,8 @@ function isDefaultRibbonBorderConfig(cfg: RibbonBorderConfig): boolean {
 
 function encodeRibbonBorderConfig(cfg: RibbonBorderConfig): string {
   const lace = cfg.outerLace ? '1' : '0';
-  const layers = cfg.ribbonLayers === 2 ? '2' : '1';
+  const layers =
+    cfg.ribbonLayers === 2 ? '2' : cfg.ribbonLayers === 'fabric' ? 'f' : '1';
   const trim = cfg.innerTrim === 'none' ? 'n' : cfg.innerTrim === 'lace' ? 'l' : 's';
   return `${lace}${layers}${trim}`;
 }
@@ -251,7 +257,8 @@ function decodeRibbonBorderConfig(raw: string | undefined): RibbonBorderConfig {
     return { ...DEFAULT_RIBBON_BORDER_CONFIG };
   }
   const outerLace = raw[0] === '1';
-  const ribbonLayers: 1 | 2 = raw[1] === '2' ? 2 : 1;
+  const ribbonLayers: RibbonBorderConfig['ribbonLayers'] =
+    raw[1] === '2' ? 2 : raw[1] === 'f' ? 'fabric' : 1;
   const innerTrim =
     raw[2] === 'n' ? 'none' : raw[2] === 'l' ? 'lace' : 'satin';
   return { outerLace, ribbonLayers, innerTrim };
@@ -304,16 +311,27 @@ function decodeAsciiBase64Url(encoded: string): string | null {
 /** 統計畫板上無法寫入網址之本機上傳圖片數量（內建透明片可正常隨網址分享，不計入） */
 export function countNonShareableCustomLayers(
   design: CardDesignState,
-  customOverlay: CustomOverlayState | null
+  customOverlay: CustomOverlayState | null,
+  customFabricTexture: CustomFabricTextureState | null = null
 ): NonShareableCustomSummary {
   const customDecorCount = design.decorItems.filter(
     (item) => item.typeId === 'custom_image'
   ).length;
   const hasCustomOverlay = Boolean(customOverlay && !customOverlay.presetId);
+  const usesCustomTextureOnBoard =
+    design.borderSegments.some((seg) => seg.pattern === 'custom_texture') ||
+    design.decorItems.some(
+      (item) =>
+        item.pattern === 'custom_texture' || item.accentPattern === 'custom_texture'
+    );
+  const hasCustomFabricTexture = Boolean(
+    usesCustomTextureOnBoard && customFabricTexture
+  );
   return {
     customDecorCount,
     hasCustomOverlay,
-    hasAny: customDecorCount > 0 || hasCustomOverlay,
+    hasCustomFabricTexture,
+    hasAny: customDecorCount > 0 || hasCustomOverlay || hasCustomFabricTexture,
   };
 }
 
@@ -344,8 +362,9 @@ export function encodeRecipeToParam(payload: SharedRecipePayload): string {
       const color = encodeHexWithPattern(item.color, item.pattern, 'E87996');
       const accentHex = item.accentColor ? parseHex6(item.accentColor) : null;
       const accentPat = normalizeRibbonPattern(item.accentPattern);
+      const accentPatShareable = Boolean(PATTERN_TO_CODE[accentPat]);
       const accentToken =
-        accentHex || accentPat !== 'solid'
+        accentHex || accentPatShareable
           ? encodeHexWithPattern(accentHex ?? '#FFFFFF', accentPat, 'FFFFFF')
           : '';
       const def = ACCESSORY_REGISTRY[item.typeId];

@@ -183,4 +183,102 @@ test.describe('Milestone 12.5 創作手感、自訂配件套色、自訂文字�
 
     expect(errors).toEqual([]);
   });
+
+  test('單件換色 6 款材質列（含水玉與自訂材質展開／收合）、緞帶與平布套共用自訂紋理與匯出 PNG', async ({
+    page,
+  }, testInfo) => {
+    test.skip(
+      testInfo.project.name !== 'desktop-chromium',
+      '材質列、自訂紋理與匯出完整驗證'
+    );
+
+    const errors = attachErrorCollector(page);
+    await page.goto('/');
+    await waitForStudioReady(page);
+
+    const decorSvg = page.locator('svg[aria-label="B8 硬卡套裝飾圖層"]');
+
+    // 1. 開啟底層大蕾絲與內圈細蕾絲，邊框工具欄不應再出現自訂布套上傳介面
+    await visibleOf(page.getByRole('button', { name: '開啟', exact: true })).click();
+    await visibleOf(page.getByRole('button', { name: '細蕾絲', exact: true })).click();
+    await expect(
+      decorSvg.locator('g[data-border-segment="ribbon_lace_skirt"]')
+    ).toBeVisible();
+    await expect(
+      decorSvg.locator('g[data-border-segment="ribbon_inner"]')
+    ).toBeVisible();
+
+    // 點選單層緞帶邊框 → 進入單件換色，檢查 6 款精簡材質列（無滾金線與條紋）
+    await decorSvg
+      .locator('g[data-border-segment="ribbon_outer"]')
+      .click({ position: { x: 25, y: 120 }, force: true });
+
+    for (const label of ['素色', '學院格', '棋盤格', '水玉', '雪紡', '自訂']) {
+      await expect(
+        visibleOf(page.getByRole('button', { name: label, exact: true }))
+      ).toBeVisible();
+    }
+    await expect(page.getByRole('button', { name: '滾金線', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: '條紋', exact: true })).toHaveCount(0);
+    await expect(page.locator('[data-custom-texture-drawer="true"]')).toHaveCount(0);
+
+    // 2. 點選「水玉」→ 褶皺緞帶套用水玉圓點花紋且不展開自訂上傳列
+    await visibleOf(page.getByRole('button', { name: '水玉', exact: true })).click();
+    await expect(
+      decorSvg.locator('pattern[id^="rp-border-ribbon_outer-polka_dot-"]')
+    ).toHaveCount(1);
+    await expect(page.locator('[data-custom-texture-drawer="true"]')).toHaveCount(0);
+
+    // 3. 點選「自訂」→ 向下展開上傳與縮放介面，上傳紋理直接套用於褶皺緞帶
+    await visibleOf(page.getByRole('button', { name: '自訂', exact: true })).click();
+    const drawer = visibleOf(page.locator('[data-custom-texture-drawer="true"]'));
+    await expect(drawer).toBeVisible();
+
+    const textureInput = drawer.locator('input[aria-label="上傳自訂材質紋理圖片"]');
+    await textureInput.setInputFiles({
+      name: 'tweed-swatch.png',
+      mimeType: 'image/png',
+      buffer: createTransparentStickerPng(),
+    });
+
+    await expect(
+      decorSvg.locator('pattern[id^="rp-border-ribbon_outer-custom-"]')
+    ).toHaveCount(1);
+    const scaleSlider = visibleOf(page.getByLabel('調整自訂材質紋理大小'));
+    await expect(scaleSlider).toBeVisible();
+    await scaleSlider.fill('1.6');
+    await expect(visibleOf(page.getByText('160%'))).toBeVisible();
+
+    // 4. 切換中層為「布套」→ 自動保留自訂材質紋理並無縫套用於平布套邊框
+    await visibleOf(page.getByRole('button', { name: '布套', exact: true })).click();
+    await expect(
+      decorSvg.locator('g[aria-label="選取固定邊框：平布套邊框"]')
+    ).toBeVisible();
+    await expect(
+      decorSvg.locator('pattern[id^="rp-border-ribbon_outer-custom-"]')
+    ).toHaveCount(1);
+
+    // 5. 匯出 PNG 設計圖與分享隱私提示（提醒 1 張自訂材質紋理不寫入連結）
+    await page.getByRole('button', { name: '匯出' }).click();
+    await page.getByRole('menuitem', { name: /匯出設計圖 \(PNG\)/ }).click();
+    await expect(page.locator('img[alt*="設計圖 PNG"]')).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(page.getByText(/1 張自訂材質紋理/)).toBeVisible();
+    await page.getByRole('button', { name: '關閉視窗' }).click();
+
+    // 6. 移除自訂紋理 → 回到未上傳狀態；切換至「素色」→ 上傳列自動收合
+    await visibleOf(page.getByRole('button', { name: '移除自訂材質紋理圖' })).click();
+    await expect(
+      decorSvg.locator('pattern[id^="rp-border-ribbon_outer-custom-"]')
+    ).toHaveCount(0);
+    await expect(
+      visibleOf(page.getByRole('button', { name: '上傳材質紋理圖' }))
+    ).toBeVisible();
+
+    await visibleOf(page.getByRole('button', { name: '素色', exact: true })).click();
+    await expect(page.locator('[data-custom-texture-drawer="true"]')).toHaveCount(0);
+
+    expect(errors).toEqual([]);
+  });
 });

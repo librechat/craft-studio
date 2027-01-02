@@ -12,9 +12,11 @@ import {
 import {
   computeAspectFitBox,
   CUSTOM_ACCESSORY_BASE_BOX,
+  rasterizeTextureTileDataUrl,
   renderTintedImageCanvas,
 } from '@/lib/imageTint';
 import { collectTopDesignSwatches } from '@/lib/materialResolver';
+import { toCustomTextureContext } from '@/lib/ribbonPatterns';
 import { resolveWatermarkHost } from '@/lib/siteOrigin';
 import {
   buildOrderedCanvasItemChunks,
@@ -25,6 +27,7 @@ import type {
   CanvasBackgroundId,
   CardDesignState,
   CustomAccessoryAsset,
+  CustomFabricTextureState,
   CustomOverlayState,
   PhotoTransform,
 } from '@/types/canvas';
@@ -49,6 +52,7 @@ export interface ExportBlueprintInput {
   activePalette: ColorPalette;
   customAssets?: Record<string, CustomAccessoryAsset>;
   customOverlay?: CustomOverlayState | null;
+  customFabricTexture?: CustomFabricTextureState | null;
   /** CP7：同步當前畫布背景至設計圖匯出底色（暖米格紋／深藍毛絨／墨綠毛絨／純白棚拍） */
   canvasBg?: CanvasBackgroundId;
   /** 保留欄位供既有呼叫端向下相容（材料清單已集中整合至 1:1 A4 描圖底紙） */
@@ -222,6 +226,7 @@ export async function renderBlueprintPng(
     activePalette,
     customAssets = {},
     customOverlay = null,
+    customFabricTexture = null,
     canvasBg = 'craft_mat',
     watermarkSite = resolveWatermarkHost(),
     locale = DEFAULT_LOCALE,
@@ -233,14 +238,30 @@ export async function renderBlueprintPng(
   const isVelvetBg = isNavyVelvet || isForestVelvet;
   const isPureWhiteBg = canvasBg === 'pure_white';
 
-  // 1. 平行載入：使用者本機小卡圖 + 分層純淨 SVG + 統一 Z-Index 交錯區塊（向量／自訂貼紙）+ 全版透明片
+  // 1. 平行載入：使用者本機小卡圖 + 分層純淨 SVG（含內嵌 DataURL 自訂材質，零 blob: URL）+ 統一 Z-Index 交錯區塊 + 全版透明片
   const carrier = resolveCarrierGeometry(design.carrierId);
+  let resolvedTexture = customFabricTexture;
+  if (resolvedTexture && !resolvedTexture.dataUrl) {
+    const texImg = await loadImageElement(resolvedTexture.objectUrl).catch(() => null);
+    if (texImg) {
+      resolvedTexture = {
+        ...resolvedTexture,
+        dataUrl: rasterizeTextureTileDataUrl(texImg, 256),
+      };
+    }
+  }
+  const customTextureCtx = toCustomTextureContext(resolvedTexture, {
+    requireDataUrl: true,
+  });
   const { borderDecorSvg, borderShadowSvg, itemShadowSvg, bleed } =
-    buildTwoLayerSvgStrings(design, carrier.exportBleed, carrier);
+    buildTwoLayerSvgStrings(design, carrier.exportBleed, carrier, {
+      customTexture: customTextureCtx,
+    });
   const orderedChunks = buildOrderedCanvasItemChunks(
     design,
     carrier.exportBleed,
-    carrier
+    carrier,
+    { customTexture: customTextureCtx }
   );
 
   const usedCustomAssetIds = Array.from(

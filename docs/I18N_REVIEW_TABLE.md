@@ -192,6 +192,7 @@
 | `inspector.optOn` | 開啟 | あり | 있음 | On |
 | `inspector.optSingle` | 單層 | 1重 | 1단 | 1-Layer |
 | `inspector.optDual` | 雙層 | 2重 | 2단 | 2-Layer |
+| `inspector.optFabric` | 布套 | 布カバー | 패브릭 | Fabric |
 | `inspector.optSatin` | 細緞帶 | 細リボン | 리본 | Satin |
 | `inspector.optLace` | 細蕾絲 | 細レース | 레이스 | Lace |
 | `inspector.creamSingleBtn` | 單色擠花 | 単色絞り | 단색 크림 | Single-Color |
@@ -295,6 +296,13 @@
 | `palette.ribbonPatternTitle` | 緞帶花色／紋理 | リボン柄・素材感 | 리본 패턴 / 원단 | Ribbon Pattern & Fabric |
 | `palette.ribbonPatternHint` | 即時預覽並同步匯出 | リアルタイム反映＆画像保存対応 | 실시간 미리보기 및 내보내기 연동 | Shown in live preview & exports |
 | `palette.ribbonPatternChannelHint` | 目前套用於「{channel}」 | 適用先：「{channel}」 | 적용 부위: "{channel}" | Editing "{channel}" |
+| `palette.customTextureTitle` | 自訂材質紋理 | カスタム柄画像 | 커스텀 패턴 이미지 | Custom Texture |
+| `palette.customTextureUploadBtn` | 上傳材質紋理圖 | 柄画像を読み込む | 패턴 이미지 업로드 | Upload Texture Image |
+| `palette.customTextureChangeBtn` | 更換 | 変更 | 변경 | Change |
+| `palette.customTextureRemoveAria` | 移除自訂材質紋理圖 | カスタム柄画像を削除 | 커스텀 패턴 이미지 제거 | Remove custom texture image |
+| `palette.customTextureScaleLabel` | 紋理縮放 | 柄サイズ | 패턴 크기 | Pattern Scale |
+| `palette.customTextureScaleAria` | 調整自訂材質紋理大小 | カスタム柄のサイズを調整 | 커스텀 패턴 크기 조절 | Adjust custom texture scale |
+| `palette.customTextureInputAria` | 上傳自訂材質紋理圖片 | カスタム柄画像を読み込む | 커스텀 패턴 이미지 업로드 | Upload custom texture image |
 | `palette.groupRecipeColors` | 應援配方 | 推し配色 | 배색 레시피 | Palette |
 | `palette.groupCardColors` | 小卡主色 | トレカ抽出 | 포카 추출색 | Card Colors |
 | `palette.commonColorsTitle` | 常用色 | 定番色 | 자주 쓰는 색 | Essentials |
@@ -302,7 +310,7 @@
 | `palette.applyCommonAria` | 套用{name} {hex} | {name} ({hex}) を適用 | {name} ({hex}) 적용 | Apply {name} {hex} |
 | `palette.applyRecipeColorTitle` | 套用應援配方 {name} ({hex}) | 推し配色 {name} ({hex}) を適用 | 배색 레시피 {name} ({hex}) 적용 | Apply palette color {name} ({hex}) |
 | `palette.applyCardColorTitle` | 套用小卡主色 {index} ({hex}) | トレカ抽出色 {index} ({hex}) を適用 | 포카 추출색 {index} ({hex}) 적용 | Apply card color {index} ({hex}) |
-| `palette.customPartToggleBtn` | 自訂 | カスタム | 직접 | Custom |
+| `palette.customPartToggleBtn` | 自訂色 | 色指定 | 색지정 | Hex |
 | `palette.customPartToggleTitle` | 開啟自訂色盤與最近自訂色 | カラーピッカーと履歴を開く | 직접 색상 선택 및 최근 색상 열기 | Open custom hex picker and recent colors |
 | `palette.customPartTitle` | 自訂色碼 | カスタム HEX | 직접 HEX | Custom Hex |
 | `palette.customPartPickerAria` | 選擇此部件自訂顏色 | パーツの色を選択 | 선택 파츠 색상 선택 | Pick custom color for this part |
@@ -366,6 +374,7 @@
 | `exportModal.nonShareableWarning` | 注意：畫板上的 {detail} 屬本機檔案，基於隱私不會寫入分享網址；其餘風格、配色與內建配件皆會完整還原。 | ※ {detail} はローカル画像のためURLには含まれません。その他の枠・配色・収録パーツはすべて復元されます。 | 참고: {detail}은(는) 로컬 파일이므로 개인정보 보호상 링크에 포함되지 않습니다. 나머지 배치와 배색은 그대로 복원됩니다. | Note: {detail} won't be included in the link (local files stay private). Your built-in frame, colors & charms will still load. |
 | `exportModal.nonShareableDecor` | {count} 件自訂上傳配件 | カスタム画像パーツ {count} 点 | 커스텀 파츠 {count}개 | {count} custom charm(s) |
 | `exportModal.nonShareableOverlay` | 1 張自訂上傳透明片 | カスタムクリアシート 1 枚 | 커스텀 필름 1장 | 1 custom overlay |
+| `exportModal.nonShareableFabric` | 1 張自訂材質紋理 | カスタム柄画像 1 枚 | 커스텀 패턴 이미지 1장 | 1 custom texture image |
 | `exportModal.recipeLinkLabel` | 同款配方網址 | 再現用レシピURL | 레시피 공유 링크 | Shareable Recipe URL |
 | `exportModal.copyRecipeBtn` | 複製配方連結 | URLコピー | 링크 복사 | Copy Link |
 | `exportModal.copiedShort` | 已複製 | コピー済 | 복사됨 | Copied |
@@ -486,6 +495,8 @@
 | `materials.ribbonOuterSinglePrefix` | 寬版 | 幅広 | 와이드 | Wide |
 | `materials.ribbonOuterName` | {prefix}打褶緞帶裙邊（{pattern}{color}） | {prefix}フリルリボン（{pattern}{color}） | {prefix} 프릴 리본 ({pattern}{color}) | {prefix} Pleated Ribbon ({pattern}{color}) |
 | `materials.ribbonOuterQty` | 手摺約 90cm（買 1 碼 · 現成褶 60cm） | 平リボン約 95cm（1m 目安・フリル済 60cm） | 직접 주름잡기 약 95cm (1마·1m / 기성 프릴 60cm) | ~1 yd / 95 cm (~60 cm if pre-pleated) |
+| `materials.fabricBorderName` | 平布套包邊布料（{pattern}{color}） | 生地・布カバー（{pattern}{color}） | 패브릭 커버 원단 ({pattern}{color}) | Flat Fabric Cover Cloth ({pattern}{color}) |
+| `materials.fabricBorderQty` | 約 15×20cm 拼布／小花布 1 塊 | 約 15×20cm カットクロス（1 枚） | 약 15×20cm 컷 원단 1장 | ~15×20 cm fabric swatch (1 pc) |
 | `materials.ribbonMidName` | 內層疊加緞帶裙邊（{pattern}{color}） | 内側重ねフリルリボン（{pattern}{color}） | 안쪽 레이어드 프릴 리본 ({pattern}{color}) | Inner Pleated Ribbon ({pattern}{color}) |
 | `materials.ribbonMidQty` | 手摺約 85cm（買 1 碼 · 現成褶 55cm） | 平リボン約 85cm（1m 目安・フリル済 55cm） | 직접 주름잡기 약 85cm (1마·1m / 기성 프릴 55cm) | ~1 yd / 85 cm (~55 cm if pre-pleated) |
 | `materials.innerSatinName` | 內側細緞帶滾邊（{pattern}{color}） | 内枠細サテンリボン（{pattern}{color}） | 안쪽 얇은 새틴 리본 마감 ({pattern}{color}) | Inner Narrow Satin Ribbon ({pattern}{color}) |
@@ -519,8 +530,10 @@
 | `errors.invalidPhotoFile` | 請選擇圖片檔案（支援 JPG、PNG、WebP 等格式） | 画像ファイル（JPG / PNG / WebP など）を選択してください。 | 이미지 파일(JPG, PNG, WebP 등)을 선택해 주세요. | Please select an image file (JPG, PNG, WebP, etc.). |
 | `errors.invalidCustomAccessoryFile` | 自定義配件僅支援圖片檔（推薦去背 PNG / WebP / SVG） | カスタムパーツは透過 PNG / WebP / SVG 画像に対応しています。 | 커스텀 파츠는 이미지 파일(투명 PNG / WebP / SVG 권장)만 지원합니다. | Custom charms require an image file (transparent PNG / WebP / SVG recommended). |
 | `errors.invalidOverlayFile` | 全版透明片僅支援圖片檔（推薦透明背景 PNG / WebP / SVG） | クリアシートは画像ファイル（透過 PNG / WebP / SVG 推奨）に対応しています。 | 투명 필름은 이미지 파일(투명 PNG / WebP / SVG 권장)만 지원합니다. | Clear overlays require an image file (transparent PNG / WebP / SVG recommended). |
+| `errors.invalidFabricFile` | 自訂材質僅支援圖片檔（JPG / PNG / WebP） | カスタム柄は画像ファイル（JPG / PNG / WebP など）に対応しています。 | 커스텀 패턴은 이미지 파일(JPG / PNG / WebP)만 지원합니다. | Custom textures require an image file (JPG / PNG / WebP). |
 | `errors.customAccessoryLoadFailed` | 自定義配件圖片讀取失敗，請確認檔案未損毀。 | カスタムパーツ画像の読み込みに失敗しました。 | 커스텀 파츠 이미지를 불러오지 못했습니다. | Couldn't load the custom charm image. Please check the file and try again. |
 | `errors.overlayLoadFailed` | 透明片圖片讀取失敗，請確認檔案未損毀。 | クリアシート画像の読み込みに失敗しました。 | 투명 필름 이미지를 불러오지 못했습니다. | Couldn't load the overlay image. Please check the file and try again. |
+| `errors.fabricLoadFailed` | 自訂材質圖片讀取失敗，請確認檔案未損毀。 | カスタム柄画像の読み込みに失敗しました。 | 커스텀 패턴 이미지를 불러오지 못했습니다. | Couldn't load the custom texture image. Please check the file and try again. |
 | `errors.extractFailed` | 取色過程發生錯誤，已套用預設應援色票。 | 色抽出に失敗したため、デフォルト配色を適用しました。 | 색상 추출 중 오류가 발생해 기본 배색을 적용했습니다. | Couldn't pull colors from the image. Applied the default palette instead. |
 | `errors.exportFailed` | 設計圖合成失敗，請重新嘗試。 | レシピ画像の生成に失敗しました。もう一度お試しください。 | 도안 이미지 합성에 실패했습니다. 다시 시도해 주세요. | Failed to generate design card PNG. Please try again. |
 | `errors.stencilFailed` | 1:1 描圖底紙產生失敗，請重新嘗試。 | 1:1 配置ガイド台紙の生成に失敗しました。もう一度お試しください。 | 1:1 A4 가이드 생성에 실패했습니다. 다시 시도해 주세요. | Failed to generate the 1:1 A4 placement guide. Please try again. |
@@ -561,7 +574,7 @@
 | `plaid` | 學院格紋 / `學院格` | タータンチェック / `タータン` | 타탄 체크 / `타탄` | Tartan Plaid / `Plaid` |
 | `gingham` | 棋盤格 / `棋盤格` | ギンガムチェック / `ギンガム` | 깅엄 체크 / `깅엄` | Gingham / `Gingham` |
 | `stripe` | 條紋 / `條紋` | ストライプ / `ストライプ` | 스트라이프 / `줄무늬` | Striped / `Stripe` |
-| `sheer_organdy` | 微透雪紡 / `微透雪紡` | シアーオーガンジー / `シアー` | 시스루 오간자 / `오간자` | Sheer Organza / `Sheer` |
+| `sheer_organdy` | 微透雪紡 / `雪紡` | シアーオーガンジー / `シアー` | 시스루 오간자 / `오간자` | Sheer Organza / `Sheer` |
 
 ### 3.3 內建透明片（3 款）
 

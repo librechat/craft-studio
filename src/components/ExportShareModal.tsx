@@ -271,6 +271,7 @@ export function ExportShareModal({
       ? format(em.nonShareableDecor, { count: nonShareableSummary.customDecorCount })
       : null,
     nonShareableSummary.hasCustomOverlay ? em.nonShareableOverlay : null,
+    nonShareableSummary.hasCustomFabricTexture ? em.nonShareableFabric : null,
   ]
     .filter(Boolean)
     .join(' / ');

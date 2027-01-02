@@ -24,6 +24,7 @@ import {
   getLocalizedDecorItemLabel,
 } from '@/i18n';
 import { useI18n } from '@/i18n/I18nProvider';
+import { toCustomTextureContext } from '@/lib/ribbonPatterns';
 import {
   clampOverlayZoom,
   clampPhotoZoom,
@@ -45,6 +46,7 @@ import type {
   CanvasBackgroundId,
   CardDesignState,
   CustomAccessoryAsset,
+  CustomFabricTextureState,
   CustomOverlayState,
   InnerLayerControlMode,
   PhotoTransform,
@@ -61,6 +63,7 @@ interface B8StageProps {
   design: CardDesignState;
   customAssets: Record<string, CustomAccessoryAsset>;
   customOverlay: CustomOverlayState | null;
+  customFabricTexture?: CustomFabricTextureState | null;
   innerControlMode: InnerLayerControlMode;
   photoTransform: PhotoTransform;
   photoNaturalSize: { width: number; height: number };
@@ -162,6 +165,7 @@ export function B8Stage({
   design,
   customAssets,
   customOverlay,
+  customFabricTexture = null,
   innerControlMode,
   photoTransform,
   photoNaturalSize,
@@ -208,9 +212,16 @@ export function B8Stage({
     () => getCarrierInnerSlotPercents(carrier),
     [carrier]
   );
+  const customTextureCtx = useMemo(
+    () => toCustomTextureContext(customFabricTexture),
+    [customFabricTexture]
+  );
   const renderModel = useMemo(
-    () => buildTwoLayerRenderModel(design, carrier),
-    [carrier, design]
+    () =>
+      buildTwoLayerRenderModel(design, carrier, {
+        customTexture: customTextureCtx,
+      }),
+    [carrier, customTextureCtx, design]
   );
 
   // 點擊選單外部或按 Esc 關閉角落畫布背景選單

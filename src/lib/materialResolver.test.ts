@@ -168,4 +168,19 @@ describe('materialResolver', () => {
     expect(hexes.slice(0, 3)).toContain('#112233');
     expect(hexes).not.toContain('#778899');
   });
+
+  it('resolves flat fabric cover material name and swatch size when ribbonLayers is "fabric"', () => {
+    let design = createTemplateDesign('ribbon_ita', ['#E87996', '#2E4374', '#E6BE5A']);
+    design = updateRibbonBorderConfig(design, {
+      outerLace: true,
+      ribbonLayers: 'fabric',
+      innerTrim: 'satin',
+    });
+
+    const list = resolveMaterialSummary(design);
+    const fabricMat = list.find((m) => m.id === 'mat-border-ribbon-outer');
+    expect(fabricMat?.itemName).toContain('平布套包邊布料');
+    expect(fabricMat?.quantityHint).toContain('15×20cm');
+    expect(list.some((m) => m.id === 'mat-border-ribbon-mid')).toBe(false);
+  });
 });

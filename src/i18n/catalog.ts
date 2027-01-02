@@ -196,11 +196,23 @@ const RIBBON_PATTERN_CATALOG: Record<
     ko: { name: '스트라이프', shortName: '줄무늬', description: '깔끔한 투톤 스트라이프 리본' },
     en: { name: 'Striped', shortName: 'Stripe', description: 'Crisp two-tone varsity stripe ribbon' },
   },
+  polka_dot: {
+    'zh-TW': { name: '水玉圓點', shortName: '水玉', description: '可愛復古交錯圓點水玉印花材質' },
+    ja: { name: '水玉ドット', shortName: '水玉', description: '可愛いクラシカルな水玉ドット柄' },
+    ko: { name: '도트 무늬', shortName: '도트', description: '귀여운 클래식 물방울 도트 패턴' },
+    en: { name: 'Polka Dot', shortName: 'Dots', description: 'Classic playful white polka-dot pattern' },
+  },
   sheer_organdy: {
-    'zh-TW': { name: '微透雪紡', shortName: '微透雪紡', description: '輕盈半透歐根紗／雪紡材質（隱約透出底色）' },
+    'zh-TW': { name: '微透雪紡', shortName: '雪紡', description: '輕盈半透歐根紗／雪紡材質（隱約透出底色）' },
     ja: { name: 'シアーオーガンジー', shortName: 'シアー', description: '下地がふんわり透ける軽やかオーガンジー' },
     ko: { name: '시스루 오간자', shortName: '오간자', description: '은은하게 비치는 가벼운 시스루 오간자' },
     en: { name: 'Sheer Organza', shortName: 'Sheer', description: 'Translucent airy organza ribbon' },
+  },
+  custom_texture: {
+    'zh-TW': { name: '自訂材質', shortName: '自訂', description: '上傳本機布料或花紋圖片自由鋪排' },
+    ja: { name: 'カスタム柄', shortName: 'カスタム', description: '手元の生地や柄画像を読み込んで適用' },
+    ko: { name: '커스텀 원단', shortName: '커스텀', description: '내 원단·패턴 이미지를 올려 자유롭게 적용' },
+    en: { name: 'Custom Texture', shortName: 'Custom', description: 'Upload your own fabric or pattern image' },
   },
 };
 
@@ -789,6 +801,7 @@ export function getLocalizedBorderSegmentLabel(
   locale: Locale,
   ribbonConfig?: RibbonBorderConfig
 ): string {
+  const isFabric = ribbonConfig?.ribbonLayers === 'fabric';
   const isDual = (ribbonConfig?.ribbonLayers ?? 1) === 2;
   const isInnerLace = ribbonConfig?.innerTrim === 'lace';
 
@@ -799,19 +812,26 @@ export function getLocalizedBorderSegmentLabel(
       ko: '바깥 와이드 레이스 프릴',
       en: 'Outer Lace Ruffle',
     },
-    ribbon_outer: isDual
+    ribbon_outer: isFabric
       ? {
-          'zh-TW': '外層緞帶裙邊',
-          ja: '外側フリルリボン',
-          ko: '바깥층 프릴 리본',
-          en: 'Outer Pleated Ribbon',
+          'zh-TW': '平布套邊框',
+          ja: '布カバー枠',
+          ko: '패브릭 프레임',
+          en: 'Flat Fabric Frame',
         }
-      : {
-          'zh-TW': '外側粗緞帶裙邊',
-          ja: '幅広フリルリボン',
-          ko: '와이드 프릴 리본',
-          en: 'Wide Pleated Ribbon',
-        },
+      : isDual
+        ? {
+            'zh-TW': '外層緞帶裙邊',
+            ja: '外側フリルリボン',
+            ko: '바깥층 프릴 리본',
+            en: 'Outer Pleated Ribbon',
+          }
+        : {
+            'zh-TW': '外側粗緞帶裙邊',
+            ja: '幅広フリルリボン',
+            ko: '와이드 프릴 리본',
+            en: 'Wide Pleated Ribbon',
+          },
     ribbon_mid: {
       'zh-TW': '內層緞帶裙邊',
       ja: '内側重ねフリルリボン',

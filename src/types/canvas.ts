@@ -56,26 +56,51 @@ export interface CarrierGeometry {
 /** 向下相容別名（所有新程式碼建議直接使用 CarrierGeometry） */
 export type B8Geometry = CarrierGeometry;
 
-/** 緞帶花色／紋理樣式（套用於絲帶邊框之緞帶分區與緞帶類配件） */
+/** 緞帶／布套花色與材質樣式（套用於絲帶邊框分區與緞帶類配件；gold_edge／stripe 保留向後相容舊連結） */
 export type RibbonPatternId =
   | 'solid'
   | 'gold_edge'
   | 'plaid'
   | 'gingham'
   | 'stripe'
-  | 'sheer_organdy';
+  | 'polka_dot'
+  | 'sheer_organdy'
+  | 'custom_texture';
 
 /** 絲帶卡套最內圈滾邊款式（無／細緞帶／細蕾絲） */
 export type RibbonInnerTrimStyle = 'none' | 'satin' | 'lace';
 
-/** 絲帶痛卡套三層可組合邊框設定（Milestone 8.7） */
+/** 絲帶卡套中層樣式（單層緞帶裙／雙層緞帶裙／平布套邊框） */
+export type RibbonMiddleStyle = 1 | 2 | 'fabric';
+
+/** 絲帶痛卡套三層可組合邊框設定（Milestone 8.7＋布套擴充） */
 export interface RibbonBorderConfig {
   /** 底層｜大蕾絲裙邊（選配，超出 B8 卡套外緣） */
   outerLace: boolean;
-  /** 中層｜緞帶裙邊（必選：1 單層 或 2 雙層疊加） */
-  ribbonLayers: 1 | 2;
+  /** 中層｜緞帶裙或平布套（必選：1 單層、2 雙層、或 'fabric' 無皺褶平布套） */
+  ribbonLayers: RibbonMiddleStyle;
   /** 最內圈｜細帶滾邊（選配：不壓邊／細緞帶／細蕾絲） */
   innerTrim: RibbonInnerTrimStyle;
+}
+
+/** 自訂上傳材質紋理（可用於平布套與所有緞帶邊框／配件；僅存於瀏覽器記憶體與本機 IndexedDB，絕不上傳伺服器） */
+export interface CustomFabricTextureState {
+  objectUrl: string;
+  /** 離屏縮放之內嵌 DataURL（供 SVG <pattern> 與 Canvas 2D 匯出 100% 離線渲染，絕不嵌入 blob: URL） */
+  dataUrl?: string;
+  fileName: string;
+  naturalWidth: number;
+  naturalHeight: number;
+  /** 紋理磚塊縮放倍率（0.4..2.5，預設 1） */
+  tileScale: number;
+}
+
+/** 傳遞給向量渲染引擎（邊框與緞帶類配件）之自訂材質上下文 */
+export interface CustomTextureRenderContext {
+  href: string;
+  naturalWidth: number;
+  naturalHeight: number;
+  tileScale: number;
 }
 
 /** 固定底層邊框分區（不可移動，但支援分部分獨立換色與緞帶花色） */
@@ -272,7 +297,10 @@ export interface AccessoryDefinition {
   deprecated?: boolean;
   /** 新增同款配件時預設的邊緣安全落點（避開中央 65% 臉部區） */
   spawnSlots: Array<{ x: number; y: number; rotation: number }>;
-  renderDecor: (item: DecorItemInstance) => string;
+  renderDecor: (
+    item: DecorItemInstance,
+    options?: { customTexture?: CustomTextureRenderContext | null }
+  ) => string;
   renderShadow: (item: DecorItemInstance) => string;
 }
 

@@ -29,6 +29,7 @@ import { sanitizeCustomStickerText } from '@/lib/customTextSticker';
 import {
   computeAspectFitBox,
   CUSTOM_ACCESSORY_BASE_BOX,
+  rasterizeTextureTileDataUrl,
   renderTintedImageCanvas,
 } from '@/lib/imageTint';
 import { resolveMaterialSummary } from '@/lib/materialResolver';
@@ -36,7 +37,7 @@ import {
   buildSinglePageA4PdfBlob,
   jpegDataUrlToBytes,
 } from '@/lib/pdfBuilder';
-import { hoistSvgDefs } from '@/lib/ribbonPatterns';
+import { hoistSvgDefs, toCustomTextureContext } from '@/lib/ribbonPatterns';
 import { resolveWatermarkHost } from '@/lib/siteOrigin';
 import {
   buildOrderedCanvasItemChunks,
@@ -47,6 +48,7 @@ import type {
   CardDesignState,
   CarrierGeometry,
   CustomAccessoryAsset,
+  CustomFabricTextureState,
   CustomOverlayState,
   PhotoTransform,
 } from '@/types/canvas';
@@ -91,6 +93,7 @@ export interface StencilExportInput {
   activePalette: ColorPalette;
   customAssets?: Record<string, CustomAccessoryAsset>;
   customOverlay?: CustomOverlayState | null;
+  customFabricTexture?: CustomFabricTextureState | null;
   colorMode?: StencilColorMode;
   watermarkSite?: string;
   locale?: Locale;
@@ -412,6 +415,7 @@ export async function renderB8StencilSheet(
     activePalette,
     customAssets = {},
     customOverlay = null,
+    customFabricTexture = null,
     colorMode = 'color_faint',
     watermarkSite = resolveWatermarkHost(),
     locale = DEFAULT_LOCALE,
@@ -428,13 +432,29 @@ export async function renderB8StencilSheet(
   const paletteInfo = getLocalizedPaletteInfo(activePalette, locale);
   const placements = buildStencilPlacementRows(design, customAssets, carrier, locale);
 
-  // 平行載入：分層純淨 SVG + 統一 Z-Index 交錯區塊（含出血邊）、（選用）本機小卡圖、自定義配件圖與全版透明片
+  // 平行載入：分層純淨 SVG（含內嵌 DataURL 自訂材質，零 blob: URL）+ 統一 Z-Index 交錯區塊（含出血邊）、（選用）本機小卡圖、自定義配件圖與全版透明片
+  let resolvedTexture = customFabricTexture;
+  if (resolvedTexture && !resolvedTexture.dataUrl) {
+    const texImg = await loadImageElement(resolvedTexture.objectUrl).catch(() => null);
+    if (texImg) {
+      resolvedTexture = {
+        ...resolvedTexture,
+        dataUrl: rasterizeTextureTileDataUrl(texImg, 256),
+      };
+    }
+  }
+  const customTextureCtx = toCustomTextureContext(resolvedTexture, {
+    requireDataUrl: true,
+  });
   const { borderDecorSvg, borderShadowSvg, itemShadowSvg, bleed } =
-    buildTwoLayerSvgStrings(design, carrier.exportBleed, carrier);
+    buildTwoLayerSvgStrings(design, carrier.exportBleed, carrier, {
+      customTexture: customTextureCtx,
+    });
   const orderedChunks = buildOrderedCanvasItemChunks(
     design,
     carrier.exportBleed,
-    carrier
+    carrier,
+    { customTexture: customTextureCtx }
   );
 
   const usedCustomAssetIds = Array.from(
