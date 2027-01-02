@@ -231,6 +231,8 @@ export const JA_MESSAGES: Messages = {
     customRecipeHint: '下の3色をタップ、または HEX 入力で調整',
     customRecipeSlotPickerAria: 'カスタム配色 {ratio}% の色を選択',
     customRecipeSlotHexAria: 'カスタム配色 {ratio}% の HEX を入力',
+    customRecipeEyedropperAria: 'スポイトで {ratio}% の色を取得',
+    customRecipePickingHint: '取得中：好きな色をタップして {ratio}% に反映',
     copyHexTitle: 'クリックで {hex} をコピー',
     copiedBadge: 'コピー済',
     ratioPrimary: 'メイン 60%',

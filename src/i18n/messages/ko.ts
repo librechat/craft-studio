@@ -231,6 +231,8 @@ export const KO_MESSAGES: Messages = {
     customRecipeHint: '아래 3칸을 눌러 60 / 30 / 10 색상을 직접 수정하세요',
     customRecipeSlotPickerAria: '직접 배색 {ratio}% 색상 선택',
     customRecipeSlotHexAria: '직접 배색 {ratio}% HEX 입력',
+    customRecipeEyedropperAria: '스포이드로 {ratio}% 색상 추출',
+    customRecipePickingHint: '추출 중: 원하는 색상을 탭해 {ratio}%에 적용',
     copyHexTitle: '클릭하여 {hex} 복사',
     copiedBadge: '복사됨',
     ratioPrimary: '메인 60%',

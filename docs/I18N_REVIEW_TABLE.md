@@ -264,6 +264,8 @@
 | `palette.customRecipeHint` | 點下方三格色塊或輸入 Hex 直接微調 60 / 30 / 10 配方 | 下の3色をタップ、または HEX 入力で調整 | 아래 3칸을 눌러 60 / 30 / 10 색상을 직접 수정하세요 | Tap the 3 swatches below or enter hex codes to customize |
 | `palette.customRecipeSlotPickerAria` | 選擇自訂配方 {ratio}% 顏色 | カスタム配色 {ratio}% の色を選択 | 직접 배색 {ratio}% 색상 선택 | Pick {ratio}% custom recipe color |
 | `palette.customRecipeSlotHexAria` | 輸入自訂配方 {ratio}% Hex 色碼 | カスタム配色 {ratio}% の HEX を入力 | 직접 배색 {ratio}% HEX 입력 | Enter {ratio}% custom recipe hex |
+| `palette.customRecipeEyedropperAria` | 吸色管直接吸取 {ratio}% 顏色 | スポイトで {ratio}% の色を取得 | 스포이드로 {ratio}% 색상 추출 | Eyedropper for {ratio}% color |
+| `palette.customRecipePickingHint` | 吸色中：點任一色票直接填入 {ratio}% | 取得中：好きな色をタップして {ratio}% に反映 | 추출 중: 원하는 색상을 탭해 {ratio}%에 적용 | Picking: tap any swatch to fill {ratio}% |
 | `palette.copyHexTitle` | 點擊複製色碼 {hex} | クリックで {hex} をコピー | 클릭하여 {hex} 복사 | Click to copy {hex} |
 | `palette.copiedBadge` | 已複製 | コピー済 | 복사됨 | Copied |
 | `palette.ratioPrimary` | 主色 60% | メイン 60% | 메인 60% | Main 60% |

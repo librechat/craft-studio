@@ -234,6 +234,8 @@ export interface Messages {
     customRecipeHint: string;
     customRecipeSlotPickerAria: string;
     customRecipeSlotHexAria: string;
+    customRecipeEyedropperAria: string;
+    customRecipePickingHint: string;
     copyHexTitle: string;
     copiedBadge: string;
     ratioPrimary: string;

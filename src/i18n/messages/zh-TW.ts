@@ -231,6 +231,8 @@ export const ZH_TW_MESSAGES: Messages = {
     customRecipeHint: '點下方三格色塊或輸入 Hex 直接微調 60 / 30 / 10 配方',
     customRecipeSlotPickerAria: '選擇自訂配方 {ratio}% 顏色',
     customRecipeSlotHexAria: '輸入自訂配方 {ratio}% Hex 色碼',
+    customRecipeEyedropperAria: '吸色管直接吸取 {ratio}% 顏色',
+    customRecipePickingHint: '吸色中：點任一色票直接填入 {ratio}%',
     copyHexTitle: '點擊複製色碼 {hex}',
     copiedBadge: '已複製',
     ratioPrimary: '主色 60%',

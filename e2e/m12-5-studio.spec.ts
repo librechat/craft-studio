@@ -169,6 +169,18 @@ test.describe('Milestone 12.5 創作手感、自訂配件套色、自訂文字�
     await visibleOf(page.getByRole('button', { name: '刪除收藏配方 舞台粉金' })).click();
     await expect(savedToggle).toContainText('0/5');
 
+    // 驗證自訂配方：各色格為獨立吸色管鈕（非雙層 input[type="color"]），點下方快選色票可直接填入選中格
+    await visibleOf(page.getByRole('button', { name: /自訂配方/ })).click();
+    await expect(
+      visibleOf(page.getByRole('button', { name: '吸色管直接吸取 60% 顏色' }))
+    ).toBeVisible();
+    const quickStrip = visibleOf(page.locator('[data-custom-recipe-quick-strip="true"]'));
+    await expect(quickStrip).toBeVisible();
+    await quickStrip.getByRole('button', { name: /#D4AF37/ }).click();
+    await expect(
+      visibleOf(page.getByLabel('輸入自訂配方 60% Hex 色碼'))
+    ).toHaveValue('#D4AF37');
+
     expect(errors).toEqual([]);
   });
 });

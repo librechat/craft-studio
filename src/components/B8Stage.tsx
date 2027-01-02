@@ -750,16 +750,16 @@ export function B8Stage({
         )}
       </div>
 
-      {/* 載體置中容器（上方留足安全呼吸距，不被角落按鈕貼近干擾） */}
-      <div className="flex min-h-0 w-full flex-1 items-center justify-center pt-5 pb-2 lg:flex-none lg:py-4">
+      {/* 載體置中容器（上下預留外層大蕾絲外擴空間，不被頂欄或縮放條遮擋） */}
+      <div className="flex min-h-0 w-full flex-1 items-center justify-center py-7 lg:flex-none lg:py-6">
         <div
           style={{
             aspectRatio: `${carrier.outerRatio.width} / ${carrier.outerRatio.height}`,
           }}
           className={`relative lg:h-auto lg:max-h-none lg:w-[296px] lg:max-w-[296px] ${
             isToolsCollapsed
-              ? 'h-full max-h-[480px] w-auto max-w-[310px]'
-              : 'h-full max-h-[360px] w-auto max-w-[272px] sm:max-h-[410px] sm:max-w-[300px]'
+              ? 'h-full max-h-[430px] w-auto max-w-[300px]'
+              : 'h-full max-h-[308px] w-auto max-w-[258px] sm:max-h-[390px] sm:max-w-[292px]'
           }`}
         >
         {/* 以目前主色渲染柔光底暈 */}
@@ -1402,7 +1402,7 @@ export function B8Stage({
       {/* 工作區下方常駐精簡縮放列（自動跟隨明／暗絨布背景保持一致質感） */}
       <div
         onClick={(e) => e.stopPropagation()}
-        className={`flex w-full max-w-[448px] shrink-0 items-center gap-2 rounded-xl border px-2.5 py-1.5 text-[11px] shadow-2xs transition-colors lg:mt-7 lg:rounded-2xl lg:px-3 lg:py-2 ${
+        className={`relative z-20 flex w-full max-w-[448px] shrink-0 items-center gap-2 rounded-xl border px-2.5 py-1.5 text-[11px] shadow-2xs transition-colors lg:mt-6 lg:rounded-2xl lg:px-3 lg:py-2 ${
           isDarkStage
             ? 'border-white/15 bg-zinc-900/85 text-zinc-100'
             : 'border-zinc-200/80 bg-white/95 text-zinc-700'

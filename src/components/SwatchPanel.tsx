@@ -45,6 +45,10 @@ import {
 import { useI18n } from '@/i18n/I18nProvider';
 import { classifyMaterialColor } from '@/lib/colorEngine';
 import { getContrastingTextHex, hexToRgb } from '@/lib/colorExtractor';
+import {
+  pickScreenColorHex,
+  supportsNativeEyeDropper,
+} from '@/lib/eyeDropper';
 import { clampTintStrength } from '@/lib/imageTint';
 import {
   buildRibbonPatternPreviewSvg,
@@ -271,6 +275,38 @@ export function SwatchPanel({
   const [savedNameDraft, setSavedNameDraft] = useState<string>('');
   const [appliedSavedId, setAppliedSavedId] = useState<string | null>(null);
   const [curatedMood, setCuratedMood] = useState<CuratedPaletteMood>('sweet');
+  const [activeCustomSlot, setActiveCustomSlot] = useState<0 | 1 | 2>(0);
+  const [eyedropperSlot, setEyedropperSlot] = useState<0 | 1 | 2 | null>(null);
+  const activePickingSlot = isCustomRecipeActive ? eyedropperSlot : null;
+
+  const applyCustomSlotColor = (slotIdx: 0 | 1 | 2, hex: string) => {
+    const upper = hex.toUpperCase();
+    setCustomRecipeDrafts((prev) => {
+      const copy: [string, string, string] = [...prev];
+      copy[slotIdx] = upper;
+      return copy;
+    });
+    onChangeCustomRecipeColor(slotIdx, upper);
+  };
+
+  /**
+   * 自訂配方單一色格「吸色管」點擊處理：
+   * - Chrome / Edge 安全網域：直接啟動原生 EyeDropper 放大鏡，點畫面任意色票或小卡直接吸色，免開第二層調色盤；
+   * - Safari / Firefox / 行動端：切換站內吸色模式，再點任意色票（小卡主色／常用色）直接吸入該格。
+   */
+  const handleCustomSlotPipetteClick = async (slotIdx: 0 | 1 | 2) => {
+    setActiveCustomSlot(slotIdx);
+    if (supportsNativeEyeDropper()) {
+      setEyedropperSlot(slotIdx);
+      const picked = await pickScreenColorHex();
+      setEyedropperSlot(null);
+      if (picked) {
+        applyCustomSlotColor(slotIdx, picked);
+      }
+      return;
+    }
+    setEyedropperSlot((prev) => (prev === slotIdx ? null : slotIdx));
+  };
 
   // 自訂配方 3 格 Hex 輸入草稿（與 activePalette 同步）
   const activeHexTuple: [string, string, string] = [
@@ -355,6 +391,96 @@ export function SwatchPanel({
     window.setTimeout(() => {
       setAppliedSavedId((curr) => (curr === entry.id ? null : curr));
     }, 1100);
+  };
+
+  const renderCustomRecipeQuickStrip = () => {
+    const activeSwatch = activeRoles[activeCustomSlot];
+    if (!activeSwatch) return null;
+    const isPicking = activePickingSlot !== null;
+    const targetSlot = activePickingSlot ?? activeCustomSlot;
+    const targetRatio = activeRoles[targetSlot]?.ratio ?? 60;
+
+    return (
+      <div
+        data-custom-recipe-quick-strip="true"
+        className="mt-2 flex flex-col gap-1.5 border-t border-rose-200/70 pt-2"
+      >
+        {isPicking && (
+          <p className="text-[10px] font-bold text-rose-600">
+            {format(pm.customRecipePickingHint, { ratio: targetRatio })}
+          </p>
+        )}
+        <div className="flex items-center gap-1">
+          <span className="shrink-0 rounded-md bg-rose-500 px-1 py-0.5 font-mono text-[9px] font-bold text-white">
+            {targetRatio}%
+          </span>
+          <div className="flex min-w-0 flex-1 items-center justify-between gap-[3px] py-0.5">
+            {swatches.slice(0, 3).map((sw, i) => (
+              <button
+                key={`cr-ext-${sw.id}`}
+                type="button"
+                onClick={() => {
+                  applyCustomSlotColor(targetSlot, sw.hex);
+                  setEyedropperSlot(null);
+                }}
+                title={format(pm.applyCardColorTitle, {
+                  index: i + 1,
+                  hex: sw.hex,
+                })}
+                aria-label={format(pm.applyCardColorTitle, {
+                  index: i + 1,
+                  hex: sw.hex,
+                })}
+                className="h-4.5 w-4.5 shrink-0 cursor-pointer rounded-full border border-black/20 shadow-2xs transition hover:scale-110 active:scale-95"
+                style={{ backgroundColor: sw.hex }}
+              />
+            ))}
+            <span aria-hidden="true" className="h-3.5 w-px shrink-0 bg-rose-200" />
+            {CRAFT_COMMON_SWATCHES.map((sw) => {
+              const locCommon = getLocalizedCommonSwatch(sw.hex, locale);
+              return (
+                <button
+                  key={`cr-common-${sw.hex}`}
+                  type="button"
+                  onClick={() => {
+                    applyCustomSlotColor(targetSlot, sw.hex);
+                    setEyedropperSlot(null);
+                  }}
+                  title={format(pm.applyCommonAria, {
+                    name: locCommon.name,
+                    hex: sw.hex,
+                  })}
+                  aria-label={format(pm.applyCommonAria, {
+                    name: locCommon.name,
+                    hex: sw.hex,
+                  })}
+                  className="h-4.5 w-4.5 shrink-0 cursor-pointer rounded-full border border-black/20 shadow-2xs transition hover:scale-110 active:scale-95"
+                  style={{ background: sw.sheen }}
+                />
+              );
+            })}
+          </div>
+          <label
+            title={format(pm.customRecipeSlotPickerAria, { ratio: targetRatio })}
+            className="relative flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-full border border-zinc-300 bg-gradient-to-tr from-rose-300 via-amber-200 to-sky-300 text-zinc-800 shadow-2xs transition hover:scale-110"
+          >
+            <Palette className="h-3 w-3" />
+            <input
+              type="color"
+              value={activeRoles[targetSlot]?.hex ?? '#E87996'}
+              onChange={(e) => {
+                applyCustomSlotColor(targetSlot, e.target.value);
+                setEyedropperSlot(null);
+              }}
+              aria-label={format(pm.customRecipeSlotPickerAria, {
+                ratio: targetRatio,
+              })}
+              className="sr-only"
+            />
+          </label>
+        </div>
+      </div>
+    );
   };
 
   const renderSavedRecipesBody = () => {
@@ -729,6 +855,11 @@ export function SwatchPanel({
                       key={`m-seed-${swatch.id}`}
                       type="button"
                       onClick={() => {
+                        if (activePickingSlot !== null) {
+                          applyCustomSlotColor(activePickingSlot, swatch.hex);
+                          setEyedropperSlot(null);
+                          return;
+                        }
                         setShowCustomSeedEditor(false);
                         onSelectExtractedSeed(swatch);
                       }}
@@ -794,42 +925,55 @@ export function SwatchPanel({
                 </div>
               )}
 
-              {/* 自訂配方 3 色直調列（僅切換到第 6 格自訂配方時展開） */}
+              {/* 自訂配方 3 色直調列（點格切換焦點、吸色管直接吸色免跳雙重調色盤，底下附小卡主色＋常用色快選列） */}
               {isCustomRecipeActive && (
-                <div className="grid grid-cols-3 gap-1.5 rounded-xl border border-rose-200 bg-rose-50/40 p-1.5">
-                  {activeRoles.map((swatch, roleIdx) => {
-                    const idx = roleIdx as 0 | 1 | 2;
-                    return (
-                      <label
-                        key={`m-cust-rec-${swatch.role}`}
-                        className="flex cursor-pointer items-center justify-between rounded-lg border border-black/10 px-2 py-1 text-[10px] font-bold"
-                        style={{
-                          backgroundColor: swatch.hex,
-                          color: swatch.recommendedTextHex,
-                        }}
-                      >
-                        <span>{swatch.ratio}%</span>
-                        <Pipette className="h-3 w-3" />
-                        <input
-                          type="color"
-                          value={swatch.hex}
-                          onChange={(e) => {
-                            const next = e.target.value.toUpperCase();
-                            setCustomRecipeDrafts((prev) => {
-                              const copy: [string, string, string] = [...prev];
-                              copy[idx] = next;
-                              return copy;
-                            });
-                            onChangeCustomRecipeColor(idx, next);
+                <div className="rounded-xl border border-rose-200 bg-rose-50/40 p-1.5">
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {activeRoles.map((swatch, roleIdx) => {
+                      const idx = roleIdx as 0 | 1 | 2;
+                      const isSlotSelected = activeCustomSlot === idx;
+                      const isSlotPicking = activePickingSlot === idx;
+                      return (
+                        <div
+                          key={`m-cust-rec-${swatch.role}`}
+                          onClick={() => setActiveCustomSlot(idx)}
+                          className={`flex cursor-pointer items-center justify-between rounded-lg border px-2 py-1 text-[10px] font-bold transition ${
+                            isSlotSelected
+                              ? 'border-rose-500 ring-2 ring-rose-300/80'
+                              : 'border-black/10'
+                          }`}
+                          style={{
+                            backgroundColor: swatch.hex,
+                            color: swatch.recommendedTextHex,
                           }}
-                          aria-label={format(pm.customRecipeSlotPickerAria, {
-                            ratio: swatch.ratio,
-                          })}
-                          className="sr-only"
-                        />
-                      </label>
-                    );
-                  })}
+                        >
+                          <span>{swatch.ratio}%</span>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void handleCustomSlotPipetteClick(idx);
+                            }}
+                            aria-pressed={isSlotPicking}
+                            aria-label={format(pm.customRecipeEyedropperAria, {
+                              ratio: swatch.ratio,
+                            })}
+                            title={format(pm.customRecipeEyedropperAria, {
+                              ratio: swatch.ratio,
+                            })}
+                            className={`flex h-5 w-5 cursor-pointer items-center justify-center rounded-md transition ${
+                              isSlotPicking
+                                ? 'bg-rose-500 text-white ring-2 ring-white'
+                                : 'bg-black/15 hover:bg-black/25'
+                            }`}
+                          >
+                            <Pipette className="h-3 w-3" />
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  {renderCustomRecipeQuickStrip()}
                 </div>
               )}
 
@@ -1039,6 +1183,11 @@ export function SwatchPanel({
                       key={swatch.id}
                       type="button"
                       onClick={() => {
+                        if (activePickingSlot !== null) {
+                          applyCustomSlotColor(activePickingSlot, swatch.hex);
+                          setEyedropperSlot(null);
+                          return;
+                        }
                         setShowCustomSeedEditor(false);
                         onSelectExtractedSeed(swatch);
                       }}
@@ -1211,16 +1360,20 @@ export function SwatchPanel({
                     );
 
                     if (isCustomRecipeActive) {
+                      const isSlotSelected = activeCustomSlot === idx;
+                      const isSlotPicking = activePickingSlot === idx;
                       return (
                         <div
                           key={swatch.role}
-                          className="flex flex-col overflow-hidden rounded-xl border border-rose-200 bg-white"
+                          onClick={() => setActiveCustomSlot(idx)}
+                          className={`flex cursor-pointer flex-col overflow-hidden rounded-xl border bg-white transition ${
+                            isSlotSelected
+                              ? 'border-rose-500 ring-2 ring-rose-200'
+                              : 'border-rose-200 hover:border-rose-300'
+                          }`}
                         >
-                          <label
-                            title={format(pm.customRecipeSlotPickerAria, {
-                              ratio: swatch.ratio,
-                            })}
-                            className="relative flex h-9 w-full cursor-pointer items-center justify-between px-1.5"
+                          <div
+                            className="relative flex h-9 w-full items-center justify-between px-1.5"
                             style={{
                               backgroundColor: swatch.hex,
                               color: swatch.recommendedTextHex,
@@ -1229,25 +1382,28 @@ export function SwatchPanel({
                             <span className="font-mono text-[10px] font-bold">
                               {swatch.ratio}%
                             </span>
-                            <Pipette className="h-3 w-3 opacity-90" />
-                            <input
-                              type="color"
-                              value={swatch.hex}
-                              onChange={(e) => {
-                                const next = e.target.value.toUpperCase();
-                                setCustomRecipeDrafts((prev) => {
-                                  const copy: [string, string, string] = [...prev];
-                                  copy[idx] = next;
-                                  return copy;
-                                });
-                                onChangeCustomRecipeColor(idx, next);
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                void handleCustomSlotPipetteClick(idx);
                               }}
-                              aria-label={format(pm.customRecipeSlotPickerAria, {
+                              aria-pressed={isSlotPicking}
+                              aria-label={format(pm.customRecipeEyedropperAria, {
                                 ratio: swatch.ratio,
                               })}
-                              className="sr-only"
-                            />
-                          </label>
+                              title={format(pm.customRecipeEyedropperAria, {
+                                ratio: swatch.ratio,
+                              })}
+                              className={`flex h-5.5 w-5.5 cursor-pointer items-center justify-center rounded-md transition ${
+                                isSlotPicking
+                                  ? 'bg-rose-500 text-white ring-2 ring-white'
+                                  : 'bg-black/15 hover:bg-black/25'
+                              }`}
+                            >
+                              <Pipette className="h-3 w-3" />
+                            </button>
+                          </div>
                           <div className="flex flex-col gap-0.5 px-1.5 py-1">
                             <input
                               type="text"
@@ -1257,6 +1413,7 @@ export function SwatchPanel({
                               aria-label={format(pm.customRecipeSlotHexAria, {
                                 ratio: swatch.ratio,
                               })}
+                              onFocus={() => setActiveCustomSlot(idx)}
                               onChange={(e) => {
                                 const raw = e.target.value.toUpperCase();
                                 const prefixed = raw.startsWith('#') ? raw : `#${raw}`;
@@ -1326,6 +1483,8 @@ export function SwatchPanel({
                     );
                   })}
                 </div>
+
+                {isCustomRecipeActive && renderCustomRecipeQuickStrip()}
               </div>
 
               {/* 固定每排 3 組（3×2 網格）：5 套演算法配方 ＋ 第 6 格「自訂配方」 */}

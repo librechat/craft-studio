@@ -46,7 +46,7 @@ describe('stencilExport (M5 1:1 physical B8 A4 stencil geometry)', () => {
     // 頂部蝴蝶結在 viewBox x=190 (正中央) → 實體 76mm / 2 = 38.0 mm
     expect(rows[0].index).toBe(1);
     expect(rows[0].xMm).toBeCloseTo(38.0, 1);
-    expect(rows[0].yMm).toBeCloseTo(6.8, 1); // 34 * 0.2 = 6.8 mm
+    expect(rows[0].yMm).toBeCloseTo(5.2, 1); // 26 * 0.2 = 5.2 mm
     expect(rows[0].colorName.length).toBeGreaterThan(0);
     expect(rows[0].scalePct).toBe(100);
   });

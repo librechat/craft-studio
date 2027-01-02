@@ -231,6 +231,8 @@ export const EN_MESSAGES: Messages = {
     customRecipeHint: 'Tap the 3 swatches below or enter hex codes to customize',
     customRecipeSlotPickerAria: 'Pick {ratio}% custom recipe color',
     customRecipeSlotHexAria: 'Enter {ratio}% custom recipe hex',
+    customRecipeEyedropperAria: 'Eyedropper for {ratio}% color',
+    customRecipePickingHint: 'Picking: tap any swatch to fill {ratio}%',
     copyHexTitle: 'Click to copy {hex}',
     copiedBadge: 'Copied',
     ratioPrimary: 'Main 60%',
