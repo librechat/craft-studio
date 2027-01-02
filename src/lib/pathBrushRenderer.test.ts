@@ -17,6 +17,7 @@ import {
   getNearestPathBrushWidthPreset,
   getPathBrushScaleForPreset,
   getWorldCurvePoints,
+  isStraightPathBrush,
   PATH_BRUSH_TYPE_IDS,
   PATH_BRUSH_WIDTH_PRESETS,
   renderPathBrushDecor,
@@ -58,8 +59,10 @@ describe('pathBrushRenderer (Milestone 12.6 Phase 1 兩點拉弧路徑筆刷)', 
     expect(laceDrag.control.y).toBe(100);
   });
 
-  it('全 6 款路徑筆刷符合純白黑邊校準、零禁用標籤、細中粗三段預設、支援單雙邊蕾絲與緞帶花色／自訂材質', () => {
-    expect(PATH_BRUSH_TYPE_IDS).toHaveLength(6);
+  it('全 7 款路徑筆刷（含兩點直線紙膠帶）符合純白黑邊校準、零禁用標籤、細中粗三段預設與花色／自訂材質', () => {
+    expect(PATH_BRUSH_TYPE_IDS).toHaveLength(7);
+    expect(isStraightPathBrush('sticker_washi_tape')).toBe(true);
+    expect(isStraightPathBrush('brush_pearl_chain')).toBe(false);
     expect(PATH_BRUSH_WIDTH_PRESETS).toEqual([
       { id: 'thin', scale: 1 },
       { id: 'medium', scale: 1.5 },
@@ -143,6 +146,23 @@ describe('pathBrushRenderer (Milestone 12.6 Phase 1 兩點拉弧路徑筆刷)', 
       if (typeId === 'brush_ribbon_flat') {
         expect(coloredDecor).toContain(sampleTex.href);
         expect(coloredDecor).not.toContain('blob:');
+      }
+      if (typeId === 'sticker_washi_tape') {
+        // 即使傳入彎曲控制點，紙膠帶仍須強制維持兩點直線（中點＝起終點平均）
+        const attemptedCurve = updateDecorCurvePath(
+          res.design,
+          item.instanceId,
+          { x: 40, y: 100 },
+          { x: 190, y: 240 },
+          { x: 340, y: 100 }
+        );
+        const straightened = attemptedCurve.decorItems.find(
+          (i) => i.instanceId === item.instanceId
+        )!;
+        const pts = getWorldCurvePoints(straightened);
+        expect(pts.control.x).toBeCloseTo(190, 1);
+        expect(pts.control.y).toBeCloseTo(100, 1);
+        expect(pts.midpoint.y).toBeCloseTo(100, 1);
       }
 
       // 驗證整合進 buildTwoLayerSvgStrings 根層 <defs> 提升與無 NaN

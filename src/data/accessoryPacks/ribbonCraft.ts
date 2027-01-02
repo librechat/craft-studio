@@ -312,7 +312,7 @@ export const RIBBON_CRAFT_ACCESSORIES: Record<
     typeId: 'bijou_brooch',
     name: '寶石花盤扣',
     shortName: '寶石扣',
-    group: 'gems_pearls',
+    group: 'charms_metals',
     category: 'ribbon_ita',
     materialCategory: 'rhinestone_strip',
     defaultScale: 1,

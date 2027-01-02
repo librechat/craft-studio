@@ -60,8 +60,8 @@ test.describe('Milestone 12.5 創作手感、自訂配件套色、自訂文字�
     await visibleOf(page.getByRole('button', { name: '原色', exact: true })).click();
     await expect(visibleOf(page.getByText('原圖色彩'))).toBeVisible();
 
-    // 3. CP5：從貼紙與應援文字新增自訂文字貼紙 → 編輯器直接於「貼紙與應援文字」展開、僅提供 圓體／黑體／明體 三款字型，且禁用水平翻轉
-    await visibleOf(page.getByRole('button', { name: /貼紙與應援文字/ })).click();
+    // 3. CP5：從「應援文字」分類新增自訂文字貼紙 → 編輯器直接展開、僅提供 圓體／黑體／明體 三款字型，且禁用水平翻轉
+    await visibleOf(page.getByRole('button', { name: /應援文字/ })).click();
     await visibleOf(page.getByRole('button', { name: '新增一個 自訂文字貼紙' })).click();
     await expect(page.locator('[data-flip-handle="true"]')).toHaveCount(0);
     await expect(page.getByRole('button', { name: '手寫', exact: true })).toHaveCount(0);

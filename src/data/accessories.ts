@@ -29,16 +29,15 @@ export interface AccessoryGroupDefinition {
   shortLabel: string;
 }
 
-/** 配件庫可摺疊分類定義（含 M12.6 兩點拉弧筆刷與全部熱門配件類） */
+/** 配件庫可摺疊分類定義（含 M12.6 兩點拉弧筆刷、散點印章與 5 大精簡造型分類） */
 export const ACCESSORY_GROUPS: AccessoryGroupDefinition[] = [
   { id: 'path_brushes', label: '拉弧筆刷（兩點繪製）', shortLabel: '拉弧筆刷' },
+  { id: 'scatter_stamps', label: '散點印章（點擊放置）', shortLabel: '散點印章' },
   { id: 'ribbons_chains', label: '蝴蝶結與緞帶', shortLabel: '蝴蝶結' },
-  { id: 'gems_pearls', label: '珍珠、水鑽與皇冠', shortLabel: '珠鑽皇冠' },
   { id: 'wings_headwear', label: '翅膀與頭飾', shortLabel: '翅膀頭飾' },
   { id: 'fruits_sweets', label: '水果與甜點', shortLabel: '水果甜點' },
-  { id: 'nature_transparent', label: '花卉、貝殼與透明件', shortLabel: '花貝透明' },
-  { id: 'charms_metals', label: '愛心、星星與金屬吊飾', shortLabel: '吊飾金屬' },
-  { id: 'stickers_deco', label: '貼紙與應援文字', shortLabel: '貼紙文字' },
+  { id: 'charms_metals', label: '吊飾與珠寶', shortLabel: '吊飾珠寶' },
+  { id: 'stickers_deco', label: '應援文字', shortLabel: '文字' },
 ];
 
 /**
@@ -230,18 +229,19 @@ export const ACCESSORY_REGISTRY: Record<AccessoryTypeId, AccessoryDefinition> = 
     },
   },
 
-  /** 4. 立體愛心配件（日系漫畫澎澎果凍愛心） */
+  /** 4. 立體愛心配件（日系漫畫澎澎果凍愛心，散點印章款） */
   cream_heart: {
     typeId: 'cream_heart',
     name: '立體愛心',
-    shortName: '立體愛心',
-    group: 'charms_metals',
+    shortName: '立體心',
+    group: 'scatter_stamps',
     category: 'cream_glue',
     materialCategory: 'resin_charms',
     defaultScale: 1,
-    maxCount: 6,
+    maxCount: 10,
     hitRadius: 30,
     previewViewBox: '-36 -34 72 68',
+    isScatterStamp: true,
     spawnSlots: [
       { x: 320, y: 112, rotation: 14 },
       { x: 60, y: 394, rotation: -14 },
@@ -273,18 +273,19 @@ export const ACCESSORY_REGISTRY: Record<AccessoryTypeId, AccessoryDefinition> = 
     `,
   },
 
-  /** 5. 立體星星配件（日系漫畫圓潤五角星） */
+  /** 5. 立體星星配件（日系漫畫圓潤五角星，散點印章款） */
   cream_star: {
     typeId: 'cream_star',
     name: '立體星星',
-    shortName: '立體星星',
-    group: 'charms_metals',
+    shortName: '立體星',
+    group: 'scatter_stamps',
     category: 'cream_glue',
     materialCategory: 'resin_charms',
     defaultScale: 1,
-    maxCount: 6,
+    maxCount: 10,
     hitRadius: 30,
     previewViewBox: '-36 -36 72 72',
+    isScatterStamp: true,
     spawnSlots: [
       { x: 64, y: 438, rotation: -12 },
       { x: 320, y: 438, rotation: 16 },
@@ -320,7 +321,7 @@ export const ACCESSORY_REGISTRY: Record<AccessoryTypeId, AccessoryDefinition> = 
     typeId: 'cream_crown',
     name: '閃亮皇冠',
     shortName: '皇冠',
-    group: 'gems_pearls',
+    group: 'charms_metals',
     category: 'cream_glue',
     materialCategory: 'resin_charms',
     defaultScale: 1,
@@ -373,18 +374,19 @@ export const ACCESSORY_REGISTRY: Record<AccessoryTypeId, AccessoryDefinition> = 
     `,
   },
 
-  /** 7. 星芒貼紙組（日系少女漫閃耀四芒星群） */
+  /** 7. 星芒貼紙組（日系少女漫閃耀四芒星群，散點印章款） */
   sticker_sparkle: {
     typeId: 'sticker_sparkle',
     name: '星芒貼紙',
     shortName: '星芒',
-    group: 'stickers_deco',
+    group: 'scatter_stamps',
     category: 'korean_guka',
     materialCategory: 'deco_stickers',
     defaultScale: 1,
-    maxCount: 8,
+    maxCount: 12,
     hitRadius: 28,
     previewViewBox: '-34 -34 68 68',
+    isScatterStamp: true,
     spawnSlots: [
       { x: 326, y: 66, rotation: 8 },
       { x: 54, y: 424, rotation: -10 },
@@ -416,12 +418,12 @@ export const ACCESSORY_REGISTRY: Record<AccessoryTypeId, AccessoryDefinition> = 
     `,
   },
 
-  /** 8. 精緻蝴蝶貼紙（日系插畫鳳蝶線稿） */
+  /** 8. 精緻蝴蝶（日系插畫鳳蝶線稿，歸類於吊飾與珠寶） */
   sticker_butterfly: {
     typeId: 'sticker_butterfly',
     name: '精緻蝴蝶',
     shortName: '蝴蝶',
-    group: 'stickers_deco',
+    group: 'charms_metals',
     category: 'korean_guka',
     materialCategory: 'deco_stickers',
     defaultScale: 1,

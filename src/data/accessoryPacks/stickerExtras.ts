@@ -19,24 +19,25 @@ export const STICKER_EXTRA_ACCESSORIES: Record<
   | 'pearl_dot'
   | 'rhinestone_gem'
   | 'sticker_doodle_heart'
+  | 'sticker_music_single'
   | 'sticker_music_note'
-  | 'sticker_washi_tape'
   | 'sticker_word_cute'
   | 'sticker_word_angel',
   AccessoryDefinition
 > = {
-  /** 珍珠（單顆圓潤珍珠，可任意縮放散點補縫） */
+  /** 珍珠（單顆圓潤珍珠，散點印章高頻專用） */
   pearl_dot: {
     typeId: 'pearl_dot',
     name: '珍珠',
     shortName: '珍珠',
-    group: 'gems_pearls',
+    group: 'scatter_stamps',
     category: 'universal',
     materialCategory: 'pearl_chain',
     defaultScale: 1,
     maxCount: 16,
     hitRadius: 20,
     previewViewBox: '-24 -24 48 48',
+    isScatterStamp: true,
     spawnSlots: STICKER_SLOTS,
     renderDecor: (item) => {
       const t = buildMangaTokens(item.color, '#FFFFFF');
@@ -56,18 +57,19 @@ export const STICKER_EXTRA_ACCESSORIES: Record<
     `,
   },
 
-  /** 水鑽（切面八角閃鑽＋小星芒） */
+  /** 水鑽（切面八角閃鑽＋小星芒，散點印章高頻專用） */
   rhinestone_gem: {
     typeId: 'rhinestone_gem',
     name: '水鑽',
     shortName: '水鑽',
-    group: 'gems_pearls',
+    group: 'scatter_stamps',
     category: 'korean_guka',
     materialCategory: 'rhinestone_strip',
     defaultScale: 1,
     maxCount: 16,
     hitRadius: 22,
     previewViewBox: '-28 -28 56 56',
+    isScatterStamp: true,
     spawnSlots: STICKER_SLOTS,
     renderDecor: (item) => {
       const t = buildMangaTokens(item.color, '#FFFFFF');
@@ -83,18 +85,19 @@ export const STICKER_EXTRA_ACCESSORIES: Record<
     `,
   },
 
-  /** 塗鴉愛心（韓系手繪雙線塗鴉愛心貼紙） */
+  /** 塗鴉愛心（韓系手繪雙線塗鴉愛心貼紙，散點印章款） */
   sticker_doodle_heart: {
     typeId: 'sticker_doodle_heart',
     name: '塗鴉愛心',
     shortName: '塗鴉心',
-    group: 'stickers_deco',
+    group: 'scatter_stamps',
     category: 'korean_guka',
     materialCategory: 'deco_stickers',
     defaultScale: 1,
-    maxCount: 10,
+    maxCount: 12,
     hitRadius: 28,
     previewViewBox: '-34 -34 68 68',
+    isScatterStamp: true,
     spawnSlots: STICKER_SLOTS,
     renderDecor: (item) => {
       const t = buildMangaTokens(item.color, '#FFFFFF');
@@ -113,80 +116,69 @@ export const STICKER_EXTRA_ACCESSORIES: Record<
     `,
   },
 
-  /** 音符貼紙（可愛日系雙八分音符＋迷你單音符） */
-  sticker_music_note: {
-    typeId: 'sticker_music_note',
-    name: '音符貼紙',
-    shortName: '音符',
-    group: 'stickers_deco',
+  /** 單八分音符（可愛日系單獨八分音符 ♪，散點印章款） */
+  sticker_music_single: {
+    typeId: 'sticker_music_single',
+    name: '單八分音符',
+    shortName: '單音符',
+    group: 'scatter_stamps',
     category: 'korean_guka',
     materialCategory: 'deco_stickers',
     defaultScale: 1,
-    maxCount: 10,
-    hitRadius: 28,
-    previewViewBox: '-34 -34 68 68',
+    maxCount: 12,
+    hitRadius: 24,
+    previewViewBox: '-30 -32 60 64',
+    isScatterStamp: true,
     spawnSlots: STICKER_SLOTS,
     renderDecor: (item) => {
       const t = buildMangaTokens(item.color, '#FFFFFF');
       return `
-        <!-- 雙連八分音符（♫） -->
-        <path d="M -11 12 L -11 -16 L 17 -22 L 17 6 L 12.5 6 L 12.5 -14.5 L -6.5 -10.5 L -6.5 12 Z" fill="${t.fill}" stroke="${t.ink}" stroke-width="1.7" stroke-linejoin="round"/>
-        <ellipse cx="-14.5" cy="13.5" rx="7.8" ry="5.6" transform="rotate(-18 -14.5 13.5)" fill="${t.fill}" stroke="${t.ink}" stroke-width="1.75"/>
-        <ellipse cx="10.2" cy="8.2" rx="7.8" ry="5.6" transform="rotate(-18 10.2 8.2)" fill="${t.fill}" stroke="${t.ink}" stroke-width="1.75"/>
-        <!-- 音符符頭高光點 -->
-        <ellipse cx="-16.5" cy="11.5" rx="2.2" ry="1.2" transform="rotate(-24 -16.5 11.5)" fill="#FFFFFF"/>
-        <ellipse cx="8.2" cy="6.2" rx="2.2" ry="1.2" transform="rotate(-24 8.2 6.2)" fill="#FFFFFF"/>
-        <!-- 音符上橫槓線條 -->
-        <path d="M -7 -12 L 13.5 -16.4" stroke="${t.detailInk}" stroke-opacity="${(t.detailInkOpacity * 0.65).toFixed(2)}" stroke-width="1.2" stroke-linecap="round"/>
-        <!-- 右下迷你八分小音符點綴 -->
-        <path d="M 22 -8 L 22 -20 C 26 -19 28 -16 26.5 -13" fill="none" stroke="${t.ink}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-        <ellipse cx="19.5" cy="-7" rx="3.4" ry="2.4" transform="rotate(-16 19.5 -7)" fill="${t.fill}" stroke="${t.ink}" stroke-width="1.35"/>
+        <!-- 單獨八分音符（♪）：圓潤符頭＋直立符桿＋飄逸彎曲符尾 -->
+        <path d="M 1 13 L 1 -20 C 7 -19.5 14.5 -15 15.5 -6.5 C 16 -2.5 13.5 1 10.5 2.5 C 11.8 -2.5 10.2 -8.2 5.2 -10.5 L 5.2 13 Z" fill="${t.fill}" stroke="${t.ink}" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"/>
+        <ellipse cx="-4.2" cy="14.2" rx="8.6" ry="6.2" transform="rotate(-20 -4.2 14.2)" fill="${t.fill}" stroke="${t.ink}" stroke-width="1.8"/>
+        <!-- 符頭高光點與符尾微細漫畫折線 -->
+        <ellipse cx="-6.6" cy="12" rx="2.5" ry="1.35" transform="rotate(-26 -6.6 12)" fill="#FFFFFF"/>
+        <path d="M 5.4 -14.5 C 9.4 -13 12 -9.5 12.2 -5" fill="none" stroke="${t.detailInk}" stroke-opacity="${(t.detailInkOpacity * 0.55).toFixed(2)}" stroke-width="1.1" stroke-linecap="round"/>
       `;
     },
     renderShadow: () => `
-      <ellipse cx="-12.5" cy="16" rx="7.8" ry="5.6" transform="rotate(-18 -12.5 16)" fill="${MANGA_SHADOW_FILL}" fill-opacity="0.18"/>
-      <ellipse cx="12.2" cy="10.7" rx="7.8" ry="5.6" transform="rotate(-18 12.2 10.7)" fill="${MANGA_SHADOW_FILL}" fill-opacity="0.18"/>
-      <path d="M -9 14 L -9 -14 L 19 -20 L 19 8 L 14.5 8 L 14.5 -12.5 L -4.5 -8.5 L -4.5 14 Z" fill="${MANGA_SHADOW_FILL}" fill-opacity="0.15"/>
+      <ellipse cx="-2.2" cy="16.8" rx="8.6" ry="6.2" transform="rotate(-20 -2.2 16.8)" fill="${MANGA_SHADOW_FILL}" fill-opacity="0.18"/>
+      <path d="M 3 15.5 L 3 -17.5 C 9 -17 16.5 -12.5 17.5 -4 C 18 0 15.5 3.5 12.5 5 C 13.8 0 12.2 -5.7 7.2 -8 L 7.2 15.5 Z" fill="${MANGA_SHADOW_FILL}" fill-opacity="0.14"/>
     `,
   },
 
-  /** 紙膠帶（日系手撕鋸齒邊格紋／點點紙膠帶條） */
-  sticker_washi_tape: {
-    typeId: 'sticker_washi_tape',
-    name: '紙膠帶',
-    shortName: '紙膠帶',
-    group: 'stickers_deco',
+  /** 雙八分音符（兩個相連的八分音符 ♫，散點印章款） */
+  sticker_music_note: {
+    typeId: 'sticker_music_note',
+    name: '雙八分音符',
+    shortName: '雙音符',
+    group: 'scatter_stamps',
     category: 'korean_guka',
     materialCategory: 'deco_stickers',
     defaultScale: 1,
-    maxCount: 8,
-    hitRadius: 34,
-    previewViewBox: '-62 -28 124 56',
-    spawnSlots: [
-      { x: 66, y: 42, rotation: 0 },
-      { x: 314, y: 42, rotation: 0 },
-      { x: 66, y: 462, rotation: 0 },
-      { x: 314, y: 462, rotation: 0 },
-      { x: 190, y: 24, rotation: 0 },
-      { x: 190, y: 480, rotation: 0 },
-    ],
+    maxCount: 12,
+    hitRadius: 28,
+    previewViewBox: '-34 -34 68 68',
+    isScatterStamp: true,
+    spawnSlots: STICKER_SLOTS,
     renderDecor: (item) => {
       const t = buildMangaTokens(item.color, '#FFFFFF');
       return `
-        <!-- 手撕鋸齒兩端之和紙膠帶（實色純白／顯色精準無背景透灰） -->
-        <path d="M -52 -13 L 52 -13 L 48.5 -8 L 53 -2.5 L 49 3.5 L 52.5 9 L 49 13 L -52 13 L -48.5 8 L -53 2.5 L -49 -3.5 L -52.5 -8.5 Z" fill="${t.fill}" stroke="${t.ink}" stroke-width="1.55" stroke-linejoin="round"/>
-        <!-- 格紋細條與圓點印花 -->
-        <line x1="-45" y1="-6.5" x2="45" y2="-6.5" stroke="${t.detailInk}" stroke-opacity="${(t.detailInkOpacity * 0.35).toFixed(2)}" stroke-width="0.95"/>
-        <line x1="-45" y1="6.5" x2="45" y2="6.5" stroke="${t.detailInk}" stroke-opacity="${(t.detailInkOpacity * 0.35).toFixed(2)}" stroke-width="0.95"/>
-        <circle cx="-34" cy="0" r="2.2" fill="#FFFFFF" stroke="${t.detailInk}" stroke-opacity="0.45" stroke-width="0.8"/>
-        <circle cx="-17" cy="0" r="2.2" fill="#FFFFFF" stroke="${t.detailInk}" stroke-opacity="0.45" stroke-width="0.8"/>
-        <circle cx="0" cy="0" r="2.2" fill="#FFFFFF" stroke="${t.detailInk}" stroke-opacity="0.45" stroke-width="0.8"/>
-        <circle cx="17" cy="0" r="2.2" fill="#FFFFFF" stroke="${t.detailInk}" stroke-opacity="0.45" stroke-width="0.8"/>
-        <circle cx="34" cy="0" r="2.2" fill="#FFFFFF" stroke="${t.detailInk}" stroke-opacity="0.45" stroke-width="0.8"/>
+        <!-- 居中兩個相連八分音符（♫） -->
+        <path d="M -9 13 L -9 -15.5 L 18 -21.5 L 18 7.5 L 13.2 7.5 L 13.2 -13.5 L -4.2 -9.7 L -4.2 13 Z" fill="${t.fill}" stroke="${t.ink}" stroke-width="1.75" stroke-linejoin="round"/>
+        <ellipse cx="-13" cy="14.5" rx="8.2" ry="5.9" transform="rotate(-18 -13 14.5)" fill="${t.fill}" stroke="${t.ink}" stroke-width="1.8"/>
+        <ellipse cx="10.8" cy="9.2" rx="8.2" ry="5.9" transform="rotate(-18 10.8 9.2)" fill="${t.fill}" stroke="${t.ink}" stroke-width="1.8"/>
+        <!-- 音符符頭高光點 -->
+        <ellipse cx="-15.2" cy="12.4" rx="2.3" ry="1.25" transform="rotate(-24 -15.2 12.4)" fill="#FFFFFF"/>
+        <ellipse cx="8.6" cy="7.1" rx="2.3" ry="1.25" transform="rotate(-24 8.6 7.1)" fill="#FFFFFF"/>
+        <!-- 上橫槓細緻漫畫線條 -->
+        <path d="M -5 -11.5 L 14.2 -15.7" stroke="${t.detailInk}" stroke-opacity="${(t.detailInkOpacity * 0.65).toFixed(2)}" stroke-width="1.2" stroke-linecap="round"/>
       `;
     },
     renderShadow: () => `
-      <rect x="-50" y="-10" width="102" height="25" rx="2" fill="${MANGA_SHADOW_FILL}" fill-opacity="0.12"/>
+      <ellipse cx="-11" cy="17" rx="8.2" ry="5.9" transform="rotate(-18 -11 17)" fill="${MANGA_SHADOW_FILL}" fill-opacity="0.18"/>
+      <ellipse cx="12.8" cy="11.7" rx="8.2" ry="5.9" transform="rotate(-18 12.8 11.7)" fill="${MANGA_SHADOW_FILL}" fill-opacity="0.18"/>
+      <path d="M -7 15.5 L -7 -13 L 20 -19 L 20 10 L 15.2 10 L 15.2 -11 L -2.2 -7.2 L -2.2 15.5 Z" fill="${MANGA_SHADOW_FILL}" fill-opacity="0.15"/>
     `,
   },
 

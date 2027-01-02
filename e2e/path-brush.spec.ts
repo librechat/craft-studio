@@ -130,6 +130,22 @@ test.describe('Milestone 12.6 Phase 1：兩點拉弧路徑筆刷（跨裝置繪�
         page.locator('[data-curve-selection="true"] [data-flip-handle="true"]')
       ).toHaveCount(0);
 
+      // 繪製「紙膠帶」確認支援兩點連線拉直，且不顯示中段弧度拉點（僅保留起終兩點）
+      await visibleOf(page.locator('[data-brush-tool="sticker_washi_tape"]')).click();
+      await page.mouse.move(box!.x + box!.width * 0.14, box!.y + box!.height * 0.42);
+      await page.mouse.down();
+      await page.mouse.move(box!.x + box!.width * 0.48, box!.y + box!.height * 0.16, {
+        steps: 6,
+      });
+      await page.mouse.up();
+
+      await expect(
+        decorSvg.locator('g[data-decor-item="sticker_washi_tape-1"]')
+      ).toHaveCount(1);
+      await expect(page.locator('[data-curve-handle="start"]')).toBeVisible();
+      await expect(page.locator('[data-curve-handle="end"]')).toBeVisible();
+      await expect(page.locator('[data-curve-handle="mid"]')).toHaveCount(0);
+
       // 繪製褶皺緞帶並套用「水玉」花色＋切換「細／中／粗」三段粗細按鈕
       await visibleOf(page.locator('[data-brush-tool="brush_ribbon_pleat"]')).click();
       await page.mouse.move(box!.x + box!.width * 0.2, box!.y + box!.height * 0.14);

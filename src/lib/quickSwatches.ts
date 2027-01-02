@@ -38,6 +38,7 @@ const WHITE_BASE_ACCESSORIES: ReadonlySet<AccessoryTypeId> = new Set([
   'ribbon_lace_up',
   'wing_angel',
   'clear_bubble',
+  'clear_bubble_single',
   'clear_ice_cube',
   'clear_water_drop',
 ]);

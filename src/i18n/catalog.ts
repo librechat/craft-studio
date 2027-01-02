@@ -340,17 +340,17 @@ const ACCESSORY_GROUP_CATALOG: Record<
     ko: { label: '커브 브러시', shortLabel: '브러시' },
     en: { label: 'Curve Brushes', shortLabel: 'Brushes' },
   },
+  scatter_stamps: {
+    'zh-TW': { label: '散點印章', shortLabel: '散點印章' },
+    ja: { label: 'スタンプ配置', shortLabel: 'スタンプ' },
+    ko: { label: '스탬프 배치', shortLabel: '스탬프' },
+    en: { label: 'Scatter Stamps', shortLabel: 'Stamps' },
+  },
   ribbons_chains: {
     'zh-TW': { label: '蝴蝶結與緞帶', shortLabel: '蝴蝶結' },
     ja: { label: 'リボン・パーツ', shortLabel: 'リボン' },
     ko: { label: '리본 & 장식', shortLabel: '리본' },
     en: { label: 'Bows & Ribbons', shortLabel: 'Bows' },
-  },
-  gems_pearls: {
-    'zh-TW': { label: '珍珠、水鑽與皇冠', shortLabel: '珠鑽皇冠' },
-    ja: { label: 'パール・ビジュー・王冠', shortLabel: 'ビジュー' },
-    ko: { label: '진주 · 큐빅 · 왕관', shortLabel: '진주·큐빅' },
-    en: { label: 'Pearls, Gems & Crowns', shortLabel: 'Gems' },
   },
   wings_headwear: {
     'zh-TW': { label: '翅膀與頭飾', shortLabel: '翅膀頭飾' },
@@ -364,23 +364,17 @@ const ACCESSORY_GROUP_CATALOG: Record<
     ko: { label: '과일 & 디저트', shortLabel: '디저트' },
     en: { label: 'Fruits & Sweets', shortLabel: 'Sweets' },
   },
-  nature_transparent: {
-    'zh-TW': { label: '花卉、貝殼與透明件', shortLabel: '花貝透明' },
-    ja: { label: '花・貝殻・クリア', shortLabel: '花・クリア' },
-    ko: { label: '꽃 · 조개 · 투명', shortLabel: '꽃·투명' },
-    en: { label: 'Flowers, Shells & Bubbles', shortLabel: 'Nature' },
-  },
   charms_metals: {
-    'zh-TW': { label: '愛心、星星與金屬吊飾', shortLabel: '吊飾金屬' },
-    ja: { label: 'ハート・星・メタル', shortLabel: 'チャーム' },
-    ko: { label: '하트 · 별 · 메탈 참', shortLabel: '참·메탈' },
-    en: { label: 'Hearts, Stars & Charms', shortLabel: 'Charms' },
+    'zh-TW': { label: '吊飾與珠寶', shortLabel: '吊飾珠寶' },
+    ja: { label: 'チャーム・ビジュー', shortLabel: 'チャーム' },
+    ko: { label: '참 & 주얼리', shortLabel: '참·주얼' },
+    en: { label: 'Charms & Jewels', shortLabel: 'Charms' },
   },
   stickers_deco: {
-    'zh-TW': { label: '貼紙與應援文字', shortLabel: '貼紙文字' },
-    ja: { label: 'シール・文字タグ', shortLabel: 'シール' },
-    ko: { label: '스티커 & 레터링', shortLabel: '스티커' },
-    en: { label: 'Stickers & Text', shortLabel: 'Stickers' },
+    'zh-TW': { label: '應援文字', shortLabel: '文字' },
+    ja: { label: '推し文字シール', shortLabel: '文字' },
+    ko: { label: '레터링 스티커', shortLabel: '레터링' },
+    en: { label: 'Text & Word Tags', shortLabel: 'Text' },
   },
 };
 
@@ -514,13 +508,13 @@ const ACCESSORY_CATALOG: Record<
     en: { name: 'Center Gem', shortName: 'Cameo' },
   },
   cream_heart: {
-    'zh-TW': { name: '立體愛心', shortName: '立體愛心' },
+    'zh-TW': { name: '立體愛心', shortName: '立體心' },
     ja: { name: 'ぷっくりハート', shortName: 'ハート' },
     ko: { name: '입체 하트', shortName: '하트' },
     en: { name: 'Puffy Heart', shortName: 'Heart' },
   },
   cream_star: {
-    'zh-TW': { name: '立體星星', shortName: '立體星星' },
+    'zh-TW': { name: '立體星星', shortName: '立體星' },
     ja: { name: 'ぷっくり星', shortName: '星' },
     ko: { name: '입체 별', shortName: '별' },
     en: { name: 'Puffy Star', shortName: 'Star' },
@@ -651,6 +645,12 @@ const ACCESSORY_CATALOG: Record<
     ko: { name: '투명 버블', shortName: '버블' },
     en: { name: 'Clear Bubble', shortName: 'Bubble' },
   },
+  clear_bubble_single: {
+    'zh-TW': { name: '單顆泡泡', shortName: '圓泡泡' },
+    ja: { name: '丸シャボン玉', shortName: '丸シャボン' },
+    ko: { name: '원형 버블', shortName: '둥근방울' },
+    en: { name: 'Single Bubble', shortName: 'Dot Bubble' },
+  },
   clear_ice_cube: {
     'zh-TW': { name: '透明冰塊', shortName: '冰塊' },
     ja: { name: 'アイスキューブ', shortName: '氷' },
@@ -711,11 +711,17 @@ const ACCESSORY_CATALOG: Record<
     ko: { name: '낙서 하트', shortName: '낙서하트' },
     en: { name: 'Doodle Heart', shortName: 'Doodle' },
   },
+  sticker_music_single: {
+    'zh-TW': { name: '單八分音符', shortName: '單音符' },
+    ja: { name: '8分音符（♪）', shortName: '音符♪' },
+    ko: { name: '8분음표 (♪)', shortName: '음표♪' },
+    en: { name: 'Single Eighth Note', shortName: 'Note ♪' },
+  },
   sticker_music_note: {
-    'zh-TW': { name: '音符貼紙', shortName: '音符' },
-    ja: { name: '音符シール', shortName: '音符' },
-    ko: { name: '음표 스티커', shortName: '음표' },
-    en: { name: 'Music Note', shortName: 'Note' },
+    'zh-TW': { name: '雙八分音符', shortName: '雙音符' },
+    ja: { name: '連8分音符（♫）', shortName: '音符♫' },
+    ko: { name: '연결 음표 (♫)', shortName: '음표♫' },
+    en: { name: 'Double Eighth Note', shortName: 'Notes ♫' },
   },
   sticker_washi_tape: {
     'zh-TW': { name: '紙膠帶', shortName: '紙膠帶' },

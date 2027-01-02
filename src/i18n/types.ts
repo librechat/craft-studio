@@ -153,6 +153,9 @@ export interface Messages {
     curveMidHandleAria: string;
     curveEndHandleAria: string;
     flipLaceSideAria: string;
+    stampBannerLabel: string;
+    stampDoneBtn: string;
+    stampSurfaceAria: string;
   };
   inspector: {
     borderSectionTitle: string;
@@ -199,6 +202,18 @@ export interface Messages {
     clickToAddTitle: string;
     clickToDrawBrushTitle: string;
     brushActiveBadge: string;
+    clickToStampTitle: string;
+    stampActiveBadge: string;
+    stampSizeLabel: string;
+    stampSizeAria: string;
+    stampSizePresets: {
+      small: string;
+      medium: string;
+      large: string;
+    };
+    stampRandomAngleBtn: string;
+    stampFixedAngleBtn: string;
+    stampRandomAngleAria: string;
     maxCountReached: string;
   };
   palette: {

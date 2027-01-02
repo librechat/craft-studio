@@ -149,6 +149,9 @@ export const KO_MESSAGES: Messages = {
     curveMidHandleAria: '곡선 휨 조절',
     curveEndHandleAria: '끝점 이동',
     flipLaceSideAria: '레이스 방향 반전',
+    stampBannerLabel: '스탬프: {name}',
+    stampDoneBtn: '완료',
+    stampSurfaceAria: '캔버스를 눌러 {name} 배치 (Esc로 종료)',
   },
   inspector: {
     borderSectionTitle: '스타일 & 테두리',
@@ -196,6 +199,18 @@ export const KO_MESSAGES: Messages = {
     clickToAddTitle: '{name} 추가',
     clickToDrawBrushTitle: '선택 후 캔버스에서 드래그해 {name} 그리기',
     brushActiveBadge: '그리는 중',
+    clickToStampTitle: '선택 후 캔버스를 눌러 {name} 연속 배치',
+    stampActiveBadge: '스탬프',
+    stampSizeLabel: '크기',
+    stampSizeAria: '스탬프 크기 선택',
+    stampSizePresets: {
+      small: '소',
+      medium: '중',
+      large: '대',
+    },
+    stampRandomAngleBtn: '랜덤 각도',
+    stampFixedAngleBtn: '고정 각도',
+    stampRandomAngleAria: '스탬프 랜덤 각도 또는 고정 각도 전환',
     maxCountReached: '최대 {max}개까지 배치 가능',
   },
   palette: {

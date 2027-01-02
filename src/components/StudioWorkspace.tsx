@@ -39,6 +39,7 @@ import { ACCESSORY_REGISTRY } from '@/data/accessories';
 import { getCuratedPaletteById } from '@/data/curatedPalettes';
 import { createBuiltinOverlayState } from '@/data/overlayPresets';
 import {
+  addAccessoryAtPoint,
   addAccessoryInstance,
   addCustomAccessoryInstance,
   addPathBrushInstance,
@@ -139,6 +140,12 @@ import {
   normalizeRibbonPattern,
 } from '@/lib/ribbonPatterns';
 import {
+  computeStampRotation,
+  DEFAULT_STAMP_SIZE_PRESET,
+  getStampScaleForPreset,
+  type StampSizePreset,
+} from '@/lib/stampMode';
+import {
   renderB8StencilSheet,
   type StencilColorMode,
   type StencilExportResult,
@@ -158,6 +165,7 @@ import type {
   PhotoTransform,
   RibbonBorderConfig,
   RibbonPatternId,
+  ScatterStampTypeId,
   SelectedTarget,
   TemplateStyleId,
 } from '@/types/canvas';
@@ -350,6 +358,12 @@ export function StudioWorkspace({
     useState<PathBrushTypeId | null>(null);
   const [brushWidthPreset, setBrushWidthPreset] =
     useState<PathBrushWidthPreset>('medium');
+  const [activeStampType, setActiveStampType] =
+    useState<ScatterStampTypeId | null>(null);
+  const [stampSizePreset, setStampSizePreset] = useState<StampSizePreset>(
+    DEFAULT_STAMP_SIZE_PRESET
+  );
+  const [stampRandomAngle, setStampRandomAngle] = useState<boolean>(true);
 
   // Milestone 6：自定義配件、全版透明片與自訂布套紋理 ObjectURL 生命週期（保留至卸載或「恢復預設」再釋放，確保 Undo/Redo 絕不破圖）
   const [innerControlMode, setInnerControlMode] =
@@ -1232,6 +1246,7 @@ export function StudioWorkspace({
   /** 切換絲帶痛卡套三層邊框結構（底層大蕾絲／中層單雙層緞帶／內圈滾邊），開啟新層時自動選中該分區以便即時換色 */
   const handleUpdateRibbonBorderConfig = (patch: Partial<RibbonBorderConfig>) => {
     flushPendingCustomColor();
+    setActiveStampType(null);
     const prevConfig: RibbonBorderConfig = design.ribbonBorderConfig ?? {
       outerLace: false,
       ribbonLayers: 1,
@@ -1384,6 +1399,9 @@ export function StudioWorkspace({
     options?: { source?: 'canvas' | 'panel' }
   ) => {
     flushPendingCustomColor();
+    if (target) {
+      setActiveStampType(null);
+    }
     const isSameDecorItem =
       target?.kind === 'decor_item' &&
       selectedTarget?.kind === 'decor_item' &&
@@ -1428,6 +1446,7 @@ export function StudioWorkspace({
 
   const handleColorPanelTabChange = (tab: ColorPanelTab) => {
     flushPendingCustomColor();
+    setActiveStampType(null);
     setColorPanelTab(tab);
     // 手動切回「整卡應援配方」時清除畫布單件選取框，避免視覺殘留造成模式混淆
     if (tab === 'global_recipe') {
@@ -1519,6 +1538,7 @@ export function StudioWorkspace({
     });
     // 上傳完成後自動引導至調色盤挑選應援配色（對齊四大步驟：上傳小卡 → 挑選配色）
     setSelectedTarget(null);
+    setActiveStampType(null);
     setColorPanelTab('global_recipe');
     setMobileToolTab('palette');
     setMobileDrawerHeight((prev) => (prev === 'collapsed' ? 'standard' : prev));
@@ -1702,6 +1722,8 @@ export function StudioWorkspace({
 
   const handleSelectTemplate = (templateId: TemplateStyleId) => {
     flushPendingCustomColor();
+    setActiveBrushType(null);
+    setActiveStampType(null);
     const baseDesign = createTemplateDesign(templateId);
     const nextDesign = activePalette
       ? recolorDesignWithPalette(baseDesign, activePalette)
@@ -1743,6 +1765,7 @@ export function StudioWorkspace({
         );
     commitWorkspace((prev) => ({ ...prev, design: nextDesign }));
     setActiveBrushType(null);
+    setActiveStampType(null);
     setSelectedTarget(null);
     setColorPanelTab('global_recipe');
   };
@@ -1837,6 +1860,7 @@ export function StudioWorkspace({
 
   const handleAddAccessory = (typeId: AccessoryTypeId) => {
     flushPendingCustomColor();
+    setActiveStampType(null);
     const smartColors = resolveSmartAccessoryColors(
       typeId,
       activePalette,
@@ -1975,6 +1999,7 @@ export function StudioWorkspace({
   // --- Milestone 12.6 Phase 1：兩點拉弧路徑筆刷繪製、三點曲線編輯與粗細調整 ---
   const handleSelectBrushType = (typeId: PathBrushTypeId) => {
     flushPendingCustomColor();
+    setActiveStampType(null);
     setActiveBrushType((prev) => {
       const next = prev === typeId ? null : typeId;
       if (next) {
@@ -2071,6 +2096,76 @@ export function StudioWorkspace({
     }
   };
 
+  /** Milestone 12.6 Phase 2：散點印章模式切換、連續點擊蓋章與桌機拖曳放置 */
+  const handleSelectStampType = (typeId: ScatterStampTypeId) => {
+    flushPendingCustomColor();
+    setActiveBrushType(null);
+    setActiveStampType((prev) => {
+      const next = prev === typeId ? null : typeId;
+      if (next) {
+        setSelectedTarget(null);
+        snapMobileDrawerFromTall();
+      }
+      return next;
+    });
+  };
+
+  const handleStampAtPoint = (typeId: ScatterStampTypeId, point: Point2D) => {
+    flushPendingCustomColor();
+    const smart = resolveSmartAccessoryColors(typeId, activePalette, supportSeedHex);
+    const scale = getStampScaleForPreset(stampSizePreset);
+    const rotation = computeStampRotation(stampRandomAngle);
+    const result = addAccessoryAtPoint(
+      design,
+      typeId,
+      smart.color,
+      point.x,
+      point.y,
+      {
+        scale,
+        rotation,
+        accentColorOverride: smart.accentColor,
+        carrier: activeCarrier,
+      }
+    );
+    if (!result.addedItem) {
+      setActiveStampType(null);
+      return;
+    }
+    commitWorkspace((prev) => ({ ...prev, design: result.design }));
+    const nextCount = result.design.decorItems.filter(
+      (i) => i.typeId === typeId
+    ).length;
+    if (nextCount >= ACCESSORY_REGISTRY[typeId].maxCount) {
+      setActiveStampType(null);
+    }
+  };
+
+  const handleDropAccessoryAtPoint = (typeId: AccessoryTypeId, point: Point2D) => {
+    flushPendingCustomColor();
+    setActiveBrushType(null);
+    setActiveStampType(null);
+    const smart = resolveSmartAccessoryColors(typeId, activePalette, supportSeedHex);
+    const result = addAccessoryAtPoint(
+      design,
+      typeId,
+      smart.color,
+      point.x,
+      point.y,
+      {
+        accentColorOverride: smart.accentColor,
+        carrier: activeCarrier,
+      }
+    );
+    if (!result.addedItem) return;
+    commitWorkspace((prev) => ({ ...prev, design: result.design }));
+    setSelectedColorChannel('primary');
+    setSelectedTarget({
+      kind: 'decor_item',
+      instanceId: result.addedItem.instanceId,
+    });
+  };
+
   // --- Milestone 6：自定義配件上傳與管理 ---
   const handleUploadCustomAccessory = async (file: File) => {
     if (!file.type.startsWith('image/')) {
@@ -2131,6 +2226,7 @@ export function StudioWorkspace({
     const asset = customAssets[assetId];
     if (!asset) return;
     flushPendingCustomColor();
+    setActiveStampType(null);
     const defaultTintHex = activePalette?.swatches.primary.hex ?? supportSeedHex;
     const result = addCustomAccessoryInstance(design, asset, defaultTintHex);
     if (!result.addedItem) return;
@@ -2192,6 +2288,7 @@ export function StudioWorkspace({
   // --- Milestone 6 & 6.5：內建 3 款透明片切換 ＋ 自定義全版透明片上傳與控制 ---
   const handleSelectBuiltinOverlay = (presetId: BuiltinOverlayPresetId) => {
     flushPendingCustomColor();
+    setActiveStampType(null);
     // 再次點選已啟用之內建透明片即快速卸除
     if (customOverlay?.presetId === presetId) {
       handleRemoveCustomOverlay();
@@ -2579,6 +2676,7 @@ export function StudioWorkspace({
     setPaintedColorHistory(EMPTY_PAINTED_COLOR_HISTORY);
     setSelectedTarget(null);
     setActiveBrushType(null);
+    setActiveStampType(null);
     setColorPanelTab('global_recipe');
     setExtractNonce((n) => n + 1);
   };
@@ -2623,6 +2721,9 @@ export function StudioWorkspace({
   );
 
   const handleSelectMobileTab = (tab: MobileToolTab) => {
+    if (tab !== 'accessories') {
+      setActiveStampType(null);
+    }
     setMobileToolTab(tab);
     setMobileDrawerHeight((prev) => (prev === 'collapsed' ? 'standard' : prev));
   };
@@ -2737,6 +2838,13 @@ export function StudioWorkspace({
     brushWidthPreset,
     onSelectBrushType: handleSelectBrushType,
     onChangeBrushWidthPreset: handleChangeBrushWidthPreset,
+    activeStampType,
+    stampSizePreset,
+    stampRandomAngle,
+    onSelectStampType: handleSelectStampType,
+    onCancelStampMode: () => setActiveStampType(null),
+    onChangeStampSizePreset: setStampSizePreset,
+    onToggleStampRandomAngle: () => setStampRandomAngle((prev) => !prev),
     onBringDecorToFront: handleBringDecorToFront,
     onToggleDecorFlipX: handleToggleDecorFlipX,
     onChangeTargetCustomText: handleChangeTargetCustomText,
@@ -3138,6 +3246,28 @@ export function StudioWorkspace({
             onCancelBrushMode={() => setActiveBrushType(null)}
             onCommitPathBrush={handleCommitPathBrush}
             onUpdatePathBrushCurve={handleUpdatePathBrushCurve}
+            activeStampType={activeStampType}
+            activeStampPreviewColor={
+              activeStampType
+                ? resolveSmartAccessoryColors(
+                    activeStampType,
+                    activePalette,
+                    supportSeedHex
+                  ).color
+                : '#FFFFFF'
+            }
+            activeStampPreviewScale={getStampScaleForPreset(stampSizePreset)}
+            activeStampCount={
+              activeStampType
+                ? design.decorItems.filter((i) => i.typeId === activeStampType).length
+                : 0
+            }
+            activeStampMaxCount={
+              activeStampType ? ACCESSORY_REGISTRY[activeStampType].maxCount : 16
+            }
+            onCancelStampMode={() => setActiveStampType(null)}
+            onStampAtPoint={handleStampAtPoint}
+            onDropAccessoryAtPoint={handleDropAccessoryAtPoint}
           />
         </div>
 

@@ -12,6 +12,7 @@ import {
   Plus,
   RotateCcw,
   Shapes,
+  Shuffle,
   Trash2,
 } from 'lucide-react';
 import {
@@ -42,6 +43,11 @@ import {
   type PathBrushWidthPreset,
 } from '@/lib/pathBrushRenderer';
 import { normalizeRibbonBorderConfig } from '@/lib/ribbonPatterns';
+import {
+  ACCESSORY_DRAG_MIME,
+  STAMP_SIZE_PRESETS,
+  type StampSizePreset,
+} from '@/lib/stampMode';
 import { CustomTextStickerEditor } from './CustomTextStickerEditor';
 import { HorizontalScrollStrip } from './HorizontalScrollStrip';
 import type {
@@ -57,6 +63,7 @@ import type {
   RibbonInnerTrimStyle,
   RibbonMiddleStyle,
   RibbonPatternId,
+  ScatterStampTypeId,
   SelectedTarget,
   TemplateStyleId,
 } from '@/types/canvas';
@@ -86,6 +93,13 @@ interface LayerInspectorProps {
   brushWidthPreset?: PathBrushWidthPreset;
   onSelectBrushType?: (typeId: PathBrushTypeId) => void;
   onChangeBrushWidthPreset?: (preset: PathBrushWidthPreset) => void;
+  activeStampType?: ScatterStampTypeId | null;
+  stampSizePreset?: StampSizePreset;
+  stampRandomAngle?: boolean;
+  onSelectStampType?: (typeId: ScatterStampTypeId) => void;
+  onCancelStampMode?: () => void;
+  onChangeStampSizePreset?: (preset: StampSizePreset) => void;
+  onToggleStampRandomAngle?: () => void;
   onBringDecorToFront?: (instanceId: string) => void;
   onToggleDecorFlipX?: (instanceId: string) => void;
   onChangeTargetCustomText?: (text: string, fontStyle?: CustomTextFontId) => void;
@@ -174,6 +188,13 @@ export function LayerInspector({
   brushWidthPreset = 'medium',
   onSelectBrushType,
   onChangeBrushWidthPreset,
+  activeStampType = null,
+  stampSizePreset = 'medium',
+  stampRandomAngle = true,
+  onSelectStampType,
+  onCancelStampMode,
+  onChangeStampSizePreset,
+  onToggleStampRandomAngle,
   onBringDecorToFront,
   onToggleDecorFlipX,
   onChangeTargetCustomText,
@@ -188,6 +209,7 @@ export function LayerInspector({
     Partial<Record<AccessoryGroupId, boolean>>
   >(() => ({
     path_brushes: true,
+    scatter_stamps: true,
     [DEFAULT_OPEN_GROUPS[templateId]]: true,
   }));
   const [mobileAccessoryPill, setMobileAccessoryPill] = useState<
@@ -197,7 +219,7 @@ export function LayerInspector({
   if (templateId !== prevTemplateId) {
     setPrevTemplateId(templateId);
     const primaryGroup = DEFAULT_OPEN_GROUPS[templateId];
-    setExpandedGroups({ path_brushes: true, [primaryGroup]: true });
+    setExpandedGroups({ path_brushes: true, scatter_stamps: true, [primaryGroup]: true });
   }
 
   const customAccessoryInputRef = useRef<HTMLInputElement | null>(null);
@@ -293,6 +315,70 @@ export function LayerInspector({
     );
   };
 
+  /** 散點印章設定列（小／中／大尺寸 ＋ 隨機傾角開關），比照拉弧筆刷整齊貼合於分類底部 */
+  const renderStampSettingsStrip = (borderlessInner = false) => {
+    if (!onChangeStampSizePreset) return null;
+    return (
+      <div
+        data-stamp-settings="true"
+        className={
+          borderlessInner
+            ? 'flex flex-wrap items-center justify-between gap-1.5 border-t border-rose-100 bg-rose-50/45 px-2.5 py-1.5'
+            : 'flex flex-wrap items-center justify-between gap-1.5 rounded-xl border border-rose-100 bg-rose-50/55 px-2.5 py-1.5'
+        }
+      >
+        <div className="flex items-center gap-1.5">
+          <span className="text-[10.5px] font-bold text-zinc-700">
+            {ins.stampSizeLabel}
+          </span>
+          <div
+            role="group"
+            aria-label={ins.stampSizeAria}
+            className="inline-flex shrink-0 items-center rounded-md border border-rose-200 bg-white p-0.5"
+          >
+            {STAMP_SIZE_PRESETS.map((preset) => {
+              const isActive = stampSizePreset === preset.id;
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={() => onChangeStampSizePreset(preset.id)}
+                  aria-pressed={isActive}
+                  className={`cursor-pointer rounded px-2 py-0.5 text-[10px] leading-none font-bold transition ${
+                    isActive
+                      ? 'bg-rose-500 text-white shadow-2xs'
+                      : 'text-zinc-600 hover:text-rose-600'
+                  }`}
+                >
+                  {ins.stampSizePresets[preset.id]}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+        {onToggleStampRandomAngle && (
+          <button
+            type="button"
+            onClick={onToggleStampRandomAngle}
+            aria-pressed={stampRandomAngle}
+            aria-label={ins.stampRandomAngleAria}
+            className={`inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-md border px-2 py-1 text-[10px] leading-none font-bold transition ${
+              stampRandomAngle
+                ? 'border-rose-500 bg-rose-500 text-white shadow-2xs'
+                : 'border-rose-200 bg-white text-zinc-600 hover:text-rose-600'
+            }`}
+          >
+            <Shuffle className={stampRandomAngle ? 'h-2.5 w-2.5' : 'hidden'} />
+            <Lock className={stampRandomAngle ? 'hidden' : 'h-2.5 w-2.5'} />
+            <span>
+              {stampRandomAngle ? ins.stampRandomAngleBtn : ins.stampFixedAngleBtn}
+            </span>
+          </button>
+        )}
+      </div>
+    );
+  };
+
   const activeTemplateDef = TEMPLATE_DEFINITIONS[templateId];
   const resolvedRibbonConfig = normalizeRibbonBorderConfig(ribbonBorderConfig);
   const isCreamDual =
@@ -322,7 +408,22 @@ export function LayerInspector({
   }, []);
 
   const toggleGroup = (groupId: AccessoryGroupId) => {
+    const wasOpen = Boolean(expandedGroups[groupId]);
     setExpandedGroups((prev) => ({ ...prev, [groupId]: !prev[groupId] }));
+    if (activeStampType) {
+      if (groupId === 'scatter_stamps' && wasOpen) {
+        onCancelStampMode?.();
+      } else if (groupId !== 'scatter_stamps') {
+        onCancelStampMode?.();
+      }
+    }
+  };
+
+  const selectMobileAccessoryPill = (next: 'active' | AccessoryGroupId | 'custom') => {
+    setMobileAccessoryPill(next);
+    if (next !== 'scatter_stamps' && activeStampType) {
+      onCancelStampMode?.();
+    }
   };
 
   const handleAccessoryFileChange = (event: ChangeEvent<HTMLInputElement>) => {
@@ -689,7 +790,7 @@ export function LayerInspector({
               type="button"
               role="tab"
               aria-selected={mobileAccessoryPill === 'active'}
-              onClick={() => setMobileAccessoryPill('active')}
+              onClick={() => selectMobileAccessoryPill('active')}
               className={`inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold transition ${
                 mobileAccessoryPill === 'active'
                   ? 'bg-rose-500 text-white shadow-2xs'
@@ -722,7 +823,7 @@ export function LayerInspector({
                   type="button"
                   role="tab"
                   aria-selected={isSelected}
-                  onClick={() => setMobileAccessoryPill(group.id)}
+                  onClick={() => selectMobileAccessoryPill(group.id)}
                   className={`inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold transition ${
                     isSelected
                       ? 'bg-zinc-900 text-white shadow-2xs'
@@ -746,7 +847,7 @@ export function LayerInspector({
               type="button"
               role="tab"
               aria-selected={mobileAccessoryPill === 'custom'}
-              onClick={() => setMobileAccessoryPill('custom')}
+              onClick={() => selectMobileAccessoryPill('custom')}
               className={`inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold transition ${
                 mobileAccessoryPill === 'custom'
                   ? 'bg-indigo-600 text-white shadow-2xs'
@@ -825,6 +926,9 @@ export function LayerInspector({
                           e.stopPropagation();
                           if (def.isPathBrush && onSelectBrushType) {
                             onSelectBrushType(def.typeId as PathBrushTypeId);
+                          } else if (def.isScatterStamp && onSelectStampType) {
+                            setMobileAccessoryPill('scatter_stamps');
+                            onSelectStampType(def.typeId as ScatterStampTypeId);
                           } else {
                             onAddAccessory(def.typeId);
                           }
@@ -868,7 +972,7 @@ export function LayerInspector({
                 <p className="text-[11px] text-zinc-500">{ins.activeBoardEmpty}</p>
                 <button
                   type="button"
-                  onClick={() => setMobileAccessoryPill('ribbons_chains')}
+                  onClick={() => selectMobileAccessoryPill('ribbons_chains')}
                   className="cursor-pointer rounded-full bg-rose-500 px-3 py-1 text-[11px] font-bold text-white"
                 >
                   {getLocalizedAccessoryGroup('ribbons_chains', locale).label} →
@@ -962,16 +1066,28 @@ export function LayerInspector({
                   const isFull = count >= def.maxCount;
                   const isBrushActive =
                     Boolean(def.isPathBrush) && activeBrushType === def.typeId;
+                  const isStampActive =
+                    Boolean(def.isScatterStamp) && activeStampType === def.typeId;
+                  const isToolActive = isBrushActive || isStampActive;
                   return (
                     <button
                       key={`m-lib-${def.typeId}`}
                       type="button"
-                      disabled={isFull && !isBrushActive}
+                      disabled={isFull && !isToolActive}
                       data-brush-tool={def.isPathBrush ? def.typeId : undefined}
-                      aria-pressed={def.isPathBrush ? isBrushActive : undefined}
+                      data-stamp-tool={def.isScatterStamp ? def.typeId : undefined}
+                      aria-pressed={
+                        def.isPathBrush
+                          ? isBrushActive
+                          : def.isScatterStamp
+                            ? isStampActive
+                            : undefined
+                      }
                       onClick={() => {
                         if (def.isPathBrush && onSelectBrushType) {
                           onSelectBrushType(def.typeId as PathBrushTypeId);
+                        } else if (def.isScatterStamp && onSelectStampType) {
+                          onSelectStampType(def.typeId as ScatterStampTypeId);
                         } else {
                           onAddAccessory(def.typeId);
                         }
@@ -981,10 +1097,12 @@ export function LayerInspector({
                           ? format(ins.maxCountReached, { max: def.maxCount })
                           : def.isPathBrush
                             ? format(ins.clickToDrawBrushTitle, { name: locAcc.name })
-                            : format(ins.clickToAddTitle, { name: locAcc.name })
+                            : def.isScatterStamp
+                              ? format(ins.clickToStampTitle, { name: locAcc.name })
+                              : format(ins.clickToAddTitle, { name: locAcc.name })
                       }
                       className={`relative flex cursor-pointer flex-col items-center rounded-xl border px-1 py-1.5 transition active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 ${
-                        isBrushActive
+                        isToolActive
                           ? 'border-rose-500 bg-rose-50 ring-2 ring-rose-300'
                           : 'border-zinc-200/80 bg-zinc-50/50 hover:border-rose-300 hover:bg-rose-50/50'
                       }`}
@@ -992,6 +1110,10 @@ export function LayerInspector({
                       {isBrushActive ? (
                         <span className="absolute top-0.5 right-0.5 rounded-full bg-rose-500 px-1 text-[8px] leading-tight font-bold text-white">
                           {ins.brushActiveBadge}
+                        </span>
+                      ) : isStampActive ? (
+                        <span className="absolute top-0.5 right-0.5 rounded-full bg-rose-500 px-1 text-[8px] leading-tight font-bold text-white">
+                          {ins.stampActiveBadge}
                         </span>
                       ) : count > 0 ? (
                         <span className="absolute top-0.5 right-0.5 rounded-full bg-rose-500 px-1 font-mono text-[8.5px] leading-tight font-bold text-white">
@@ -1007,7 +1129,7 @@ export function LayerInspector({
                       />
                       <span
                         className={`mt-0.5 max-w-full truncate text-[9.5px] font-medium ${
-                          isBrushActive ? 'font-bold text-rose-700' : 'text-zinc-700'
+                          isToolActive ? 'font-bold text-rose-700' : 'text-zinc-700'
                         }`}
                       >
                         {locAcc.shortName}
@@ -1017,6 +1139,7 @@ export function LayerInspector({
                 })}
               </div>
               {mobileAccessoryPill === 'path_brushes' && renderBrushWidthStrip()}
+              {mobileAccessoryPill === 'scatter_stamps' && renderStampSettingsStrip()}
             </div>
           )}
         </div>
@@ -1077,6 +1200,12 @@ export function LayerInspector({
                           e.stopPropagation();
                           if (def.isPathBrush && onSelectBrushType) {
                             onSelectBrushType(def.typeId as PathBrushTypeId);
+                          } else if (def.isScatterStamp && onSelectStampType) {
+                            setExpandedGroups((prev) => ({
+                              ...prev,
+                              scatter_stamps: true,
+                            }));
+                            onSelectStampType(def.typeId as ScatterStampTypeId);
                           } else {
                             onAddAccessory(def.typeId);
                           }
@@ -1086,7 +1215,9 @@ export function LayerInspector({
                             ? format(ins.maxCountReached, { max: def.maxCount })
                             : def.isPathBrush
                               ? format(ins.clickToDrawBrushTitle, { name: locAcc.name })
-                              : format(ins.clickToAddTitle, { name: locAcc.name })
+                              : def.isScatterStamp
+                                ? format(ins.clickToStampTitle, { name: locAcc.name })
+                                : format(ins.clickToAddTitle, { name: locAcc.name })
                         }
                         aria-label={format(ins.addOneAria, { name: locAcc.name })}
                         className="absolute top-1 right-1 flex h-4.5 w-4.5 cursor-pointer items-center justify-center rounded-full border border-zinc-200 bg-white text-zinc-600 shadow-2xs transition hover:border-rose-400 hover:bg-rose-500 hover:text-white disabled:cursor-not-allowed disabled:opacity-35"
@@ -1184,7 +1315,11 @@ export function LayerInspector({
                       <>
                         <div
                           className={`grid gap-1.5 border-t border-zinc-200/60 bg-white p-2 ${
-                            group.id === 'path_brushes' ? 'grid-cols-3' : 'grid-cols-4'
+                            group.id === 'path_brushes'
+                              ? 'grid-cols-3'
+                              : group.id === 'scatter_stamps'
+                                ? 'grid-cols-5'
+                                : 'grid-cols-4'
                           }`}
                         >
                           {items.map((def) => {
@@ -1195,17 +1330,36 @@ export function LayerInspector({
                             const isFull = count >= def.maxCount;
                             const isBrushActive =
                               Boolean(def.isPathBrush) && activeBrushType === def.typeId;
+                            const isStampActive =
+                              Boolean(def.isScatterStamp) && activeStampType === def.typeId;
+                            const isToolActive = isBrushActive || isStampActive;
 
                             return (
                               <button
                                 key={`lib-${def.typeId}`}
                                 type="button"
-                                disabled={isFull && !isBrushActive}
+                                disabled={isFull && !isToolActive}
+                                draggable={!isFull && !def.isPathBrush}
+                                onDragStart={(e) => {
+                                  if (isFull || def.isPathBrush) return;
+                                  e.dataTransfer.setData(ACCESSORY_DRAG_MIME, def.typeId);
+                                  e.dataTransfer.effectAllowed = 'copy';
+                                }}
+                                data-library-accessory={def.typeId}
                                 data-brush-tool={def.isPathBrush ? def.typeId : undefined}
-                                aria-pressed={def.isPathBrush ? isBrushActive : undefined}
+                                data-stamp-tool={def.isScatterStamp ? def.typeId : undefined}
+                                aria-pressed={
+                                  def.isPathBrush
+                                    ? isBrushActive
+                                    : def.isScatterStamp
+                                      ? isStampActive
+                                      : undefined
+                                }
                                 onClick={() => {
                                   if (def.isPathBrush && onSelectBrushType) {
                                     onSelectBrushType(def.typeId as PathBrushTypeId);
+                                  } else if (def.isScatterStamp && onSelectStampType) {
+                                    onSelectStampType(def.typeId as ScatterStampTypeId);
                                   } else {
                                     onAddAccessory(def.typeId);
                                   }
@@ -1217,11 +1371,17 @@ export function LayerInspector({
                                       ? format(ins.clickToDrawBrushTitle, {
                                           name: locAcc.name,
                                         })
-                                      : format(ins.clickToAddTitle, { name: locAcc.name })
+                                      : def.isScatterStamp
+                                        ? format(ins.clickToStampTitle, {
+                                            name: locAcc.name,
+                                          })
+                                        : format(ins.clickToAddTitle, { name: locAcc.name })
                                 }
                                 aria-label={format(ins.addOneAria, { name: locAcc.name })}
-                                className={`group relative flex cursor-pointer flex-col items-center rounded-lg border px-1 py-1.5 transition disabled:cursor-not-allowed disabled:opacity-45 ${
-                                  isBrushActive
+                                className={`group relative flex cursor-pointer flex-col items-center rounded-lg border py-1.5 transition disabled:cursor-not-allowed disabled:opacity-45 ${
+                                  group.id === 'scatter_stamps' ? 'px-0.5' : 'px-1'
+                                } ${
+                                  isToolActive
                                     ? 'border-rose-500 bg-rose-50 ring-2 ring-rose-300'
                                     : 'border-zinc-200/80 bg-zinc-50/40 hover:border-rose-300 hover:bg-rose-50/50'
                                 }`}
@@ -1229,6 +1389,10 @@ export function LayerInspector({
                                 {isBrushActive ? (
                                   <span className="absolute top-0.5 right-0.5 rounded-full bg-rose-500 px-1 text-[8px] leading-tight font-bold text-white">
                                     {ins.brushActiveBadge}
+                                  </span>
+                                ) : isStampActive ? (
+                                  <span className="absolute top-0.5 right-0.5 rounded-full bg-rose-500 px-1 text-[8px] leading-tight font-bold text-white">
+                                    {ins.stampActiveBadge}
                                   </span>
                                 ) : count > 0 ? (
                                   <span className="absolute top-0.5 right-0.5 rounded-full bg-zinc-800 px-1 font-mono text-[8px] leading-tight font-bold text-white">
@@ -1248,12 +1412,18 @@ export function LayerInspector({
                                   color="#FFFFFF"
                                   accentColor="#FFFFFF"
                                   className={`${
-                                    def.isPathBrush ? 'h-8 w-14' : 'h-8 w-8'
+                                    def.isPathBrush
+                                      ? 'h-8 w-14'
+                                      : group.id === 'scatter_stamps'
+                                        ? 'h-7 w-7'
+                                        : 'h-8 w-8'
                                   } transition-transform group-hover:scale-105`}
                                 />
                                 <span
-                                  className={`mt-1 max-w-full truncate text-[10px] font-medium ${
-                                    isBrushActive ? 'font-bold text-rose-700' : 'text-zinc-700'
+                                  className={`mt-1 max-w-full truncate font-medium ${
+                                    group.id === 'scatter_stamps' ? 'text-[9.5px]' : 'text-[10px]'
+                                  } ${
+                                    isToolActive ? 'font-bold text-rose-700' : 'text-zinc-700'
                                   }`}
                                 >
                                   {locAcc.shortName}
@@ -1263,6 +1433,7 @@ export function LayerInspector({
                           })}
                         </div>
                         {group.id === 'path_brushes' && renderBrushWidthStrip(true)}
+                        {group.id === 'scatter_stamps' && renderStampSettingsStrip(true)}
                         {group.id === 'stickers_deco' &&
                           selectedItem?.typeId === 'sticker_custom_text' &&
                           onChangeTargetCustomText && (

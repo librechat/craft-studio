@@ -149,6 +149,9 @@ export const ZH_TW_MESSAGES: Messages = {
     curveMidHandleAria: '拖拉調整弧度',
     curveEndHandleAria: '拖拉調整終點',
     flipLaceSideAria: '翻轉蕾絲花邊朝向',
+    stampBannerLabel: '印章點放：{name}',
+    stampDoneBtn: '完成',
+    stampSurfaceAria: '點擊畫布放置「{name}」（按 Esc 結束）',
   },
   inspector: {
     borderSectionTitle: '風格與邊框',
@@ -196,6 +199,18 @@ export const ZH_TW_MESSAGES: Messages = {
     clickToAddTitle: '點擊新增 {name}',
     clickToDrawBrushTitle: '點選後於畫布兩點拖拉繪製 {name}',
     brushActiveBadge: '繪製中',
+    clickToStampTitle: '點選進入印章模式，點擊畫布即可連續放置 {name}',
+    stampActiveBadge: '蓋章中',
+    stampSizeLabel: '尺寸',
+    stampSizeAria: '選擇印章點放尺寸',
+    stampSizePresets: {
+      small: '小',
+      medium: '中',
+      large: '大',
+    },
+    stampRandomAngleBtn: '隨機傾角',
+    stampFixedAngleBtn: '固定傾角',
+    stampRandomAngleAria: '切換印章隨機傾角或固定傾角',
     maxCountReached: '已達上限 {max} 個',
   },
   palette: {

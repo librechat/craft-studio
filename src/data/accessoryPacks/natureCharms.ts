@@ -19,6 +19,7 @@ export const NATURE_CHARM_ACCESSORIES: Record<
   | 'shell_scallop'
   | 'shell_conch'
   | 'clear_bubble'
+  | 'clear_bubble_single'
   | 'clear_ice_cube'
   | 'clear_water_drop'
   | 'charm_cross'
@@ -27,18 +28,19 @@ export const NATURE_CHARM_ACCESSORIES: Record<
   | 'charm_button',
   AccessoryDefinition
 > = {
-  /** 小花（五瓣日系可愛雛菊花） */
+  /** 小花（五瓣日系可愛雛菊花，散點印章高頻款） */
   flower_daisy: {
     typeId: 'flower_daisy',
     name: '小花',
     shortName: '小花',
-    group: 'nature_transparent',
+    group: 'scatter_stamps',
     category: 'universal',
     materialCategory: 'resin_charms',
     defaultScale: 1,
-    maxCount: 10,
+    maxCount: 12,
     hitRadius: 28,
     previewViewBox: '-34 -34 68 68',
+    isScatterStamp: true,
     spawnSlots: NATURE_CHARM_SLOTS,
     renderDecor: (item) => {
       const t = buildMangaTokens(item.color, '#FFFFFF');
@@ -65,18 +67,19 @@ export const NATURE_CHARM_ACCESSORIES: Record<
     `,
   },
 
-  /** 玫瑰花（日系少女漫捲瓣玫瑰） */
+  /** 玫瑰花（日系少女漫捲瓣玫瑰，散點印章款） */
   flower_rose: {
     typeId: 'flower_rose',
     name: '玫瑰花',
     shortName: '玫瑰',
-    group: 'nature_transparent',
+    group: 'scatter_stamps',
     category: 'universal',
     materialCategory: 'resin_charms',
     defaultScale: 1,
-    maxCount: 8,
+    maxCount: 10,
     hitRadius: 30,
     previewViewBox: '-36 -34 72 68',
+    isScatterStamp: true,
     spawnSlots: NATURE_CHARM_SLOTS,
     renderDecor: (item) => {
       const t = buildMangaTokens(item.color, '#FFFFFF');
@@ -108,7 +111,7 @@ export const NATURE_CHARM_ACCESSORIES: Record<
     typeId: 'shell_scallop',
     name: '扇貝',
     shortName: '扇貝',
-    group: 'nature_transparent',
+    group: 'charms_metals',
     category: 'universal',
     materialCategory: 'resin_charms',
     defaultScale: 1,
@@ -142,7 +145,7 @@ export const NATURE_CHARM_ACCESSORIES: Record<
     typeId: 'shell_conch',
     name: '海螺',
     shortName: '海螺',
-    group: 'nature_transparent',
+    group: 'charms_metals',
     category: 'universal',
     materialCategory: 'resin_charms',
     defaultScale: 1,
@@ -176,7 +179,7 @@ export const NATURE_CHARM_ACCESSORIES: Record<
     typeId: 'clear_bubble',
     name: '透明泡泡',
     shortName: '泡泡',
-    group: 'nature_transparent',
+    group: 'charms_metals',
     category: 'korean_guka',
     materialCategory: 'deco_stickers',
     defaultScale: 1,
@@ -205,12 +208,40 @@ export const NATURE_CHARM_ACCESSORIES: Record<
     renderShadow: () => '',
   },
 
+  /** 單顆圓形透明泡泡（散點印章高頻專用：單一晶透圓泡泡，連點補縫超自然） */
+  clear_bubble_single: {
+    typeId: 'clear_bubble_single',
+    name: '單顆泡泡',
+    shortName: '圓泡泡',
+    group: 'scatter_stamps',
+    category: 'korean_guka',
+    materialCategory: 'deco_stickers',
+    defaultScale: 1,
+    maxCount: 16,
+    hitRadius: 20,
+    previewViewBox: '-22 -22 44 44',
+    isScatterStamp: true,
+    spawnSlots: NATURE_CHARM_SLOTS,
+    renderDecor: (item) => {
+      const t = buildMangaTokens(item.color, '#FFFFFF');
+      const fillOpacity = t.isUncoloredWhite ? '0.32' : '0.42';
+      return `
+        <circle cx="0" cy="0" r="14" fill="${t.fill}" fill-opacity="${fillOpacity}" stroke="${t.ink}" stroke-width="1.55"/>
+        <path d="M -8.5 -3.8 C -7.5 -8.5 -2.8 -10.6 1.5 -10" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round"/>
+        <path d="M -8.5 -3.8 C -7.5 -8.5 -2.8 -10.6 1.5 -10" fill="none" stroke="${t.ink}" stroke-opacity="0.28" stroke-width="0.65" stroke-linecap="round"/>
+        <circle cx="-8.2" cy="2.6" r="1.6" fill="#FFFFFF"/>
+        <path d="M 4.5 9 C 7.4 7.8 9.2 5.2 9.6 2.2" fill="none" stroke="${t.detailInk}" stroke-opacity="${(t.detailInkOpacity * 0.42).toFixed(2)}" stroke-width="1.05" stroke-linecap="round"/>
+      `;
+    },
+    renderShadow: () => '',
+  },
+
   /** 冰塊（日韓熱門「氷パーツ」晶透切角冰塊，保持透明晶透質感且無底灰影） */
   clear_ice_cube: {
     typeId: 'clear_ice_cube',
     name: '透明冰塊',
     shortName: '冰塊',
-    group: 'nature_transparent',
+    group: 'charms_metals',
     category: 'korean_guka',
     materialCategory: 'resin_charms',
     defaultScale: 1,
@@ -240,7 +271,7 @@ export const NATURE_CHARM_ACCESSORIES: Record<
     typeId: 'clear_water_drop',
     name: '透明水滴',
     shortName: '水滴',
-    group: 'nature_transparent',
+    group: 'charms_metals',
     category: 'korean_guka',
     materialCategory: 'resin_charms',
     defaultScale: 1,

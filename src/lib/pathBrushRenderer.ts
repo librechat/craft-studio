@@ -18,6 +18,7 @@ export const PATH_BRUSH_TYPE_IDS: readonly PathBrushTypeId[] = [
   'brush_lace_double',
   'brush_ribbon_pleat',
   'brush_ribbon_flat',
+  'sticker_washi_tape',
 ] as const;
 
 export type PathBrushWidthPreset = 'thin' | 'medium' | 'thick';
@@ -76,6 +77,11 @@ export function isPathBrushType(typeId: string): typeId is PathBrushTypeId {
   return PATH_BRUSH_SET.has(typeId);
 }
 
+/** 判斷是否為「兩點直線連線專用」筆刷（不提供弧度拉點，如紙膠帶） */
+export function isStraightPathBrush(typeId: string): boolean {
+  return typeId === 'sticker_washi_tape';
+}
+
 /** 限制路徑筆刷粗細倍率（0.6..2.0，預設 1.5） */
 export function clampPathBrushScale(scale: number): number {
   if (!Number.isFinite(scale)) return DEFAULT_PATH_BRUSH_SCALE;
@@ -90,6 +96,7 @@ export const DEFAULT_CURVE_PATH_BY_TYPE: Record<PathBrushTypeId, DecorCurvePath>
   brush_lace_double: { sx: -44, sy: 0, cx: 0, cy: -10, ex: 44, ey: 0 },
   brush_ribbon_pleat: { sx: -44, sy: 0, cx: 0, cy: -12, ex: 44, ey: 0 },
   brush_ribbon_flat: { sx: -44, sy: 0, cx: 0, cy: -14, ex: 44, ey: 0 },
+  sticker_washi_tape: { sx: -48, sy: 0, cx: 0, cy: 0, ex: 48, ey: 0 },
 };
 
 export interface Point2D {
@@ -137,13 +144,18 @@ export function sanitizeDecorCurvePath(
   ) {
     return { ...fallback };
   }
+  const sx = clampCoordOffset(raw.sx);
+  const sy = clampCoordOffset(raw.sy);
+  const ex = clampCoordOffset(raw.ex);
+  const ey = clampCoordOffset(raw.ey);
+  const straight = isStraightPathBrush(typeId);
   const path: DecorCurvePath = {
-    sx: clampCoordOffset(raw.sx),
-    sy: clampCoordOffset(raw.sy),
-    cx: clampCoordOffset(raw.cx),
-    cy: clampCoordOffset(raw.cy),
-    ex: clampCoordOffset(raw.ex),
-    ey: clampCoordOffset(raw.ey),
+    sx,
+    sy,
+    cx: straight ? round1((sx + ex) * 0.5) : clampCoordOffset(raw.cx),
+    cy: straight ? round1((sy + ey) * 0.5) : clampCoordOffset(raw.cy),
+    ex,
+    ey,
   };
   const span = Math.hypot(path.ex - path.sx, path.ey - path.sy);
   if (span < 12) {
@@ -900,6 +912,105 @@ function renderFlatRibbonBrush(
   `;
 }
 
+function renderWashiTapeBrush(
+  item: DecorItemInstance,
+  shadowOnly: boolean,
+  options?: { customTexture?: CustomTextureRenderContext | null }
+): string {
+  const path = resolveItemCurvePath(item);
+  const s = clampPathBrushScale(item.scale);
+  const color = sanitizeHex(item.color, '#FFFFFF');
+  const ot = buildMangaTokens(color, '#FFFFFF');
+  const surface = resolveRibbonSurface(`brush-${item.instanceId}`, color, item.pattern, {
+    patternScale: 0.85,
+    customTexture: options?.customTexture,
+  });
+
+  const dx = path.ex - path.sx;
+  const dy = path.ey - path.sy;
+  const rawLen = Math.hypot(dx, dy);
+  const len = Math.max(24, rawLen);
+  const halfLen = len * 0.5;
+  const mx = (path.sx + path.ex) * 0.5;
+  const my = (path.sy + path.ey) * 0.5;
+  const angleDeg = (Math.atan2(dy, dx) * 180) / Math.PI;
+
+  const halfW = 7.4 * s;
+  const zigDepth = Math.min(3.4 * s, halfLen * 0.16);
+  const rOut = halfLen;
+  const rIn = halfLen - zigDepth;
+
+  // 手撕鋸齒兩端之筆直和紙膠帶輪廓（左／右各 5 段手撕鋸齒）
+  const tapeD = [
+    `M ${(-rOut).toFixed(1)} ${(-halfW).toFixed(1)}`,
+    `L ${rOut.toFixed(1)} ${(-halfW).toFixed(1)}`,
+    `L ${rIn.toFixed(1)} ${(-halfW * 0.6).toFixed(1)}`,
+    `L ${(rOut + zigDepth * 0.25).toFixed(1)} ${(-halfW * 0.2).toFixed(1)}`,
+    `L ${rIn.toFixed(1)} ${(halfW * 0.22).toFixed(1)}`,
+    `L ${(rOut + zigDepth * 0.15).toFixed(1)} ${(halfW * 0.64).toFixed(1)}`,
+    `L ${(rOut - zigDepth * 0.45).toFixed(1)} ${halfW.toFixed(1)}`,
+    `L ${(-rOut).toFixed(1)} ${halfW.toFixed(1)}`,
+    `L ${(-rIn).toFixed(1)} ${(halfW * 0.6).toFixed(1)}`,
+    `L ${(-rOut - zigDepth * 0.25).toFixed(1)} ${(halfW * 0.2).toFixed(1)}`,
+    `L ${(-rIn).toFixed(1)} ${(-halfW * 0.22).toFixed(1)}`,
+    `L ${(-rOut - zigDepth * 0.15).toFixed(1)} ${(-halfW * 0.64).toFixed(1)}`,
+    'Z',
+  ].join(' ');
+
+  const tf = `translate(${mx.toFixed(1)} ${my.toFixed(1)}) rotate(${angleDeg.toFixed(1)})`;
+
+  if (shadowOnly) {
+    return `
+      <g transform="translate(1.6 2.4)">
+        <g transform="${tf}">
+          <path d="${tapeD}" fill="${MANGA_SHADOW_FILL}" fill-opacity="${(0.13 * surface.shadowFactor).toFixed(2)}"/>
+        </g>
+      </g>
+    `;
+  }
+
+  const isPlainSolid = !item.pattern || item.pattern === 'solid';
+  const trimInset = Math.min(halfLen - 2, 6 * s);
+  const trimY = halfW * 0.54;
+  let accentLines = '';
+
+  if (isPlainSolid && len > 28) {
+    const dotStep = Math.max(13, 14.5 * s);
+    const dotSpan = Math.max(0, len - 22 * s);
+    const dotCount = Math.max(1, Math.floor(dotSpan / dotStep) + 1);
+    const dotR = (1.75 * Math.sqrt(s)).toFixed(2);
+    const dots: string[] = [];
+    for (let i = 0; i < dotCount; i += 1) {
+      const xPos =
+        dotCount === 1
+          ? 0
+          : -dotSpan * 0.5 + (dotSpan * i) / (dotCount - 1);
+      dots.push(
+        `<circle cx="${xPos.toFixed(1)}" cy="0" r="${dotR}" fill="#FFFFFF" stroke="${ot.detailInk}" stroke-opacity="0.45" stroke-width="0.75"/>`
+      );
+    }
+    accentLines = `
+      <line x1="${(-trimInset).toFixed(1)}" y1="${(-trimY).toFixed(1)}" x2="${trimInset.toFixed(1)}" y2="${(-trimY).toFixed(1)}" stroke="${ot.detailInk}" stroke-opacity="${(ot.detailInkOpacity * 0.34).toFixed(2)}" stroke-width="0.85"/>
+      <line x1="${(-trimInset).toFixed(1)}" y1="${trimY.toFixed(1)}" x2="${trimInset.toFixed(1)}" y2="${trimY.toFixed(1)}" stroke="${ot.detailInk}" stroke-opacity="${(ot.detailInkOpacity * 0.34).toFixed(2)}" stroke-width="0.85"/>
+      ${dots.join('')}
+    `;
+  } else if (surface.hasGoldEdge) {
+    accentLines = `
+      <line x1="${(-trimInset).toFixed(1)}" y1="${(-trimY).toFixed(1)}" x2="${trimInset.toFixed(1)}" y2="${(-trimY).toFixed(1)}" stroke="${surface.goldStroke}" stroke-width="1.8" stroke-linecap="round"/>
+      <line x1="${(-trimInset).toFixed(1)}" y1="${trimY.toFixed(1)}" x2="${trimInset.toFixed(1)}" y2="${trimY.toFixed(1)}" stroke="${surface.goldStroke}" stroke-width="1.8" stroke-linecap="round"/>
+    `;
+  }
+
+  return `
+    ${surface.defs}
+    ${buildHitPath(path, Math.max(22, halfW * 2.4))}
+    <g transform="${tf}">
+      <path d="${tapeD}" fill="${surface.fill}" fill-opacity="${surface.fillOpacity}" stroke="${ot.ink}" stroke-width="1.45" stroke-linejoin="round"/>
+      ${accentLines}
+    </g>
+  `;
+}
+
 export function renderPathBrushDecor(
   item: DecorItemInstance,
   options?: { customTexture?: CustomTextureRenderContext | null }
@@ -917,6 +1028,8 @@ export function renderPathBrushDecor(
       return renderPleatedRibbonBrush(item, false, options);
     case 'brush_ribbon_flat':
       return renderFlatRibbonBrush(item, false, options);
+    case 'sticker_washi_tape':
+      return renderWashiTapeBrush(item, false, options);
     default:
       return '';
   }
@@ -936,6 +1049,8 @@ export function renderPathBrushShadow(item: DecorItemInstance): string {
       return renderPleatedRibbonBrush(item, true);
     case 'brush_ribbon_flat':
       return renderFlatRibbonBrush(item, true);
+    case 'sticker_washi_tape':
+      return renderWashiTapeBrush(item, true);
     default:
       return '';
   }

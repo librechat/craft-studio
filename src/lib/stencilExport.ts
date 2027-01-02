@@ -122,6 +122,92 @@ export interface StencilPlacementRow {
   xMm: number;
   yMm: number;
   footprintRadiusMm: number;
+  /** 是否為散點印章小配件（同款達 3 件以上於描圖底紙採精簡定位點，不佔 ①②③ 編號名額） */
+  isScatterDot?: boolean;
+}
+
+export interface StencilLegendEntry {
+  /** 編號字串（一般配件為 '1'、'2'…；密集散點群組為 '•'） */
+  badgeLabel: string;
+  isScatterGroup: boolean;
+  typeId: AccessoryTypeId;
+  customAssetId?: string;
+  accessoryName: string;
+  hex: string;
+  accentHex?: string;
+  isOriginalImage?: boolean;
+  count: number;
+}
+
+/**
+ * 規劃 1:1 描圖底紙的標記編號與底部明細表：
+ * - 同款散點印章配件數量 >= 3 時改為精簡定位圓點標示（不佔 ①②③ 編號名額），並於底部明細表合併為單一 `×N` 條目防擁擠；
+ * - 其餘大型主件與少量點綴保留連續 ①②③ 精準編號。
+ */
+export function buildStencilDisplayPlan(rows: StencilPlacementRow[]): {
+  markerRows: Array<
+    StencilPlacementRow & { dotOnly: boolean; displayIndex: number | null }
+  >;
+  legendEntries: StencilLegendEntry[];
+} {
+  const scatterCounts = new Map<AccessoryTypeId, number>();
+  for (const row of rows) {
+    if (row.isScatterDot) {
+      scatterCounts.set(row.typeId, (scatterCounts.get(row.typeId) ?? 0) + 1);
+    }
+  }
+
+  let seq = 0;
+  const markerRows: Array<
+    StencilPlacementRow & { dotOnly: boolean; displayIndex: number | null }
+  > = [];
+  const legendEntries: StencilLegendEntry[] = [];
+  const groupedScatter = new Map<AccessoryTypeId, StencilLegendEntry>();
+
+  for (const row of rows) {
+    const isDenseScatter =
+      Boolean(row.isScatterDot) && (scatterCounts.get(row.typeId) ?? 0) >= 3;
+    if (isDenseScatter) {
+      markerRows.push({ ...row, dotOnly: true, displayIndex: null });
+      const existing = groupedScatter.get(row.typeId);
+      if (existing) {
+        existing.count += 1;
+        existing.accessoryName = `${row.accessoryName} ×${existing.count}`;
+      } else {
+        const entry: StencilLegendEntry = {
+          badgeLabel: '•',
+          isScatterGroup: true,
+          typeId: row.typeId,
+          accessoryName: `${row.accessoryName} ×1`,
+          hex: row.hex,
+          accentHex: row.accentHex,
+          isOriginalImage: row.isOriginalImage,
+          count: 1,
+        };
+        groupedScatter.set(row.typeId, entry);
+      }
+    } else {
+      seq += 1;
+      markerRows.push({ ...row, dotOnly: false, displayIndex: seq });
+      legendEntries.push({
+        badgeLabel: String(seq),
+        isScatterGroup: false,
+        typeId: row.typeId,
+        customAssetId: row.customAssetId,
+        accessoryName: row.accessoryName,
+        hex: row.hex,
+        accentHex: row.accentHex,
+        isOriginalImage: row.isOriginalImage,
+        count: 1,
+      });
+    }
+  }
+
+  for (const groupEntry of groupedScatter.values()) {
+    legendEntries.push(groupEntry);
+  }
+
+  return { markerRows, legendEntries };
 }
 
 export interface StencilExportResult {
@@ -206,6 +292,7 @@ export function buildStencilPlacementRows(
       footprintRadiusMm: Number(
         (def.hitRadius * item.scale * mmPerViewBoxX).toFixed(1)
       ),
+      isScatterDot: Boolean(def.isScatterStamp),
     };
   });
 }
@@ -1159,10 +1246,29 @@ export async function renderB8StencilSheet(
     rightCenterY + mmToPxY(7.5)
   );
 
-  // 在右側描圖底紙的精準 1:1 實體位置繪製配件十字準心、範圍虛線與編號 ①②③
-  for (const row of placements) {
+  // 在右側描圖底紙的精準 1:1 實體位置繪製配件標記（大型／主件繪製 ①②③ 編號，密集散點採俐落純定位點避免擁擠）
+  const { markerRows, legendEntries } = buildStencilDisplayPlan(placements);
+  for (const row of markerRows) {
     const px = rightOuterX + mmToPxX(row.xMm);
     const py = cardsY + mmToPxY(row.yMm);
+
+    if (row.dotOnly) {
+      const dotPinR = mmToPxX(1.35);
+      ctx.beginPath();
+      ctx.arc(px, py, dotPinR, 0, Math.PI * 2);
+      ctx.fillStyle = isGray ? '#FFFFFF' : row.hex;
+      ctx.fill();
+      ctx.strokeStyle = isGray ? '#18181B' : '#BE123C';
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(px, py, mmToPxX(0.38), 0, Math.PI * 2);
+      ctx.fillStyle = '#18181B';
+      ctx.fill();
+      continue;
+    }
+
     const rFootprint = mmToPxX(
       Math.min(24, Math.max(4.5, row.footprintRadiusMm * 0.72))
     );
@@ -1199,7 +1305,7 @@ export async function renderB8StencilSheet(
     ctx.font = `700 ${Math.round(mmToPxY(2.45))}px ${FONT_MONO}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(String(row.index), px, py + 1);
+    ctx.fillText(String(row.displayIndex ?? row.index), px, py + 1);
   }
 
   ctx.restore(); // 結束右半欄 clip
@@ -1327,12 +1433,12 @@ export async function renderB8StencilSheet(
     );
   });
 
-  // 4B. 精簡四欄式編號定位配件明細表（僅呈現：編號＋配件圖示＋色票圓點＋名稱，單頁最高可納 24 件）
+  // 4B. 精簡四欄式編號定位配件明細表（僅呈現：編號／散點標＋配件圖示＋色票圓點＋名稱，密集散點合併不佔滿 24 格）
   const colsPerRow = 4;
   const maxPlacementRows = 6;
-  const maxItemsListed = colsPerRow * maxPlacementRows; // 24 件
-  const hasOverflowPlacements = placements.length > maxItemsListed;
-  const shownPlacements = placements.slice(0, maxItemsListed);
+  const maxItemsListed = colsPerRow * maxPlacementRows; // 24 格
+  const hasOverflowPlacements = legendEntries.length > maxItemsListed;
+  const shownPlacements = legendEntries.slice(0, maxItemsListed);
   const gridRowCount =
     shownPlacements.length === 0
       ? 1
@@ -1400,17 +1506,17 @@ export async function renderB8StencilSheet(
       const rx = marginX + mmToPxX(3.5) + col * (colW + colGap);
       const ry = mmToPxY(placementBoxTopMm + 9.8) + r * rowStepY;
 
-      // 1) 編號圓標（對應右側 1:1 底紙標記點 ①②③）
+      // 1) 編號圓標（一般件 ①②③；密集散點群組以玫瑰圓點標示對應純定位點）
       const badgeR = mmToPxX(1.65);
       ctx.beginPath();
       ctx.arc(rx + badgeR, ry, badgeR, 0, Math.PI * 2);
-      ctx.fillStyle = '#18181B';
+      ctx.fillStyle = row.isScatterGroup ? '#F43F5E' : '#18181B';
       ctx.fill();
       ctx.fillStyle = '#FFFFFF';
       ctx.font = `700 ${Math.round(mmToPxY(1.85))}px ${FONT_MONO}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(String(row.index), rx + badgeR, ry + 0.5);
+      ctx.fillText(row.badgeLabel, rx + badgeR, ry + 0.5);
 
       // 2) 配件精簡向量圖示（或自訂上傳配件縮圖）
       const iconBox = mmToPxX(3.9);
@@ -1494,7 +1600,7 @@ export async function renderB8StencilSheet(
       ctx.textBaseline = 'alphabetic';
       ctx.fillText(
         formatMessage(sm.canvasPlacementOverflow, {
-          extra: placements.length - maxItemsListed,
+          extra: legendEntries.length - maxItemsListed,
         }),
         marginX + mmToPxX(3.5),
         mmToPxY(placementBoxTopMm + placementBoxHeightMm - 1.3)

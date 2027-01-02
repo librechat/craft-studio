@@ -149,6 +149,9 @@ export const JA_MESSAGES: Messages = {
     curveMidHandleAria: 'カーブを調整',
     curveEndHandleAria: '終点を移動',
     flipLaceSideAria: 'レースの向きを反転',
+    stampBannerLabel: 'スタンプ：{name}',
+    stampDoneBtn: '完了',
+    stampSurfaceAria: 'キャンバスをタップして「{name}」を配置（Escで終了）',
   },
   inspector: {
     borderSectionTitle: 'スタイル＆枠',
@@ -196,6 +199,18 @@ export const JA_MESSAGES: Messages = {
     clickToAddTitle: '{name} を追加',
     clickToDrawBrushTitle: '選択してキャンバス上をドラッグし {name} を描く',
     brushActiveBadge: '描画中',
+    clickToStampTitle: '選択してキャンバスをタップし {name} を連続配置',
+    stampActiveBadge: '配置中',
+    stampSizeLabel: 'サイズ',
+    stampSizeAria: 'スタンプのサイズを選択',
+    stampSizePresets: {
+      small: '小',
+      medium: '中',
+      large: '大',
+    },
+    stampRandomAngleBtn: 'ランダム角',
+    stampFixedAngleBtn: '固定角度',
+    stampRandomAngleAria: 'スタンプのランダム角度／固定角度を切替',
     maxCountReached: '上限 {max} 個に達しました',
   },
   palette: {

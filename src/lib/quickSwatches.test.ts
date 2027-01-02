@@ -28,6 +28,9 @@ describe('quickSwatches & smart UX helpers', () => {
     expect(resolveSmartAccessoryColors('clear_bubble', palette, primary)).toEqual({
       color: '#FFFFFF',
     });
+    expect(resolveSmartAccessoryColors('clear_bubble_single', palette, primary)).toEqual({
+      color: '#FFFFFF',
+    });
 
     expect(resolveSmartAccessoryColors('bow', palette, primary)).toEqual({
       color: secondary,

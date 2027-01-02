@@ -11,6 +11,7 @@ import {
   clampPathBrushScale,
   DEFAULT_CURVE_PATH_BY_TYPE,
   isPathBrushType,
+  isStraightPathBrush,
   type Point2D,
 } from '@/lib/pathBrushRenderer';
 import {
@@ -525,11 +526,13 @@ export function recolorDesignPreservingLayout(
       case 'pearl_corner':
       case 'pearl_dot':
       case 'clear_bubble':
+      case 'clear_bubble_single':
       case 'clear_ice_cube':
       case 'clear_water_drop':
         return { ...item, color: '#FFFFFF' };
       case 'brush_ribbon_pleat':
       case 'brush_ribbon_flat':
+      case 'sticker_washi_tape':
         return { ...item, color: secondary };
       case 'rhinestone_gem':
       case 'headwear_angel_halo':
@@ -696,8 +699,10 @@ export function recolorDesignWithPalette(
         return { ...item, color: '#FFFFFF' };
       case 'brush_ribbon_pleat':
       case 'brush_ribbon_flat':
+      case 'sticker_washi_tape':
         return { ...item, color: isDark || isY2k ? accent : secondary };
       case 'clear_bubble':
+      case 'clear_bubble_single':
       case 'clear_ice_cube':
       case 'clear_water_drop':
         return { ...item, color: isDark ? accent : '#FFFFFF' };
@@ -943,6 +948,83 @@ export function addAccessoryInstance(
   };
 }
 
+/** 於畫布指定座標直接放置一個配件（供 M12.6 Phase 2 散點印章連點與桌機拖曳放置共用） */
+export function addAccessoryAtPoint(
+  design: CardDesignState,
+  typeId: AccessoryTypeId,
+  color: string,
+  x: number,
+  y: number,
+  options?: {
+    scale?: number;
+    rotation?: number;
+    accentColorOverride?: string;
+    carrier?: CarrierGeometry;
+  }
+): { design: CardDesignState; addedItem: DecorItemInstance | null } {
+  const def = ACCESSORY_REGISTRY[typeId];
+  if (!def) return { design, addedItem: null };
+  const sameTypeItems = design.decorItems.filter((item) => item.typeId === typeId);
+  if (sameTypeItems.length >= def.maxCount) {
+    return { design, addedItem: null };
+  }
+
+  const clamped = clampDecorPosition(
+    x,
+    y,
+    options?.carrier ?? DEFAULT_CARRIER_GEOMETRY
+  );
+  const existingIds = new Set(design.decorItems.map((i) => i.instanceId));
+  let seq = sameTypeItems.length + 1;
+  while (existingIds.has(`${typeId}-${seq}`)) {
+    seq += 1;
+  }
+
+  const addedItem: DecorItemInstance = {
+    instanceId: `${typeId}-${seq}`,
+    typeId,
+    label: `${def.name} #${seq}`,
+    x: clamped.x,
+    y: clamped.y,
+    scale:
+      typeof options?.scale === 'number'
+        ? clampDecorScale(options.scale)
+        : def.defaultScale,
+    rotation:
+      typeof options?.rotation === 'number'
+        ? Math.round(Math.max(-180, Math.min(180, options.rotation)))
+        : 0,
+    color: sanitizeHex(color),
+    ...(def.dualColor
+      ? {
+          accentColor: sanitizeHex(
+            options?.accentColorOverride ?? def.dualColor.defaultAccentColor,
+            def.dualColor.defaultAccentColor
+          ),
+        }
+      : {}),
+    ...(typeId === 'sticker_custom_text'
+      ? {
+          customText: DEFAULT_CUSTOM_STICKER_TEXT,
+          textFontStyle: DEFAULT_CUSTOM_TEXT_FONT,
+        }
+      : {}),
+    ...(isPathBrushType(typeId)
+      ? {
+          curvePath: { ...DEFAULT_CURVE_PATH_BY_TYPE[typeId] },
+        }
+      : {}),
+  };
+
+  return {
+    design: {
+      ...design,
+      decorItems: [...design.decorItems, addedItem],
+    },
+    addedItem,
+  };
+}
+
 /** 依配件類型減少 1 個實例（優先移除目前選中同款，否則移除該款最後 1 個） */
 export function removeAccessoryByType(
   design: CardDesignState,
@@ -1061,7 +1143,10 @@ export function addPathBrushInstance(
     return { design, addedItem: null };
   }
 
-  const local = buildLocalCurveFromWorldPoints(start, control, end);
+  const effectiveControl = isStraightPathBrush(typeId)
+    ? { x: (start.x + end.x) * 0.5, y: (start.y + end.y) * 0.5 }
+    : control;
+  const local = buildLocalCurveFromWorldPoints(start, effectiveControl, end);
   const clamped = clampDecorPosition(local.x, local.y, carrier);
   const dx = local.x - clamped.x;
   const dy = local.y - clamped.y;
@@ -1117,7 +1202,10 @@ export function updateDecorCurvePath(
     if (item.instanceId !== instanceId || !isPathBrushType(item.typeId)) {
       return item;
     }
-    const local = buildLocalCurveFromWorldPoints(start, control, end);
+    const effectiveControl = isStraightPathBrush(item.typeId)
+      ? { x: (start.x + end.x) * 0.5, y: (start.y + end.y) * 0.5 }
+      : control;
+    const local = buildLocalCurveFromWorldPoints(start, effectiveControl, end);
     const clamped = clampDecorPosition(local.x, local.y, carrier);
     const dx = local.x - clamped.x;
     const dy = local.y - clamped.y;

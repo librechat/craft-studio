@@ -149,6 +149,9 @@ export const EN_MESSAGES: Messages = {
     curveMidHandleAria: 'Drag curve arc',
     curveEndHandleAria: 'Drag end point',
     flipLaceSideAria: 'Flip lace side',
+    stampBannerLabel: 'Stamp: {name}',
+    stampDoneBtn: 'Done',
+    stampSurfaceAria: 'Tap canvas to place {name} (Esc to finish)',
   },
   inspector: {
     borderSectionTitle: 'Style & Frame',
@@ -196,6 +199,18 @@ export const EN_MESSAGES: Messages = {
     clickToAddTitle: 'Add {name}',
     clickToDrawBrushTitle: 'Select and drag on canvas to draw {name}',
     brushActiveBadge: 'Drawing',
+    clickToStampTitle: 'Select and tap canvas to stamp {name}',
+    stampActiveBadge: 'Stamp',
+    stampSizeLabel: 'Size',
+    stampSizeAria: 'Select stamp size',
+    stampSizePresets: {
+      small: 'S',
+      medium: 'M',
+      large: 'L',
+    },
+    stampRandomAngleBtn: 'Random Tilt',
+    stampFixedAngleBtn: 'Fixed Angle',
+    stampRandomAngleAria: 'Toggle between random tilt and fixed angle for stamps',
     maxCountReached: 'Max {max} reached',
   },
   palette: {

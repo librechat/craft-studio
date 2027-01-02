@@ -613,9 +613,13 @@ describe('M2 two-layer SVG templates and modular accessories', () => {
     //    - 其餘全部實心配件須為 100% 不透明純白，零灰底殘留
     const TRANSLUCENT_CLEAR_IDS = new Set([
       'clear_bubble',
+      'clear_bubble_single',
       'clear_ice_cube',
       'clear_water_drop',
     ]);
+    expect(ACCESSORY_LIST.some((d) => d.typeId === 'clear_bubble_single')).toBe(true);
+    expect(ACCESSORY_LIST.some((d) => d.typeId === 'sticker_music_single')).toBe(true);
+    expect(ACCESSORY_LIST).toHaveLength(54);
     for (const def of ACCESSORY_LIST) {
       const sampleItem = {
         instanceId: `white-cal-${def.typeId}`,

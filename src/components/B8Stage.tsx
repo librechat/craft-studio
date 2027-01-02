@@ -14,6 +14,7 @@ import {
   Layers,
   PenTool,
   RotateCcw,
+  Stamp,
   Upload,
   ZoomIn,
 } from 'lucide-react';
@@ -32,10 +33,15 @@ import {
   computeControlPointForMidpoint,
   getWorldCurvePoints,
   isPathBrushType,
+  isStraightPathBrush,
   renderPathBrushDecor,
   type Point2D,
 } from '@/lib/pathBrushRenderer';
 import { toCustomTextureContext } from '@/lib/ribbonPatterns';
+import {
+  ACCESSORY_DRAG_MIME,
+  isValidDraggableAccessoryType,
+} from '@/lib/stampMode';
 import {
   clampOverlayZoom,
   clampPhotoZoom,
@@ -54,6 +60,7 @@ import {
 import { buildTwoLayerRenderModel } from '@/lib/svgRenderer';
 import { computeScaleRotateGesture } from '@/lib/transformGesture';
 import type {
+  AccessoryTypeId,
   CanvasBackgroundId,
   CardDesignState,
   CustomAccessoryAsset,
@@ -62,6 +69,7 @@ import type {
   InnerLayerControlMode,
   PathBrushTypeId,
   PhotoTransform,
+  ScatterStampTypeId,
   SelectedTarget,
 } from '@/types/canvas';
 
@@ -113,6 +121,15 @@ interface B8StageProps {
     control: Point2D,
     end: Point2D
   ) => void;
+  /** Milestone 12.6 Phase 2：散點印章連點放置與桌機拖曳放置 */
+  activeStampType?: ScatterStampTypeId | null;
+  activeStampPreviewColor?: string;
+  activeStampPreviewScale?: number;
+  activeStampCount?: number;
+  activeStampMaxCount?: number;
+  onCancelStampMode?: () => void;
+  onStampAtPoint?: (typeId: ScatterStampTypeId, point: Point2D) => void;
+  onDropAccessoryAtPoint?: (typeId: AccessoryTypeId, point: Point2D) => void;
 }
 
 type TransformInteraction =
@@ -230,6 +247,14 @@ export function B8Stage({
   onCancelBrushMode,
   onCommitPathBrush,
   onUpdatePathBrushCurve,
+  activeStampType = null,
+  activeStampPreviewColor = '#FFFFFF',
+  activeStampPreviewScale = 1,
+  activeStampCount = 0,
+  activeStampMaxCount = 16,
+  onCancelStampMode,
+  onStampAtPoint,
+  onDropAccessoryAtPoint,
 }: B8StageProps) {
   const { locale, messages, format } = useI18n();
   const st = messages.stage;
@@ -244,6 +269,11 @@ export function B8Stage({
     control: Point2D;
     end: Point2D;
   } | null>(null);
+  const [stampHoverPt, setStampHoverPt] = useState<Point2D | null>(null);
+  const validRegistryKeys = useMemo(
+    () => new Set<string>(Object.keys(ACCESSORY_REGISTRY)),
+    []
+  );
   /** 快取離屏 Canvas 偏色後的 DataURL（供自定義配件與全版透明片共用） */
   const [tintedUrls, setTintedUrls] = useState<Record<string, string>>({});
   const svgRef = useRef<SVGSVGElement | null>(null);
@@ -274,18 +304,24 @@ export function B8Stage({
     [carrier, customTextureCtx, design]
   );
 
-  // 按 Esc 鍵快速退出兩點拉弧筆刷模式
+  // 按 Esc 鍵快速退出兩點拉弧筆刷模式或散點印章模式
   useEffect(() => {
-    if (!activeBrushType || !onCancelBrushMode) return;
+    if (!activeBrushType && !activeStampType) return;
     const handleEsc = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        setBrushDraft(null);
-        onCancelBrushMode();
+        if (activeBrushType && onCancelBrushMode) {
+          setBrushDraft(null);
+          onCancelBrushMode();
+        }
+        if (activeStampType && onCancelStampMode) {
+          setStampHoverPt(null);
+          onCancelStampMode();
+        }
       }
     };
     document.addEventListener('keydown', handleEsc);
     return () => document.removeEventListener('keydown', handleEsc);
-  }, [activeBrushType, onCancelBrushMode]);
+  }, [activeBrushType, activeStampType, onCancelBrushMode, onCancelStampMode]);
 
   // 點擊選單外部或按 Esc 關閉角落畫布背景選單
   useEffect(() => {
@@ -698,10 +734,16 @@ export function B8Stage({
 
     if (active.mode === 'curve_handle' && onUpdatePathBrushCurve) {
       const clamped = clampBrushPoint(pt);
+      const activeItem = design.decorItems.find(
+        (i) => i.instanceId === active.instanceId
+      );
+      const isStraight = Boolean(
+        activeItem && isStraightPathBrush(activeItem.typeId)
+      );
       const oldMidX = (active.start.x + active.end.x) * 0.5;
       const oldMidY = (active.start.y + active.end.y) * 0.5;
-      const sagX = active.control.x - oldMidX;
-      const sagY = active.control.y - oldMidY;
+      const sagX = isStraight ? 0 : active.control.x - oldMidX;
+      const sagY = isStraight ? 0 : active.control.y - oldMidY;
 
       if (active.handle === 'start') {
         const nextMidX = (clamped.x + active.end.x) * 0.5;
@@ -778,6 +820,18 @@ export function B8Stage({
   const handleDrop = (event: DragEvent<HTMLDivElement>) => {
     event.preventDefault();
     setIsDraggingOver(false);
+    const draggedType = event.dataTransfer.getData(ACCESSORY_DRAG_MIME);
+    if (
+      onDropAccessoryAtPoint &&
+      isValidDraggableAccessoryType(draggedType, validRegistryKeys)
+    ) {
+      const rawPt = clientToViewBox(event.clientX, event.clientY);
+      const pt = rawPt
+        ? clampBrushPoint(rawPt)
+        : { x: carrier.viewBoxWidth * 0.5, y: carrier.viewBoxHeight * 0.5 };
+      onDropAccessoryAtPoint(draggedType, pt);
+      return;
+    }
     const file = event.dataTransfer.files?.[0];
     if (file) {
       onFileDrop(file);
@@ -856,6 +910,22 @@ export function B8Stage({
     customTextureCtx,
   ]);
 
+  const stampHoverPreviewMarkup = useMemo(() => {
+    if (!activeStampType || !stampHoverPt) return null;
+    const def = ACCESSORY_REGISTRY[activeStampType];
+    if (!def) return null;
+    return def.renderDecor({
+      instanceId: 'live-stamp-hover',
+      typeId: activeStampType,
+      label: '',
+      x: 0,
+      y: 0,
+      scale: activeStampPreviewScale,
+      rotation: 0,
+      color: activeStampPreviewColor,
+    });
+  }, [activeStampPreviewColor, activeStampPreviewScale, activeStampType, stampHoverPt]);
+
   const isDarkStage = canvasBg === 'navy_velvet' || canvasBg === 'forest_velvet';
   const activeBgOption =
     CANVAS_BG_OPTIONS.find((opt) => opt.id === canvasBg) ?? CANVAS_BG_OPTIONS[0];
@@ -883,7 +953,7 @@ export function B8Stage({
         <div
           data-brush-banner="true"
           onClick={(e) => e.stopPropagation()}
-          className="absolute top-2.5 left-1/2 z-40 flex max-w-[82%] -translate-x-1/2 items-center gap-2 rounded-full border border-rose-300/90 bg-rose-500/95 py-1 pr-1.5 pl-3 text-[11px] font-bold text-white shadow-md backdrop-blur-xs lg:top-3.5"
+          className="absolute top-2.5 left-1/2 z-[45] flex w-max max-w-[calc(100%-5.5rem)] -translate-x-1/2 items-center gap-2 rounded-full border border-rose-300/90 bg-rose-500/95 py-1 pr-1.5 pl-3 text-[11px] font-bold text-white shadow-md backdrop-blur-xs lg:top-3.5"
         >
           <PenTool className="h-3.5 w-3.5 shrink-0" />
           <span className="truncate">
@@ -901,6 +971,37 @@ export function B8Stage({
               className="shrink-0 cursor-pointer rounded-full bg-white px-2.5 py-0.5 text-[10.5px] font-bold text-rose-600 transition hover:bg-rose-50"
             >
               {st.brushDoneBtn}
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* 散點印章啟用時的頂部浮動模式膠囊（顯示剩餘數量並可一鍵完成結束） */}
+      {!activeBrushType && activeStampType && (
+        <div
+          data-stamp-banner="true"
+          onClick={(e) => e.stopPropagation()}
+          className="absolute top-2.5 left-1/2 z-[45] flex w-max max-w-[calc(100%-5.5rem)] -translate-x-1/2 items-center gap-2 rounded-full border border-rose-300/90 bg-rose-500/95 py-1 pr-1.5 pl-3 text-[11px] font-bold text-white shadow-md backdrop-blur-xs lg:top-3.5"
+        >
+          <Stamp className="h-3.5 w-3.5 shrink-0" />
+          <span className="truncate">
+            {format(st.stampBannerLabel, {
+              name: getLocalizedAccessory(activeStampType, locale).shortName,
+            })}
+          </span>
+          <span className="shrink-0 rounded-full bg-white/20 px-1.5 py-0.5 font-mono text-[9.5px] leading-none font-bold text-white">
+            {activeStampCount}/{activeStampMaxCount}
+          </span>
+          {onCancelStampMode && (
+            <button
+              type="button"
+              onClick={() => {
+                setStampHoverPt(null);
+                onCancelStampMode();
+              }}
+              className="shrink-0 cursor-pointer rounded-full bg-white px-2.5 py-0.5 text-[10.5px] font-bold text-rose-600 transition hover:bg-rose-50"
+            >
+              {st.stampDoneBtn}
             </button>
           )}
         </div>
@@ -1495,9 +1596,54 @@ export function B8Stage({
             </g>
           )}
 
-          {/* 選中兩點拉弧路徑筆刷時的專屬三點編輯把手（起點／線上弧度點／終點 ＋ 複製／翻轉／刪除） */}
-          {!activeBrushType && selectedDecor && selectedIsPathBrush && selectedCurvePoints && (() => {
+          {/* 散點印章點放層（覆蓋全畫布捕獲點擊，支援桌機半透落點預覽與連續點放） */}
+          {!activeBrushType && activeStampType && (
+            <g>
+              {stampHoverPt && stampHoverPreviewMarkup && (
+                <g
+                  data-stamp-hover-preview="true"
+                  className="pointer-events-none"
+                  transform={`translate(${stampHoverPt.x.toFixed(1)} ${stampHoverPt.y.toFixed(1)}) scale(${activeStampPreviewScale.toFixed(2)})`}
+                  opacity="0.62"
+                  dangerouslySetInnerHTML={{ __html: stampHoverPreviewMarkup }}
+                />
+              )}
+              <rect
+                data-stamp-surface="true"
+                role="application"
+                aria-label={format(st.stampSurfaceAria, {
+                  name: getLocalizedAccessory(activeStampType, locale).name,
+                })}
+                x={-carrier.exportBleed}
+                y={-carrier.exportBleed}
+                width={carrier.viewBoxWidth + carrier.exportBleed * 2}
+                height={carrier.viewBoxHeight + carrier.exportBleed * 2}
+                fill="transparent"
+                style={{ touchAction: 'none' }}
+                className="pointer-events-auto cursor-crosshair"
+                onClick={(e) => e.stopPropagation()}
+                onPointerDown={(event) => {
+                  event.stopPropagation();
+                  const rawPt = clientToViewBox(event.clientX, event.clientY);
+                  if (!rawPt || !onStampAtPoint) return;
+                  onStampAtPoint(activeStampType, clampBrushPoint(rawPt));
+                }}
+                onPointerMove={(event) => {
+                  if (event.pointerType !== 'mouse') return;
+                  const rawPt = clientToViewBox(event.clientX, event.clientY);
+                  setStampHoverPt(rawPt ? clampBrushPoint(rawPt) : null);
+                }}
+                onPointerLeave={() => setStampHoverPt(null)}
+              />
+            </g>
+          )}
+
+          {/* 選中兩點路徑筆刷時的專屬拉點編輯把手（曲線款顯示起點／弧度／終點；紙膠帶直線款僅顯示起點與終點） */}
+          {!activeBrushType && !activeStampType && selectedDecor && selectedIsPathBrush && selectedCurvePoints && (() => {
             const { start, control, end, midpoint } = selectedCurvePoints;
+            const selectedIsStraightBrush = isStraightPathBrush(
+              selectedDecor.item.typeId
+            );
             const actionCenterX = Math.max(
               52,
               Math.min(carrier.viewBoxWidth - 52, midpoint.x)
@@ -1587,34 +1733,36 @@ export function B8Stage({
                   <circle cx="0" cy="0" r="2.8" fill="#F43F5E" />
                 </g>
 
-                {/* 中段弧度控制點（精準位於曲線本體 B(0.5)，拉到哪裡弧線就彎到哪裡） */}
-                <g
-                  transform={`translate(${midpoint.x.toFixed(1)} ${midpoint.y.toFixed(1)})`}
-                  role="button"
-                  data-curve-handle="mid"
-                  aria-label={st.curveMidHandleAria}
-                  style={{ touchAction: 'none' }}
-                  className="pointer-events-auto cursor-grab active:cursor-grabbing"
-                  onClick={(e) => e.stopPropagation()}
-                  onPointerDown={(e) =>
-                    handleCurveHandlePointerDown(
-                      e,
-                      selectedDecor.item.instanceId,
-                      'mid',
-                      start,
-                      control,
-                      end
-                    )
-                  }
-                  onPointerMove={handleTransformPointerMove}
-                  onPointerUp={handleTransformPointerUp}
-                  onPointerCancel={handleTransformPointerUp}
-                >
-                  <title>{st.curveMidHandleAria}</title>
-                  <circle cx="0" cy="0" r="18" fill="transparent" />
-                  <circle cx="0" cy="0" r="9.5" fill="#F43F5E" stroke="#FFFFFF" strokeWidth="2.4" />
-                  <circle cx="0" cy="0" r="3" fill="#FFFFFF" />
-                </g>
+                {/* 中段弧度控制點（僅支援拉弧的筆刷顯示；紙膠帶為兩點直線專用不顯示弧度控制點） */}
+                {!selectedIsStraightBrush && (
+                  <g
+                    transform={`translate(${midpoint.x.toFixed(1)} ${midpoint.y.toFixed(1)})`}
+                    role="button"
+                    data-curve-handle="mid"
+                    aria-label={st.curveMidHandleAria}
+                    style={{ touchAction: 'none' }}
+                    className="pointer-events-auto cursor-grab active:cursor-grabbing"
+                    onClick={(e) => e.stopPropagation()}
+                    onPointerDown={(e) =>
+                      handleCurveHandlePointerDown(
+                        e,
+                        selectedDecor.item.instanceId,
+                        'mid',
+                        start,
+                        control,
+                        end
+                      )
+                    }
+                    onPointerMove={handleTransformPointerMove}
+                    onPointerUp={handleTransformPointerUp}
+                    onPointerCancel={handleTransformPointerUp}
+                  >
+                    <title>{st.curveMidHandleAria}</title>
+                    <circle cx="0" cy="0" r="18" fill="transparent" />
+                    <circle cx="0" cy="0" r="9.5" fill="#F43F5E" stroke="#FFFFFF" strokeWidth="2.4" />
+                    <circle cx="0" cy="0" r="3" fill="#FFFFFF" />
+                  </g>
+                )}
 
                 {/* 上方精簡浮動操作鈕：複製 ／（蕾絲專屬）翻轉花邊朝向 ／ 刪除 */}
                 <g
@@ -1711,7 +1859,7 @@ export function B8Stage({
           })()}
 
           {/* 選中一般裝飾配件時的可交互控制框（CP1：隨配件同步旋轉、移除頂部旋轉柄，保留四向直覺把手） */}
-          {!activeBrushType && selectedDecor && !selectedIsPathBrush && (
+          {!activeBrushType && !activeStampType && selectedDecor && !selectedIsPathBrush && (
             <g>
               <g
                 data-selection-box="true"

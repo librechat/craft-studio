@@ -181,6 +181,9 @@
 | `stage.curveMidHandleAria` | 拖拉調整弧度 | カーブを調整 | 곡선 휨 조절 | Drag curve arc |
 | `stage.curveEndHandleAria` | 拖拉調整終點 | 終点を移動 | 끝점 이동 | Drag end point |
 | `stage.flipLaceSideAria` | 翻轉蕾絲花邊朝向 | レースの向きを反転 | 레이스 방향 반전 | Flip lace side |
+| `stage.stampBannerLabel` | 印章點放：{name} | スタンプ：{name} | 스탬프: {name} | Stamp: {name} |
+| `stage.stampDoneBtn` | 完成 | 完了 | 완료 | Done |
+| `stage.stampSurfaceAria` | 點擊畫布放置「{name}」（按 Esc 結束） | キャンバスをタップして「{name}」を配置（Escで終了） | 캔버스를 눌러 {name} 배치 (Esc로 종료) | Tap canvas to place {name} (Esc to finish) |
 
 ### 2.6 風格、三層邊框與配件庫（inspector）
 
@@ -230,6 +233,14 @@
 | `inspector.clickToAddTitle` | 點擊新增 {name} | {name} を追加 | {name} 추가 | Add {name} |
 | `inspector.clickToDrawBrushTitle` | 點選後於畫布兩點拖拉繪製 {name} | 選択してキャンバス上をドラッグし {name} を描く | 선택 후 캔버스에서 드래그해 {name} 그리기 | Select and drag on canvas to draw {name} |
 | `inspector.brushActiveBadge` | 繪製中 | 描画中 | 그리는 중 | Drawing |
+| `inspector.clickToStampTitle` | 點選進入印章模式，點擊畫布即可連續放置 {name} | 選択してキャンバスをタップし {name} を連続配置 | 선택 후 캔버스를 눌러 {name} 연속 배치 | Select and tap canvas to stamp {name} |
+| `inspector.stampActiveBadge` | 蓋章中 | 配置中 | 스탬프 | Stamp |
+| `inspector.stampSizeLabel` | 尺寸 | サイズ | 크기 | Size |
+| `inspector.stampSizeAria` | 選擇印章點放尺寸 | スタンプのサイズを選択 | 스탬프 크기 선택 | Select stamp size |
+| `inspector.stampSizePresets` | [object Object] | [object Object] | [object Object] | [object Object] |
+| `inspector.stampRandomAngleBtn` | 隨機傾角 | ランダム角 | 랜덤 각도 | Random Tilt |
+| `inspector.stampFixedAngleBtn` | 固定傾角 | 固定角度 | 고정 각도 | Fixed Angle |
+| `inspector.stampRandomAngleAria` | 切換印章隨機傾角或固定傾角 | スタンプのランダム角度／固定角度を切替 | 스탬프 랜덤 각도 또는 고정 각도 전환 | Toggle between random tilt and fixed angle for stamps |
 | `inspector.maxCountReached` | 已達上限 {max} 個 | 上限 {max} 個に達しました | 최대 {max}개까지 배치 가능 | Max {max} reached |
 
 ### 2.7 OKLCH 配色與單件換色面板（palette）
@@ -603,15 +614,14 @@
 | Group ID | 繁中（全名／膠囊短標） | 日本語 | 한국어 | English |
 | :--- | :--- | :--- | :--- | :--- |
 | `path_brushes` | 拉弧筆刷 / `拉弧筆刷` | カーブブラシ / `ブラシ` | 커브 브러시 / `브러시` | Curve Brushes / `Brushes` |
+| `scatter_stamps` | 散點印章 / `散點印章` | スタンプ配置 / `スタンプ` | 스탬프 배치 / `스탬프` | Scatter Stamps / `Stamps` |
 | `ribbons_chains` | 蝴蝶結與緞帶 / `蝴蝶結` | リボン・パーツ / `リボン` | 리본 & 장식 / `리본` | Bows & Ribbons / `Bows` |
-| `gems_pearls` | 珍珠、水鑽與皇冠 / `珠鑽皇冠` | パール・ビジュー・王冠 / `ビジュー` | 진주 · 큐빅 · 왕관 / `진주·큐빅` | Pearls, Gems & Crowns / `Gems` |
 | `wings_headwear` | 翅膀與頭飾 / `翅膀頭飾` | 羽・けもみみ・角 / `羽・耳` | 날개 & 동물귀 / `날개·귀` | Wings & Ears / `Wings` |
 | `fruits_sweets` | 水果與甜點 / `水果甜點` | フルーツ・スイーツ / `スイーツ` | 과일 & 디저트 / `디저트` | Fruits & Sweets / `Sweets` |
-| `nature_transparent` | 花卉、貝殼與透明件 / `花貝透明` | 花・貝殻・クリア / `花・クリア` | 꽃 · 조개 · 투명 / `꽃·투명` | Flowers, Shells & Bubbles / `Nature` |
-| `charms_metals` | 愛心、星星與金屬吊飾 / `吊飾金屬` | ハート・星・メタル / `チャーム` | 하트 · 별 · 메탈 참 / `참·메탈` | Hearts, Stars & Charms / `Charms` |
-| `stickers_deco` | 貼紙與應援文字 / `貼紙文字` | シール・文字タグ / `シール` | 스티커 & 레터링 / `스티커` | Stickers & Text / `Stickers` |
+| `charms_metals` | 吊飾與珠寶 / `吊飾珠寶` | チャーム・ビジュー / `チャーム` | 참 & 주얼리 / `참·주얼` | Charms & Jewels / `Charms` |
+| `stickers_deco` | 應援文字 / `文字` | 推し文字シール / `文字` | 레터링 스티커 / `레터링` | Text & Word Tags / `Text` |
 
-### 3.5 全部 54 款配件（含雙色通道名稱）
+### 3.5 全部 56 款配件（含雙色通道名稱）
 
 | Accessory ID | 繁中 | 日本語 | 한국어 | English |
 | :--- | :--- | :--- | :--- | :--- |
@@ -630,8 +640,8 @@
 | `pearl_dot` | 珍珠 / `珍珠` | 半円パール / `パール` | 반진주 / `진주` | Flatback Pearl / `Pearl` |
 | `rhinestone_gem` | 水鑽 / `水鑽` | ラインストーン / `ストーン` | 큐빅 스톤 / `큐빅` | Rhinestone / `Gem` |
 | `bijou_brooch` | 寶石花盤扣 / `寶石扣`<br>*(寶石主色 / 花盤金屬框)* | センターパーツ / `ビジュー`<br>*(ビジュー色 / 台座メタル)* | 보석 센터 파츠 / `센터파츠`<br>*(보석 색상 / 금속 프레임)* | Center Gem / `Cameo`<br>*(Gem / Frame)* |
-| `cream_heart` | 立體愛心 / `立體愛心` | ぷっくりハート / `ハート` | 입체 하트 / `하트` | Puffy Heart / `Heart` |
-| `cream_star` | 立體星星 / `立體星星` | ぷっくり星 / `星` | 입체 별 / `별` | Puffy Star / `Star` |
+| `cream_heart` | 立體愛心 / `立體心` | ぷっくりハート / `ハート` | 입체 하트 / `하트` | Puffy Heart / `Heart` |
+| `cream_star` | 立體星星 / `立體星` | ぷっくり星 / `星` | 입체 별 / `별` | Puffy Star / `Star` |
 | `cream_crown` | 閃亮皇冠 / `皇冠`<br>*(皇冠主體 / 鑲嵌寶石)* | ミニ王冠 / `王冠`<br>*(王冠本体 / 宝石色)* | 미니 왕관 / `왕관`<br>*(왕관 본체 / 장식 보석)* | Sparkle Crown / `Crown`<br>*(Crown / Jewel)* |
 | `wing_angel` | 天使翅膀 / `天使翅` | 天使の羽 / `天使羽` | 천사 날개 / `천사날개` | Angel Wing / `Angel` |
 | `wing_devil` | 惡魔翅膀 / `惡魔翅` | 悪魔の羽 / `悪魔羽` | 악마 날개 / `악마날개` | Devil Wing / `Devil` |
@@ -653,6 +663,7 @@
 | `shell_scallop` | 扇貝 / `扇貝` | シェルパーツ / `貝殻` | 조개껍데기 / `조개` | Scallop Shell / `Shell` |
 | `shell_conch` | 海螺 / `海螺` | 巻貝 / `巻貝` | 소라 껍데기 / `소라` | Conch Shell / `Conch` |
 | `clear_bubble` | 透明泡泡 / `泡泡` | シャボン玉 / `シャボン` | 투명 버블 / `버블` | Clear Bubble / `Bubble` |
+| `clear_bubble_single` | 單顆泡泡 / `圓泡泡` | 丸シャボン玉 / `丸シャボン` | 원형 버블 / `둥근방울` | Single Bubble / `Dot Bubble` |
 | `clear_ice_cube` | 透明冰塊 / `冰塊` | アイスキューブ / `氷` | 투명 얼음 / `얼음` | Ice Cube / `Ice` |
 | `clear_water_drop` | 透明水滴 / `水滴` | クリアしずく / `しずく` | 투명 물방울 / `물방울` | Water Drop / `Drop` |
 | `charm_cross` | 哥德十字架 / `十字架` | ゴシッククロス / `十字架` | 고딕 십자가 / `십자가` | Gothic Cross / `Cross` |
@@ -663,7 +674,8 @@
 | `sticker_butterfly` | 精緻蝴蝶 / `蝴蝶` | バタフライ / `蝶々` | 나비 스티커 / `나비` | Butterfly / `Butterfly` |
 | `sticker_letter_tag` | 應援短字標 / `短字標` | 推し文字タグ / `文字タグ` | 레터링 태그 / `태그` | Word Tag / `Tag` |
 | `sticker_doodle_heart` | 塗鴉愛心 / `塗鴉心` | 手描きハート / `手描き♡` | 낙서 하트 / `낙서하트` | Doodle Heart / `Doodle` |
-| `sticker_music_note` | 音符貼紙 / `音符` | 音符シール / `音符` | 음표 스티커 / `음표` | Music Note / `Note` |
+| `sticker_music_single` | 單八分音符 / `單音符` | 8分音符（♪） / `音符♪` | 8분음표 (♪) / `음표♪` | Single Eighth Note / `Note ♪` |
+| `sticker_music_note` | 雙八分音符 / `雙音符` | 連8分音符（♫） / `音符♫` | 연결 음표 (♫) / `음표♫` | Double Eighth Note / `Notes ♫` |
 | `sticker_washi_tape` | 紙膠帶 / `紙膠帶` | マスキングテープ / `マステ` | 마스킹 테이프 / `마테` | Washi Tape / `Washi` |
 | `sticker_word_cute` | 短字貼 CUTE / `CUTE貼` | 文字シール CUTE / `CUTE` | 레터링 CUTE / `CUTE` | CUTE Sticker / `CUTE` |
 | `sticker_word_angel` | 短字貼 ANGEL / `ANGEL貼` | 文字シール ANGEL / `ANGEL` | 레터링 ANGEL / `ANGEL` | ANGEL Sticker / `ANGEL` |

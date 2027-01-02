@@ -116,22 +116,36 @@ export interface BorderSegmentState {
 /** 模組化裝飾配件分類（供可展開精簡圖示配件庫分組使用） */
 export type AccessoryGroupId =
   | 'path_brushes'
+  | 'scatter_stamps'
   | 'ribbons_chains'
-  | 'gems_pearls'
   | 'wings_headwear'
   | 'fruits_sweets'
-  | 'nature_transparent'
   | 'charms_metals'
   | 'stickers_deco';
 
-/** Milestone 12.6 Phase 1：兩點拉弧路徑筆刷款式（珍珠鍊／金屬環鍊／單邊鏤空蕾絲／雙邊鏤空蕾絲／褶皺緞帶／平帶緞帶） */
+/** Milestone 12.6：兩點路徑筆刷款式（6 款可拉弧筆刷 ＋ 兩點直線紙膠帶） */
 export type PathBrushTypeId =
   | 'brush_pearl_chain'
   | 'brush_metal_chain'
   | 'brush_lace_trim'
   | 'brush_lace_double'
   | 'brush_ribbon_pleat'
-  | 'brush_ribbon_flat';
+  | 'brush_ribbon_flat'
+  | 'sticker_washi_tape';
+
+/** Milestone 12.6 Phase 2：散點印章模式專用高頻小配件（點擊畫布連續點放） */
+export type ScatterStampTypeId =
+  | 'pearl_dot'
+  | 'rhinestone_gem'
+  | 'flower_daisy'
+  | 'flower_rose'
+  | 'clear_bubble_single'
+  | 'sticker_sparkle'
+  | 'sticker_doodle_heart'
+  | 'sticker_music_single'
+  | 'sticker_music_note'
+  | 'cream_heart'
+  | 'cream_star';
 
 /** 二次貝茲兩點拉弧路徑（相對配件中心 (item.x, item.y) 之局部座標偏移，支援整條拖移與三點拉調） */
 export interface DecorCurvePath {
@@ -178,6 +192,7 @@ export type AccessoryTypeId =
   | 'shell_scallop'
   | 'shell_conch'
   | 'clear_bubble'
+  | 'clear_bubble_single'
   | 'clear_ice_cube'
   | 'clear_water_drop'
   | 'charm_cross'
@@ -188,8 +203,8 @@ export type AccessoryTypeId =
   | 'sticker_butterfly'
   | 'sticker_letter_tag'
   | 'sticker_doodle_heart'
+  | 'sticker_music_single'
   | 'sticker_music_note'
-  | 'sticker_washi_tape'
   | 'sticker_word_cute'
   | 'sticker_word_angel'
   | 'sticker_custom_text'
@@ -309,8 +324,12 @@ export interface AccessoryDefinition {
   supportsRibbonPattern?: boolean;
   /** 是否禁用水平翻轉（如自訂文字貼紙避免左右鏡像顛倒） */
   disableFlip?: boolean;
-  /** 是否為 Milestone 12.6 兩點拉弧路徑筆刷（於畫布拖曳起終點繪製，選中後顯示起點／弧度／終點三拉點） */
+  /** 是否為 Milestone 12.6 兩點拉弧路徑筆刷（於畫布拖曳起終點繪製，選中後顯示起點／弧度／終點拉點） */
   isPathBrush?: boolean;
+  /** 若為 true 表示僅支援兩點直線連線（不顯示中段彎曲弧度控制點，如紙膠帶） */
+  isStraightPathBrush?: boolean;
+  /** 是否為 Milestone 12.6 Phase 2 散點印章小配件（點選後點擊畫布即可連續點放） */
+  isScatterStamp?: boolean;
   /** 舊版相容停用標記（仍可渲染舊連結／舊快取，但不於新配件庫顯示） */
   deprecated?: boolean;
   /** 新增同款配件時預設的邊緣安全落點（避開中央 65% 臉部區） */

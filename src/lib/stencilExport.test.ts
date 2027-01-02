@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  addAccessoryAtPoint,
   addCustomAccessoryInstance,
   createTemplateDesign,
 } from '@/data/templates';
 import type { CustomAccessoryAsset } from '@/types/canvas';
 import {
+  buildStencilDisplayPlan,
   buildStencilPlacementRows,
   mmToPxX,
   mmToPxY,
@@ -89,5 +91,67 @@ describe('stencilExport (M5 1:1 physical B8 A4 stencil geometry)', () => {
     expect(tintedRow.isOriginalImage).toBe(false);
     expect(tintedRow.hex).toBe('#2563EB');
     expect(tintedRow.colorName).toContain('偏色');
+  });
+
+  it('consolidates dense scatter-stamp items (>= 3) into dot-only markers and grouped legend rows without crowding major pieces', () => {
+    let design = createTemplateDesign('ribbon_ita', ['#E87996', '#5B3A82', '#F3C969']);
+    // 連續點放 4 顆珍珠與 3 顆圓泡泡（預設版型原本即含 2 顆 rhinestone_gem < 3，應保留獨立編號）
+    for (let i = 0; i < 4; i += 1) {
+      design = addAccessoryAtPoint(design, 'pearl_dot', '#FFFFFF', 40 + i * 25, 60).design;
+    }
+    for (let i = 0; i < 3; i += 1) {
+      design = addAccessoryAtPoint(
+        design,
+        'clear_bubble_single',
+        '#FFFFFF',
+        60 + i * 30,
+        420
+      ).design;
+    }
+
+    const rows = buildStencilPlacementRows(design);
+    const plan = buildStencilDisplayPlan(rows);
+
+    const pearlMarkers = plan.markerRows.filter((r) => r.typeId === 'pearl_dot');
+    const bubbleMarkers = plan.markerRows.filter(
+      (r) => r.typeId === 'clear_bubble_single'
+    );
+    const gemMarkers = plan.markerRows.filter((r) => r.typeId === 'rhinestone_gem');
+    const bowMarker = plan.markerRows.find((r) => r.typeId === 'bow');
+
+    expect(pearlMarkers).toHaveLength(4);
+    expect(pearlMarkers.every((r) => r.dotOnly && r.displayIndex === null)).toBe(true);
+    expect(bubbleMarkers).toHaveLength(3);
+    expect(bubbleMarkers.every((r) => r.dotOnly && r.displayIndex === null)).toBe(true);
+
+    // 未達 3 顆的水鑽與主件蝴蝶結皆保有連續 1, 2, 3… 實體編號
+    expect(gemMarkers).toHaveLength(2);
+    expect(gemMarkers.every((r) => !r.dotOnly && typeof r.displayIndex === 'number')).toBe(
+      true
+    );
+    expect(bowMarker?.dotOnly).toBe(false);
+    expect(typeof bowMarker?.displayIndex).toBe('number');
+
+    // 明細表中珍珠與圓泡泡各折疊為 1 筆 `• 名稱 ×N` 條目，大幅節省紙面空間
+    const scatterLegends = plan.legendEntries.filter((e) => e.isScatterGroup);
+    expect(scatterLegends).toHaveLength(2);
+    expect(scatterLegends[0]).toMatchObject({
+      badgeLabel: '•',
+      typeId: 'pearl_dot',
+      count: 4,
+    });
+    expect(scatterLegends[0].accessoryName).toContain('×4');
+    expect(scatterLegends[1]).toMatchObject({
+      badgeLabel: '•',
+      typeId: 'clear_bubble_single',
+      count: 3,
+    });
+    expect(scatterLegends[1].accessoryName).toContain('×3');
+
+    // 確認非散點條目的顯示編號嚴格連續 1..N
+    const numbered = plan.legendEntries.filter((e) => !e.isScatterGroup);
+    expect(numbered.map((e) => e.badgeLabel)).toEqual(
+      numbered.map((_, idx) => String(idx + 1))
+    );
   });
 });
